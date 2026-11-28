@@ -556,7 +556,7 @@ class SimulatorApp:
         self.worker: Optional[SerialWorker] = None
 
         self.port_var = tk.StringVar()
-        self.baud_var = tk.StringVar(value="38400")
+        self.baud_var = tk.StringVar(value="4800")
         self.status_var = tk.StringVar(value="Idle")
         self.tune_status_var = tk.StringVar(value="TUNE idle")
 
@@ -789,7 +789,7 @@ class SimulatorApp:
             messagebox.showwarning(APP_TITLE, "Please select a COM port first.")
             return
         self.apply_form_to_state()
-        baud = _bounded_int(self.baud_var.get(), 38400, 300, 921600)
+        baud = _bounded_int(self.baud_var.get(), 4800, 300, 921600)
         self.worker = SerialWorker(port, baud, self.registry, self.events)
         self.worker.start()
 

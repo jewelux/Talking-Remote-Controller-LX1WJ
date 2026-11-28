@@ -91,6 +91,7 @@ constexpr MeterCalPoint kIcomSwr[] = {{0, 100}, {48, 150}, {80, 200}, {120, 300}
 
 // --- Elecraft ---------------------------------------------------------------
 
+// MENU:RS232 offers 4800 to 38400; 4800 is the factory default.
 constexpr uint32_t kKx2Bauds[] = {4800, 9600, 19200, 38400};
 
 constexpr RadioCapabilities kKx2Caps = {
@@ -145,7 +146,8 @@ constexpr MeterCalPoint kKx2Swr[] = {{10, 100}, {999, 9990}};
 
 // --- Kenwood ----------------------------------------------------------------
 
-constexpr uint32_t kTs480Bauds[] = {4800, 9600, 19200, 38400, 57600};
+// Menu 56 offers 4800 to 115200; 9600 is the factory default.
+constexpr uint32_t kTs480Bauds[] = {4800, 9600, 19200, 38400, 57600, 115200};
 
 // PR, PL, MG, VX, VG and VD as in the TS-480 PC command reference and Hamlib kenwood.c.
 constexpr RadioCapabilities kTs480Caps = {
@@ -261,6 +263,7 @@ constexpr ModeCodes kFt847Modes = {
 
 // --- Yaesu FTDX10, FTDX101, FT-891 (ASCII CAT) -------------------------------
 
+// 232C RATE and CAT RATE offer 4800 to 38400; 4800 is the factory default.
 constexpr uint32_t kYaesuAsciiBauds[] = {4800, 9600, 19200, 38400};
 
 constexpr RadioCapabilities kFtdx10Caps = {
@@ -489,7 +492,7 @@ constexpr RadioProfile kProfiles[] = {
      .caps = kCivFreqModeCaps},
     {.slot = 6, .name = "Elecraft KX2", .vendor = VoiceVendor::Elecraft, .voiceDigits = "2",
      .protocol = PROTO_ELECRAFT_ASCII,
-     .link = {.port = RadioPort::Rs232, .baud = 38400, .bauds = kKx2Bauds},
+     .link = {.port = RadioPort::Rs232, .baud = 4800, .bauds = kKx2Bauds},
      .caps = kKx2Caps, .commands = &kKx2Commands, .modes = &kKx2Modes, .settings = kKx2Settings,
      .rfPowerMaxWatts = 15, .smeterScale = kKx2SMeter, .swrScale = kKx2Swr},
     {.slot = 7, .name = "Kenwood TS-480", .vendor = VoiceVendor::Kenwood, .voiceDigits = "480",
@@ -511,19 +514,19 @@ constexpr RadioProfile kProfiles[] = {
      .caps = kFt857Caps, .modes = &kFt8x7Modes, .swrScale = kFt8x7Swr},
     {.slot = 11, .name = "Yaesu FTDX-10", .vendor = VoiceVendor::Yaesu, .voiceDigits = "10",
      .model = RadioModel::Ftdx10, .protocol = PROTO_YAESU_FTDX_ASCII,
-     .link = {.port = RadioPort::Rs232, .baud = 38400, .bauds = kYaesuAsciiBauds},
+     .link = {.port = RadioPort::Rs232, .baud = 4800, .bauds = kYaesuAsciiBauds},
      .caps = kFtdx10Caps, .commands = &kFtdx10Commands, .modes = &kYaesuAsciiModes,
      .settings = kFtdx10Settings,
      .smeterScale = kFtdx10SMeter, .swrScale = kFtdxSwr},
     {.slot = 12, .name = "Yaesu FTDX-101D", .vendor = VoiceVendor::Yaesu, .voiceDigits = "101",
      .protocol = PROTO_YAESU_FTDX_ASCII,
-     .link = {.port = RadioPort::Rs232, .baud = 38400, .bauds = kYaesuAsciiBauds},
+     .link = {.port = RadioPort::Rs232, .baud = 4800, .bauds = kYaesuAsciiBauds},
      .caps = kFtdx101Caps, .commands = &kFtdx101Commands, .modes = &kYaesuAsciiModes,
      .settings = kFtdx101Settings,
      .smeterScale = kFtdx101SMeter, .swrScale = kFtdxSwr},
     {.slot = 13, .name = "Yaesu FTDX-101MP", .vendor = VoiceVendor::Yaesu, .voiceDigits = "101",
      .protocol = PROTO_YAESU_FTDX_ASCII,
-     .link = {.port = RadioPort::Rs232, .baud = 38400, .bauds = kYaesuAsciiBauds},
+     .link = {.port = RadioPort::Rs232, .baud = 4800, .bauds = kYaesuAsciiBauds},
      .caps = kFtdx101MpCaps, .commands = &kFtdx101Commands, .modes = &kYaesuAsciiModes,
      .settings = kFtdx101Settings,
      .smeterScale = kFtdx101SMeter, .swrScale = kFtdxSwr},

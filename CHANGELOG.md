@@ -265,9 +265,10 @@
 - the baud rate can be set on every radio, not only on CI-V radios. Bank 8 `2` short says it
   ("baud 4 8 0 0"), `2` long picks one, Bank 8 `B` and `C` step up and down through the rates
   the radio offers (FT-817/818/857/897: 4800, 9600, 38400; FTDX10, FTDX101 and FT-891: 4800 to
-  38400; TS-480: 4800 to 57600; KX2: 4800 to 38400). Before, `2` short and long stepped up and
+  38400; TS-480: 4800 to 115200; KX2: 4800 to 38400). Before, `2` short and long stepped up and
   down. Console `BAUD <rate>` refuses other rates and lists them. The choice is kept for each
   profile, and `PROFILE?` lists the rates
+- KX2, FTDX10 and FTDX101D/MP start at 4800 baud, the radio's factory setting (was 38400)
 - Bank 9 `A` double press resets the profile: its baud rate and CI-V address go back to the
   defaults, and HamTRC says "profile reset". Console `PROFILE RESET`, and `PROFILE RESET ALL`
   for every profile

@@ -183,7 +183,7 @@ behaviour can be reproduced without touching the keypad. `DBG_PRINT` /
 1. Connect a USB-UART adapter (TTL level) to the radio port. The FTDX-10
    profile uses UART2, pins 9/10.
 2. Start it: `pip install pyserial`, then `python firmware/tools/ftdx10_simulator.py`.
-3. Pick the COM port at 38400 baud and select the FTDX-10 slot on HamTRC.
+3. Pick the COM port at 4800 baud and select the FTDX-10 slot on HamTRC.
 
 You can edit the simulated radio state (VFOs, mode, split, NR/NB/notch,
 meters) in the GUI. Custom exact or prefix replies let you fake errors or
