@@ -51,6 +51,12 @@ The USB-C ports of the ESP32-S3 board are **not** used to power the Mini.
 - **Power input:** J5 takes the external 5 V. Which socket or cable the builder fits on the box and wires to J5
   is up to them.
 - **Power supply:** a good, stable 5 V supply, at least 1 A.
+- **USB-C socket without CC resistors:** many sealed two-wire USB-C panel sockets (red and black wire only)
+  have no 5.1 kΩ resistors from CC1 and CC2 to GND. A USB-C charger then never switches on its 5 V.
+  Tested: a USB-C charger and the Raspberry Pi 5 supply (27 W, 5 A) do not start the Mini through such a socket.
+  Until the socket has CC resistors, use a **USB-A 5 V supply with a USB-A to USB-C cable**: a USB-A port
+  always gives 5 V, and the cable carries the resistor the USB-C side expects. Test the supply that goes with
+  the Mini before handing it over.
 - The **5 V rail** connects J5 pin 1, U1 pin 21 `5V0` (5V pin of the ESP32 board), the MAX98357A (J4 pin 1 `Vin`)
   and the MAX3232 module (J2 pin 1 `VCC`).
 - **C6 470 µF** electrolytic (≥ 10 V) with **C5 100 nF** ceramic in parallel decouple the 5 V rail to GND.
