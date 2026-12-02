@@ -65,9 +65,11 @@ The USB-C ports of the ESP32-S3 board are **not** used to power the Mini.
 - The ESP32-S3 board's own 3V3 output (U1 pins 1, 2) feeds the MAX98357A `SD` pin.
 - **Do not close the USB-OTG solder bridge** on the ESP32-S3 board. USB control of radios comes with V3.
 
-**Flashing:** the ESP32-S3 board's USB-C ports are used only to flash the firmware from a computer.
-While flashing, the board is powered by the computer and the Mini does not control a radio.
-After flashing, disconnect the computer and power the Mini again from its external 5 V input.
+**Computer: only the UART socket ("PC").** Flashing and the console (115200 baud) use the ESP32-S3 board's
+UART socket (USB-serial chip, CH343 or CP210x), marked **PC** on the box. The external 5 V supply may stay
+connected: diodes on the board keep it out of the computer's USB port. Never connect a computer to the
+native USB socket (marked **TRX**, for USB radios): with the USB-OTG bridge closed and the 5 V supply on,
+the supply would feed into the computer's USB port.
 
 **Why not USB power:** on the ESP32-S3 board, diodes separate the USB ports from its 5V pin. Powered only
 through USB, the two MAX modules did not get a proper supply: the 5 V rail sat at about 2.5 V, the speech

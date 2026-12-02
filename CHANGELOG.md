@@ -458,6 +458,12 @@
 
 ### Firmware updates
 
+- the console runs on the UART socket (USB-serial chip, marked "PC" on the Mini), 115200 baud,
+  instead of the native USB socket; flashing also uses this socket. The native USB socket ("TRX")
+  is left to USB radios. Build with `CDCOnBoot=default` (Arduino IDE: USB CDC On Boot Disabled);
+  `CDCOnBoot=cdc` stops the build with a message. Avoids the console freeze with a computer on the
+  native socket and no terminal open
+
 - every push builds the firmware as a factory image with a manifest for the online updater;
   version tags attach them to a GitHub release
 - the spoken words are a separate voice pack, installed by the online update; without it the

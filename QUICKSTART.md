@@ -15,6 +15,9 @@ This is the shortest technical path for the current firmware line **V3.5.8**.
 
 The radio profiles are built into the firmware; no SD card is needed.
 
+**Computer connection:** flashing and the console use the ESP32-S3 board's UART socket (USB-serial
+chip; on the Mini marked "PC"), 115200 baud. The native USB socket is not the console.
+
 ## Browser Update
 
 The matching online update package is published as HAMTRC V3.5.8 on `lx1wj.eu`.
