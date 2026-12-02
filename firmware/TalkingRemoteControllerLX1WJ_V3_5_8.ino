@@ -39,7 +39,6 @@ void setup() {
   serialTransportDriveTxIdle(RS232_TX_PIN, false);
 
   Serial.begin(PC_BAUD);
-  delay(200);
 
   initSpeech();
   applyVolumeLevel(loadVolumeFromNvs(DEFAULT_VOLUME_LEVEL));
@@ -62,6 +61,9 @@ void setup() {
   g_bootSpeakAtMs = millis() + 900;
 
   initKeypadUi();
+  // Serial.begin() resets the UART and can cut off the end of the boot messages, newline
+  // included: start the startup line on a fresh line.
+  Serial.println();
   Serial.print("HamTRC ");
   Serial.print(HAMTRC_FIRMWARE_VERSION);
   Serial.print(", ");

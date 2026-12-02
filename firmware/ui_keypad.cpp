@@ -87,10 +87,8 @@ static KeypadTraits currentKeypadTraits() {
 }
 
 void keypadSendNow(const String& cmd) {
-  if ((bool)Serial) {
-    Serial.print("CMD SEND ");
-    Serial.println(cmd);
-  }
+  Serial.print("CMD SEND ");
+  Serial.println(cmd);
   char label[32];
   keypadCommandLabel(cmd.c_str(), label, sizeof(label));
   {

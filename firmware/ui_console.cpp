@@ -215,10 +215,6 @@ static const char* bandLabelForCode(uint8_t bandCode) {
   }
 }
 
-static bool usbConsoleReady() {
-  return (bool)Serial;
-}
-
 // Bytes the transport had written when the current command started.
 static uint32_t s_writesBeforeCommand = 0;
 
@@ -654,9 +650,10 @@ static bool printCivRawTransaction(uint8_t cmd, const uint8_t* payload, size_t p
   return true;
 }
 
-String readLineFrom(Stream& input, String& lineBuffer) {
-  while (input.available()) {
-    char c = (char)input.read();
+String readLine() {
+  static String lineBuffer;
+  while (Serial.available()) {
+    char c = (char)Serial.read();
     if (c == '\r') continue;
     if (c == '\n') {
       String r = lineBuffer;
@@ -671,11 +668,6 @@ String readLineFrom(Stream& input, String& lineBuffer) {
     }
   }
   return "";
-}
-
-String readLine() {
-  static String line;
-  return readLineFrom(Serial, line);
 }
 
 String upperCopy(String s) {
@@ -3891,10 +3883,10 @@ static bool handleConsoleBankCommands(const String& line, const String& upper) {
 // Keeps polling off the radio line while the device restarts into the bootloader.
 static constexpr uint32_t BOOTLOADER_POLL_HOLD_MS = 5000;
 
-static bool handleHamtrcServiceCommand(const String& upper, Print& output) {
+static bool handleHamtrcServiceCommand(const String& upper) {
   if (upper == "HAMTRC?") {
-    output.print("LX1WJ-HAMTRC;protocol=1;chip=esp32;version=");
-    output.println(HAMTRC_FIRMWARE_VERSION);
+    Serial.print("LX1WJ-HAMTRC;protocol=1;chip=esp32;version=");
+    Serial.println(HAMTRC_FIRMWARE_VERSION);
     return true;
   }
 
@@ -3903,7 +3895,7 @@ static bool handleHamtrcServiceCommand(const String& upper, Print& output) {
     g_suspendPollingUntilMs = millis() + BOOTLOADER_POLL_HOLD_MS;
     serialTransportFlushInput();
     serialTransportFlushOutput();
-    output.println("OK HAMTRC_BOOTLOADER;action=restarting");
+    Serial.println("OK HAMTRC_BOOTLOADER;action=restarting");
     Serial.flush();
     delay(200);
     ESP.restart();
@@ -3911,13 +3903,6 @@ static bool handleHamtrcServiceCommand(const String& upper, Print& output) {
   }
 
   return false;
-}
-
-bool processHamtrcServiceCommand(String line, Print& output) {
-  line.trim();
-  if (!line.length()) return false;
-  String upper = upperCopy(line);
-  return handleHamtrcServiceCommand(upper, output);
 }
 
 void processCommand(String line) {
@@ -3928,16 +3913,14 @@ void processCommand(String line) {
   s_writesBeforeCommand = serialTransportWriteCount();
 
   String upper = upperCopy(line);
-  if (handleHamtrcServiceCommand(upper, Serial)) return;
+  if (handleHamtrcServiceCommand(upper)) return;
 
   // Typed input interrupts speech like a key press does. Keypad-issued commands
   // were already interrupted at the key press and may have queued their label.
   if (!g_keypadExecuting) audioAbortNow();
 
-  if (usbConsoleReady()) {
-    Serial.print("> ");
-    Serial.println(line);
-  }
+  Serial.print("> ");
+  Serial.println(line);
 
   if (handleConsoleInfoCommands(upper)) return;
   if (handleConsoleProfileCommands(line, upper)) return;
@@ -3960,5 +3943,5 @@ void processCommand(String line) {
   if (handleConsoleAdjustCommands(line, upper)) return;
   if (handleConsoleRadioCommands(line, upper)) return;
   if (handleConsoleBankCommands(line, upper)) return;
-  if (usbConsoleReady()) Serial.println("Unknown. Type HELP");
+  Serial.println("Unknown. Type HELP");
 }

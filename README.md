@@ -17,6 +17,8 @@ The newest work in this state keeps the Yaesu **FTDX10 / FTDX101D / FTDX101MP** 
 The matching HAMTRC V3.5.8 browser update is published on `lx1wj.eu`.
 The firmware answers `HAMTRC?` with an `LX1WJ-HAMTRC` signature and `V3.5.8`,
 which lets the checked update path avoid flashing a wrong COM port.
+Connect the computer to the ESP32-S3 board's UART socket (USB-serial chip, marked "PC" on the
+Mini); the native USB socket does not answer the updater.
 
 ## Current Radio Notes
 

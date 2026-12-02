@@ -2,12 +2,11 @@
 
 #include <Arduino.h>
 
-// Standalone operation is more important than USB debug output.
-// Set to 1 if you explicitly want live USB logging while connected.
+// Extra debug output on the console (UART socket). Off: standalone operation matters more.
 static const bool ENABLE_DEBUG_LOG = false;
 
 inline bool debugLogEnabled() {
-  return ENABLE_DEBUG_LOG && (bool)Serial;
+  return ENABLE_DEBUG_LOG;
 }
 
 #define DBG_PRINT(x) do { if (debugLogEnabled()) Serial.print(x); } while (0)
