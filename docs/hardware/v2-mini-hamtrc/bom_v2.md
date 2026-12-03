@@ -69,7 +69,7 @@
   USB-C chargers then give no power (tested: Raspberry Pi 5 supply, 27 W). Use a USB-A 5 V supply with a
   USB-A to USB-C cable, or a socket with the CC resistors fitted. See `hardware_wiring_v2.md`, section 1.
 - D1 is not in the schematic any more; the PCB keeps its footprint. Fit a wire link.
-- Do not close the USB-OTG solder bridge on the ESP32-S3 board; USB control of radios comes with V3.
+- Do not close the USB-OTG solder bridge on the ESP32-S3 board; USB control of radios is still being tested and will come with a later firmware version.
 - RS-232 cable: Yaesu FTDX10 needs a null modem cable or adapter, Yaesu FT-847 a straight cable.
 - The MAX3232 module is soldered onto the two large pads at the top edge of the PCB.
 - The SD-card module of V1 is no longer part of V2.
