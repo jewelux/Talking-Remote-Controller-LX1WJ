@@ -24,6 +24,8 @@
 
 ### Hardware documentation
 
+- the original board of the large enclosure (with SD module: schematic, PCB layout, photos) and the
+  SD-card firmware are archived in the release `v3.5.8-sd-final`; `v1-hamtrc/` keeps the pin wiring
 - **new folder `docs/hardware/`**: all hardware files moved here (same layout on `main` and `development`).
   Old links to `docs/hardware_wiring.md` now point to `docs/hardware/v1-hamtrc/hardware_wiring.md`
   - `v1-hamtrc/`: wiring, schematic `circuit-diagram-V1.pdf` (was `circuit-diagram-under-construction.pdf`),

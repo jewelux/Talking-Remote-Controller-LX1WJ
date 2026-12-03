@@ -6,7 +6,9 @@
 > Before you order parts or PCBs, [open a build enquiry](https://github.com/jewelux/Talking-Remote-Controller-LX1WJ/issues/new?template=build-enquiry.yml) to get the current state of the board,
 > recent changes and build tips. Feedback from builders is very welcome – every question helps to improve the documentation.
 
-Schematic: [`circuit-diagram-V1.pdf`](circuit-diagram-V1.pdf) · PCB layout: [`pcb-layout-V1.pdf`](pcb-layout-V1.pdf) · Prototype photos: [`proto-pcbs/`](../proto-pcbs/)
+This is the pin wiring of the HamTRC in the large enclosure (12 V input, internal DC-DC module). The current firmware does not use the SD module.
+Schematic, PCB layout and photos of the original board with SD module are in the archive release [v3.5.8-sd-final](https://github.com/jewelux/Talking-Remote-Controller-LX1WJ/releases/tag/v3.5.8-sd-final).
+A board for the large enclosure without SD module will be documented here. Early prototype photos: [`proto-pcbs/`](../proto-pcbs/)
 
 > Looking for the compact V2 board (Mini-HamTRC, in development)? See [`hardware_wiring_v2.md`](../v2-mini-hamtrc/hardware_wiring_v2.md) and [`bom_v2.md`](../v2-mini-hamtrc/bom_v2.md).
 
