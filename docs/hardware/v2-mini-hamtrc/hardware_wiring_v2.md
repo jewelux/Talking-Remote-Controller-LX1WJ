@@ -29,7 +29,7 @@ All GPIO assignments below were read from the V2 schematic and cross-checked aga
 
 | Topic | V1 | V2 (Mini-HamTRC) |
 |---|---|---|
-| Supply | 12 V input, DC-DC module (U2), power switch (J11), 1000 µF buffer (C6) | external 5 V on J5; ESP32 USB-C ports only for flashing; no DC-DC module, no switch |
+| Supply | 12 V input, DC-DC module (U2), power switch (J11), 1000 µF buffer (C6) | external 5 V on J5; computer on the ESP32 UART USB-C port ("PC"), native port only on USB-host test units; no DC-DC module, no switch |
 | SD card module | J5 SD module (SPI) | **removed** (the firmware does not use it) |
 | CI-V jack | 3-pin header / 3.5 mm | 3.5 mm jack J6 (Tip = CI-V, Ring unused) |
 | CAT-TTL | 3-pin header J3 | 3.5 mm jack footprint J3 |
@@ -63,13 +63,18 @@ The USB-C ports of the ESP32-S3 board are **not** used to power the Mini.
   Minus of C6 to GND (pad 2 on the PCB).
 - **D1 position on the PCB: wire link.** No diode is needed.
 - The ESP32-S3 board's own 3V3 output (U1 pins 1, 2) feeds the MAX98357A `SD` pin.
-- **Do not close the USB-OTG solder bridge** on the ESP32-S3 board. USB control of radios comes with V3.
+- **USB-OTG solder bridge: leave it open** (default). The native USB socket of the ESP32-S3 board then stays unused.
+- **Exception, USB-host test units only:** with the bridge closed, a radio on the native socket (**TRX**) takes
+  its VBUS straight from the 5 V rail, about 4.5–4.7 V behind a diode on the board, **with no current limit**.
+  A short, or a radio charging its battery over USB, pulls down the whole rail (speech, RS-232). So: one
+  low-power radio only (e.g. IC-705 with USB charging switched off), no hub, and never a computer on TRX.
+  A board for USB radios with a current-limited VBUS switch (about 500 mA) is planned.
 
 **Computer: only the UART socket ("PC").** Flashing and the console (115200 baud) use the ESP32-S3 board's
 UART socket (USB-serial chip, CH343 or CP210x), marked **PC** on the box. The external 5 V supply may stay
 connected: diodes on the board keep it out of the computer's USB port. Never connect a computer to the
 native USB socket (marked **TRX**, for USB radios): with the USB-OTG bridge closed and the 5 V supply on,
-the supply would feed into the computer's USB port.
+the supply would feed into the computer's USB port. Flashing goes over "PC" only.
 
 **Why not USB power:** on the ESP32-S3 board, diodes separate the USB ports from its 5V pin. Powered only
 through USB, the two MAX modules did not get a proper supply: the 5 V rail sat at about 2.5 V, the speech

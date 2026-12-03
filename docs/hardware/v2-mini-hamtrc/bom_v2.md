@@ -57,19 +57,20 @@
 | 6 | wire bridges (tinned copper wire) | red links in the layout PDF (+1 for D1 if no diode) |
 | 4 | M3 spacers + screws | corner mounting holes |
 | 1 | 5 V supply, at least 1 A | good, stable plug-in supply; socket or cable to J5 as the builder prefers. With a USB-C socket without CC resistors: USB-A supply with USB-A to USB-C cable (see notes) |
-| 1 | USB data cable for the ESP32 board | only for flashing the firmware from a computer |
+| 1 | USB data cable for the ESP32 board | for flashing and the console, on the UART port ("PC") |
 | – | cables: 3.5 mm stereo cable (CI-V / CAT), DB9 cable (RS-232) | depending on radio |
 
 ## Notes
 
-- The Mini is powered from an external 5 V supply on J5. The USB-C ports of the
-  ESP32-S3 board are only used to flash the firmware; powered through them, the MAX modules do not get a proper
-  supply (issues #29, #31). See `hardware_wiring_v2.md`, section 1.
+- The Mini is powered from an external 5 V supply on J5, not through the USB-C ports of the ESP32-S3 board;
+  powered through them, the MAX modules do not get a proper supply (issues #29, #31). A computer goes only to
+  the UART port ("PC"). See `hardware_wiring_v2.md`, section 1.
 - USB-C power socket: sealed two-wire panel sockets often have no 5.1 kΩ resistors from CC1/CC2 to GND.
   USB-C chargers then give no power (tested: Raspberry Pi 5 supply, 27 W). Use a USB-A 5 V supply with a
   USB-A to USB-C cable, or a socket with the CC resistors fitted. See `hardware_wiring_v2.md`, section 1.
 - D1 is not in the schematic any more; the PCB keeps its footprint. Fit a wire link.
-- Do not close the USB-OTG solder bridge on the ESP32-S3 board; USB control of radios comes with V3.
+- Leave the USB-OTG solder bridge on the ESP32-S3 board open. Close it only on USB-host test units; VBUS on the
+  native socket then has no current limit. See `hardware_wiring_v2.md`, section 1.
 - RS-232 cable: Yaesu FTDX10 needs a null modem cable or adapter, Yaesu FT-847 a straight cable.
 - The MAX3232 module is soldered onto the two large pads at the top edge of the PCB.
 - The SD-card module of V1 is no longer part of V2.
