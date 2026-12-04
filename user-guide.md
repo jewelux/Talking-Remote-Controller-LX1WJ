@@ -174,6 +174,13 @@ Bank 9, `1` double press resets the selected profile: its baud rate and CI-V add
 the profile's defaults, and HamTRC says "profile reset". The console command is
 `PROFILE RESET`; `PROFILE RESET ALL` resets every profile.
 
+## Computer Connection
+
+For the online update and for the console, connect the computer to the ESP32-S3 board's UART
+socket (the one with the USB-serial chip, marked "PC" on the Mini). The console runs at 115200
+baud. The native USB socket ("TRX") is reserved for USB radios in a later firmware version; do not
+connect the computer there.
+
 ## FTDX10 Family First Test
 
 For `FTDX10`, `FTDX101D`, and `FTDX101MP`, the current practical test path is intentionally small and clear.

@@ -460,6 +460,11 @@
 
 ### Firmware updates
 
+- **from this version on, connect the computer to the ESP32-S3 board's UART socket** (the one with
+  the USB-serial chip, marked "PC" on the Mini), for the online update and for the console
+  (115200 baud). The native USB socket ("TRX") no longer answers the updater or the console; it
+  is reserved for USB radios in a later version. This also ends the console freeze with a computer
+  on the native socket and no terminal open
 - every push builds the firmware as a factory image with a manifest for the online updater;
   version tags attach them to a GitHub release
 - the spoken words are a separate voice pack, installed by the online update; without it the
@@ -474,6 +479,8 @@
 
 ### For developers
 
+- the console is `Serial` on UART0 only; build with `CDCOnBoot=default` (Arduino IDE: USB CDC On
+  Boot Disabled). `CDCOnBoot=cdc` stops the build with a message
 - building needs the ESP32 Arduino core 3.x or newer; an older core stops with a message saying so
 - keypad handling is one state machine (`firmware/keypad_input.{h,cpp}`) with a keymap per bank
   and radio (`firmware/keypad_keymap.cpp`); host unit tests in `tests/keypad` run in CI

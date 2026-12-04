@@ -4,6 +4,10 @@ This is the shortest technical path for the current firmware line **V3.5.8**.
 
 ## Basic Setup
 
+**Computer connection:** flashing and the console use the ESP32-S3 board's UART socket (USB-serial
+chip; on the Mini marked "PC"), 115200 baud. The native USB socket ("TRX") is reserved
+for USB radios in a later firmware version; do not connect the computer there.
+
 1. Open `firmware/TalkingRemoteControllerLX1WJ_V3_5_8.ino` in Arduino IDE.
 2. Build for the intended ESP32-S3 target with the ESP32 Arduino core 3.x or newer
    (Boards Manager: esp32 by Espressif Systems).

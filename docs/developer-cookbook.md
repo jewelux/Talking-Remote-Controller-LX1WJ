@@ -103,15 +103,16 @@ arduino-cli lib install Keypad
 INO=TalkingRemoteControllerLX1WJ_V3_5_8
 mkdir -p build/$INO && cp firmware/*.ino firmware/*.cpp firmware/*.h firmware/partitions.csv build/$INO/
 arduino-cli compile \
-  --fqbn esp32:esp32:esp32s3:FlashSize=16M,FlashMode=dio,CDCOnBoot=cdc,USBMode=hwcdc,PartitionScheme=custom \
+  --fqbn esp32:esp32:esp32s3:FlashSize=16M,FlashMode=dio,CDCOnBoot=default,USBMode=hwcdc,PartitionScheme=custom \
   build/$INO
 ```
 
 - **All sources are flat in `firmware/`.** Arduino does not compile
   subfolders, so a new `.cpp` goes next to the others and is picked up
   automatically.
-- **Use the full FQBN.** Without `CDCOnBoot=cdc` there is no USB console,
-  and without `FlashSize=16M` the 8 MB app partition does not boot.
+- **Use the full FQBN.** The console runs on the UART socket (USB-serial chip on UART0,
+  115200 baud), so `CDCOnBoot=default`; with `CDCOnBoot=cdc` the build stops with a message.
+  The native USB socket is left to the radio's USB host. Without `FlashSize=16M` the 8 MB app partition does not boot.
 - **In the Arduino IDE**, use the settings in
   `docs/Arduino IDE Tools Settings.txt`.
 

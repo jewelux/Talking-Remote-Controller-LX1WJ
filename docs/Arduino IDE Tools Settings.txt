@@ -1,8 +1,8 @@
 diese Tools-Einstellungen verwenden:
 
 Board: ESP32S3 Dev Module
-Port: den COM-Port des Boards suchen
-USB CDC On Boot: Enabled
+Port: den COM-Port der UART-Buchse ("PC") suchen
+USB CDC On Boot: Disabled  (Konsole auf der UART-Buchse "PC", 115200 Baud)
 CPU Frequency: 240MHz (WiFi)
 Core Debug Level: None
 USB DFU On Boot: disabled

@@ -27,7 +27,7 @@ bool ft847FmGuardActive() { return s_fmGuardActive; }
 void ft847SetBackgroundPollPaused(bool paused) { s_backgroundPollPaused = paused; }
 
 static void ft847Trace(const char* label, const uint8_t frame[5]) {
-  if (!g_yaesuCatTrace || !Serial) return;
+  if (!g_yaesuCatTrace) return;
   Serial.print("[F847] ");
   Serial.print(millis());
   Serial.print(" ms ");
@@ -139,10 +139,8 @@ static void ft847TripFmGuard() {
   ft847WriteFrame(frame);
   delay(FT847_WRITE_SETTLE_MS);
   s_fmGuardActive = true;
-  if (Serial) {
-    Serial.println("[F847] radio is in FM: a frequency/mode read keys this FT-847 in FM. Sent PTT OFF;");
-    Serial.println("[F847] background poll stopped until a query finds another mode. FM is not supported.");
-  }
+  Serial.println("[F847] radio is in FM: a frequency/mode read keys this FT-847 in FM. Sent PTT OFF;");
+  Serial.println("[F847] background poll stopped until a query finds another mode. FM is not supported.");
   if (g_speechEnabled) {
     speakToken("fm");
     playSilenceMs(60);

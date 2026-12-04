@@ -26,24 +26,19 @@
 #include "debug_log.h"
 #include "firmware_version.h"
 
+// The console runs on the UART socket ("PC", USB-serial chip on UART0) only. The native USB
+// socket ("TRX") is left to the radio's USB host. Build with USB CDC On Boot: Disabled.
+#if ARDUINO_USB_CDC_ON_BOOT
+#error "Set USB CDC On Boot to Disabled (FQBN CDCOnBoot=default): the console runs on the UART socket"
+#endif
+
 static bool g_bootSpeakPending = false;
 static uint32_t g_bootSpeakAtMs = 0;
-static String g_serial0ServiceLine;
-
-static void waitForUsbSerial(uint32_t timeoutMs) {
-  const uint32_t startMs = millis();
-  while (!Serial && (millis() - startMs) < timeoutMs) {
-    delay(10);
-  }
-}
 
 void setup() {
   serialTransportDriveTxIdle(RS232_TX_PIN, false);
 
   Serial.begin(PC_BAUD);
-  Serial0.begin(PC_BAUD);
-  delay(200);
-  waitForUsbSerial(2000);
 
   initSpeech();
   applyVolumeLevel(loadVolumeFromNvs(DEFAULT_VOLUME_LEVEL));
@@ -66,6 +61,9 @@ void setup() {
   g_bootSpeakAtMs = millis() + 900;
 
   initKeypadUi();
+  // Serial.begin() resets the UART and can cut off the end of the boot messages, newline
+  // included: start the startup line on a fresh line.
+  Serial.println();
   Serial.print("HamTRC ");
   Serial.print(HAMTRC_FIRMWARE_VERSION);
   Serial.print(", ");
@@ -94,7 +92,4 @@ void loop() {
 
   String line = readLine();
   if (line.length()) processCommand(line);
-
-  String serial0Line = readLineFrom(Serial0, g_serial0ServiceLine);
-  if (serial0Line.length()) (void)processHamtrcServiceCommand(serial0Line, Serial0);
 }
