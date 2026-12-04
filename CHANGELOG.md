@@ -463,8 +463,8 @@
 - **from this version on, connect the computer to the ESP32-S3 board's UART socket** (the one with
   the USB-serial chip, marked "PC" on the Mini), for the online update and for the console
   (115200 baud). The native USB socket ("TRX") no longer answers the updater or the console; it
-  is left to USB radios. This also ends the console freeze with a computer on the native socket
-  and no terminal open
+  is reserved for USB radios in a later version. This also ends the console freeze with a computer
+  on the native socket and no terminal open
 - every push builds the firmware as a factory image with a manifest for the online updater;
   version tags attach them to a GitHub release
 - the spoken words are a separate voice pack, installed by the online update; without it the

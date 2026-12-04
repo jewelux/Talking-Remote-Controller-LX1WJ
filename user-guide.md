@@ -178,7 +178,8 @@ the profile's defaults, and HamTRC says "profile reset". The console command is
 
 For the online update and for the console, connect the computer to the ESP32-S3 board's UART
 socket (the one with the USB-serial chip, marked "PC" on the Mini). The console runs at 115200
-baud. The native USB socket ("TRX") is for USB radios, not for the computer.
+baud. The native USB socket ("TRX") is reserved for USB radios in a later firmware version; do not
+connect the computer there.
 
 ## FTDX10 Family First Test
 
