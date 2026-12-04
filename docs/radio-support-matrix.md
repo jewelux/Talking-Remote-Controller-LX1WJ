@@ -35,16 +35,16 @@ offered only where Hamlib and a second source (the maker's CAT manual, flrig or 
 its command; the others say "not available". The FT-8x7 has no CAT command for these and keeps
 them in its EEPROM: see the FT-8x7 pages.
 
-| Radio | `AGC` | `PREAMP` | `ATT` | `RFPOWER` | `PROC`, `PROCLEVEL` | `MICGAIN` | `VOX`, `VOXGAIN` | `VOXDELAY` | Sources |
-|---|---|---|---|---|---|---|---|---|---|
-| IC-7300, IC-705 | fast, mid, slow | off, 1, 2 | 20 dB | 0–100 W, IC-705 0–10 W | COMP, 0–100 | 0–100 | 0–100 | 0–2000 ms | CI-V guide, Hamlib |
-| X6100 | off, fast, mid, slow | on | – | 0–10 W | COMP, 0–100 | 0–100 | 0–100 | – | Radioddity CI-V table, Hamlib |
-| IC-7760 | fast, mid, slow | off, 1, 2 | 6, 12, 18 dB | 0–200 W | COMP, 0–100 | 0–100 | 0–100 | – | CI-V guide, Hamlib |
-| FTDX10 | off, fast, mid, slow, auto | IPO, AMP1, AMP2 | 6, 12, 18 dB | 5–100 W | `PR0`, `PL` 0–100 | 0–100 | 0–100 | 30–3000 ms (VD step) | CAT manual, Hamlib |
-| FTDX101D/MP | off, fast, mid, slow, auto | IPO, AMP1, AMP2 | 6, 12, 18 dB | D: 5–100 W, MP: – | – | 0–100 | 0–100 | 30–3000 ms (VD step) | CAT manual, Hamlib, flrig |
-| FT-891 | off, fast, mid, slow, auto | IPO, AMP | on | 5–100 W | `PR0`, `PL` 0–100 | 0–100 | 0–100 | 30–3000 ms | CAT manual, Hamlib, flrig |
-| TS-480 | off, fast, slow | on | on | 5–100 W | `PR`, `PL` input 0–100 | 0–100 | `VG` 0–9 | 0–3000 ms, 150 ms steps | PC command reference, Hamlib |
-| KX2 | fast, slow | on | 10 dB | 0–15 W | – | – | – | – | programmer's reference, Hamlib |
+| Radio | `AGC` | `PREAMP` | `ATT` | `RFGAIN` | `RFPOWER` | `PROC`, `PROCLEVEL` | `MICGAIN` | `VOX`, `VOXGAIN` | `VOXDELAY` | Sources |
+|---|---|---|---|---|---|---|---|---|---|---|
+| IC-7300, IC-705 | fast, mid, slow | off, 1, 2 | 20 dB | `14 02` 0–255 | 0–100 W, IC-705 0–10 W | COMP, 0–100 | 0–100 | 0–100 | 0–2000 ms | CI-V guide, Hamlib |
+| X6100 | off, fast, mid, slow | on | – | – | 0–10 W | COMP, 0–100 | 0–100 | 0–100 | – | Radioddity CI-V table, Hamlib |
+| IC-7760 | fast, mid, slow | off, 1, 2 | 6, 12, 18 dB | `14 02` 0–255 | 0–200 W | COMP, 0–100 | 0–100 | 0–100 | – | CI-V guide, Hamlib |
+| FTDX10 | off, fast, mid, slow, auto | IPO, AMP1, AMP2 | 6, 12, 18 dB | `RG0` 0–255 | 5–100 W | `PR0`, `PL` 0–100 | 0–100 | 0–100 | 30–3000 ms (VD step) | CAT manual, Hamlib |
+| FTDX101D/MP | off, fast, mid, slow, auto | IPO, AMP1, AMP2 | 6, 12, 18 dB | `RG0` 0–255 | D: 5–100 W, MP: – | – | 0–100 | 0–100 | 30–3000 ms (VD step) | CAT manual, Hamlib, flrig |
+| FT-891 | off, fast, mid, slow, auto | IPO, AMP | on | `RG0` 0–30 | 5–100 W | `PR0`, `PL` 0–100 | 0–100 | 0–100 | 30–3000 ms | CAT manual, Hamlib, flrig |
+| TS-480 | off, fast, slow | on | on | `RG` 0–100 | 5–100 W | `PR`, `PL` input 0–100 | 0–100 | `VG` 0–9 | 0–3000 ms, 150 ms steps | PC command reference, Hamlib |
+| KX2 | fast, slow | on | 10 dB | `RG` 190–250 | 0–15 W | – | – | – | – | programmer's reference, Hamlib |
 
 A Yaesu set to auto reads back as auto, whichever speed the radio picked. The TS-480 has no AGC
 setting in FM. The IC-7760 attenuator reads every 3 dB step Icom lists, but HamTRC sets only the
@@ -57,6 +57,14 @@ the KX2 at 12 W on 80–20 m, so a higher set reads back as an error.
 The X6100 has an attenuator, but its `11` switches it over whatever it is sent, so HamTRC does
 not offer it.
 
+`RFGAIN` is in percent of the radio's range on every radio, so the same value means the same
+part of the range: on the KX2 0 % is its lowest setting, -60 dB, and 100 % is 0 dB. The FT-891 has
+only 31 steps and the KX2 61, so a set there reads back as the nearest step (`RFGAIN 51` on the
+FT-891 gives 50), and `RFGAIN STEP` always moves at least one step. The FTDX101 is set for its main band
+and the IC-7760 for the band selected. flrig sends the FTDX10 and FTDX101 only up to 250; HamTRC
+uses the manuals' 255. The IC-706 (no `14` command), the G106, the FT-8x7 and the FT-847 have no
+RF gain over CAT.
+
 None of these sets is tested on a radio yet.
 
 `NRLEVEL` and `NBLEVEL` are in percent on the Icoms and the X6100 (`14 06`, `14 12`), in the radio's own steps on
@@ -65,7 +73,41 @@ menu values on the FT-857/897.
 
 `ANOTCH?` and `ANOTCH OFF | ON | TOGGLE` (Bank 2 `0`) read and set the auto notch, not the
 manual notch of `NOTCH`: Icom `16 41` and Yaesu `BC0`, 0 off and 1 on (the CI-V guides and CAT
-manuals, Hamlib). The TS-480 reference has no notch command.
+manuals, Hamlib). The TS-480 reference has no notch command. `NOTCH OFF | ON` on the FTDX10,
+FTDX101D/MP and FT-891 sends `BP00000;` and `BP00001;` (three digits, as the CAT manuals, Hamlib
+and flrig have it) and is read back.
+
+### Receive filter
+
+Console commands; most are on Bank 2 and Bank 7 `6` too (see `docs/keypad-map.md`), but not
+the IF shift, the slopes and the Icom width. Each takes `?`, a value, and `STEP <+-n>`; a value goes to the
+radio's nearest step, and each set is read back. The width and the cuts depend on the mode: they
+are read and set for the current mode, and say "not available" in a mode without them. `STEP`
+moves a low cut up from `OFF` to its lowest value and a Yaesu high cut down from `OFF` to its
+highest; back to `OFF` only by setting it. `WIDTH NORMAL` has no place among the widths, so
+`WIDTH STEP` needs a width set first. The slopes take only 6 or 18.
+
+| Radio | `WIDTH` | `NAR` | `IFSHIFT` | `NOTCHFREQ` | `CONTOUR`, `CONTOURFREQ` | `APF`, `APFFREQ` | `HPF`, `LPF`, slopes | Sources |
+|---|---|---|---|---|---|---|---|---|
+| IC-7300, IC-705, IC-7760 | `1A 03`: SSB, CW 50–3600 Hz, RTTY to 2700, AM 200–10000; not FM | – | – | – | – | – | – | CI-V guides, Hamlib |
+| FTDX10 | `SH0`: SSB 300–4000 Hz, CW, RTTY, DATA 50–3000, `NORMAL`; not AM, FM | `NA0` | `IS0` ±1200 Hz, 20 Hz steps | `BP01` 10–3200 Hz | `CO00`, `CO01` 10–3200 Hz | `CO02`, `CO03` ±250 Hz | EX menu of the mode: 100–1000 and 700–4000 Hz, `OFF`, 6 or 18 dB/oct | CAT manual, Hamlib, flrig; cuts CAT manual |
+| FTDX101D/MP | as FTDX10, SSB 300–3200 Hz | `NA0` | as FTDX10 | as FTDX10 | as FTDX10 | as FTDX10 | as FTDX10, its own menu numbers | CAT manuals, Hamlib, flrig; cuts CAT manuals |
+| FT-891 | – | `NA0` | `IS0`, on digit | `BP01` | as FTDX10 | as FTDX10 | its EX menus, no FM | CAT manual, Hamlib, flrig; cuts CAT manual |
+| TS-480 | – | – | – | – | – | – | `SL`, `SH` in SSB, FM and AM: low 0–1000 Hz, high 1000–5000 Hz | PC command reference, Hamlib |
+| FT-857/897 | – | `NAR?` (read) | – | – | – | – | `HPF`, `LPF`, menus 46 and 47 (experimental) | EEPROM map |
+
+The FTDX10 SSB widths 12–14 are 2250, 2400 and 2450 Hz in its CAT manual and flrig; Hamlib uses
+the FTDX101's 2200, 2300 and 2400. HamTRC follows the manual. The low and high cut are menu
+settings: their EX item numbers are only in the CAT manuals, not in Hamlib or flrig, but Hamlib's
+repeater offset items sit where those manuals put them. The FTDX101 is set for its main band. The
+TS-480 cuts are as with menu 45 (the data filter) off, which HamTRC cannot read.
+
+Left out: the FT-891 width (which widths it takes depends on `NA`, and its two manual editions
+differ); the KX2 width and shift (its quantization is not documented, Hamlib has neither); the
+TS-480 IF shift (no unit in the reference, not in Hamlib); the Icom manual notch position `14 0D`
+(no Hz scale from Icom); the IC-7760 APF (`16 32` sets on and width at once); the Icom RX
+low and high cut (`1A 05`, byte layout not confirmed); the IC-706 and G106 (no such commands);
+contour level and width and APF width (menu settings). None of this is tested on a radio yet.
 
 `TONE`, `TONEDIR` and `CTCSS` read and set the tone squelch over CAT, CTCSS only: both ways (Icom
 TSQL, `16 43`; Yaesu `CT0` 1) or encode only (Icom TONE, `16 42`; Yaesu `CT0` 2), and the tone
@@ -110,14 +152,14 @@ speaks or sets the CI-V address. Bank 9 `1` double press (console `PROFILE RESET
 | 3 | Icom IC-7300 | RS-232 | 9600 | 4800, 9600, 19200, 38400, 57600, 115200 |
 | 4 | Icom IC-706 | RS-232 | 9600 | 4800, 9600, 19200, 38400, 57600, 115200 |
 | 5 | Xiegu G106 | TTL CAT | 19200 | 4800, 9600, 19200, 38400, 57600, 115200 |
-| 6 | Elecraft KX2 | RS-232 | 38400 | 4800, 9600, 19200, 38400 |
-| 7 | Kenwood TS-480 | RS-232 | 9600 | 4800, 9600, 19200, 38400, 57600 |
+| 6 | Elecraft KX2 | RS-232 | 4800 | 4800, 9600, 19200, 38400 |
+| 7 | Kenwood TS-480 | RS-232 | 9600 | 4800, 9600, 19200, 38400, 57600, 115200 |
 | 8 | Yaesu FT-817 | RS-232 | 4800 | 4800, 9600, 38400 |
 | 9 | Yaesu FT-857 | RS-232 | 4800 | 4800, 9600, 38400 |
 | 10 | Yaesu FT-897 | RS-232 | 4800 | 4800, 9600, 38400 |
-| 11 | Yaesu FTDX10 | RS-232 | 38400 | 4800, 9600, 19200, 38400 |
-| 12 | Yaesu FTDX101D | RS-232 | 38400 | 4800, 9600, 19200, 38400 |
-| 13 | Yaesu FTDX101MP | RS-232 | 38400 | 4800, 9600, 19200, 38400 |
+| 11 | Yaesu FTDX10 | RS-232 | 4800 | 4800, 9600, 19200, 38400 |
+| 12 | Yaesu FTDX101D | RS-232 | 4800 | 4800, 9600, 19200, 38400 |
+| 13 | Yaesu FTDX101MP | RS-232 | 4800 | 4800, 9600, 19200, 38400 |
 | 14 | Yaesu FT-818 | RS-232 | 4800 | 4800, 9600, 38400 |
 | 15 | Yaesu FT-891 | RS-232 | 4800 | 4800, 9600, 19200, 38400 |
 | 16 | Yaesu FT-847 | RS-232 | 4800 | 4800, 9600, 57600 |

@@ -24,6 +24,8 @@
 
 ### Hardware documentation
 
+- the original board of the large enclosure (with SD module: schematic, PCB layout, photos) and the
+  SD-card firmware are archived in the release `v3.5.8-sd-final`; `v1-hamtrc/` keeps the pin wiring
 - **new folder `docs/hardware/`**: all hardware files moved here (same layout on `main` and `development`).
   Old links to `docs/hardware_wiring.md` now point to `docs/hardware/v1-hamtrc/hardware_wiring.md`
   - `v1-hamtrc/`: wiring, schematic `circuit-diagram-V1.pdf` (was `circuit-diagram-under-construction.pdf`),
@@ -100,6 +102,12 @@
   and `C` step it, `D` sets it. RF power, the mode and the FT-8x7 settings always wait for `D`
 - help mode: `D` long, then each key says what it would do and changes nothing; `D` long or `#`
   ends it
+- receive filter keys, not yet tested on a radio:
+  - Bank 2 `3`: auto notch, double press the manual notch
+  - FTDX10, FTDX101D/MP, FT-891: Bank 2 `0` contour, `4`/`6` low and high cut, `5` width with
+    narrow on a double press (FT-891: narrow only), Bank 7 `6` APF
+  - TS-480: Bank 2 `4`/`6` low and high cut
+- RF gain in percent on Bank 2 `7` (double press), next to AGC. Not yet tested on a radio
 
 ### Frequency
 
@@ -234,6 +242,20 @@
   and KX2 (8–50); the pitch on the IC-7300, IC-705, IC-7760 (300–900 Hz) and these Yaesus
   (300–1050 Hz); the delay on the FTDX10 and FT-891 (30–3000 ms) and TS-480 (0–1000 ms,
   `CWDELAY FULL` or 0 for full break-in). Each set is read back. Not yet tested on these radios
+- new receive filter commands, each with `?`, a value and `STEP <+-n>`, each set read back.
+  `WIDTH` sets the filter width in Hz of the current mode, to the radio's nearest width: on the
+  IC-7300, IC-705 and IC-7760 the width of the current filter, on the FTDX10 and FTDX101D/MP the
+  DSP width (`WIDTH NORMAL` for the radio's default). On the FTDX10, FTDX101D/MP and FT-891 also:
+  `NAR` (narrow), `IFSHIFT` (±1200 Hz), `NOTCHFREQ` (the manual notch, 10–3200 Hz), `CONTOUR` and
+  `CONTOURFREQ`, `APF` and `APFFREQ` (±250 Hz), and the low and high cut of the current mode, `HPF`
+  and `LPF` with `OFF`, and their slopes `HPFSLOPE` and `LPFSLOPE` (6 or 18 dB/oct), which are
+  radio menu settings. On the TS-480 `HPF` and `LPF` set its slope tune in SSB, FM and AM. On the
+  FT-857/897 `HPF`, `LPF` and `NAR?` work as before. `HELP` lists what the radio has. Not yet
+  tested on these radios
+- FTDX10 and FTDX101D/MP: `NOTCH ON | OFF` now sends the notch command as the CAT manual has it
+  and reads it back; the FT-891 has `NOTCH` too (and Bank 2 `3`)
+- new `RFGAIN` (`?`, `<0..100>`, `STEP <+-n>`): the RF gain in percent on the IC-7300, IC-705,
+  IC-7760, FTDX10, FTDX101D/MP, FT-891, TS-480 and KX2. Not yet tested on these radios
 
 ### Radio profiles
 
@@ -245,9 +267,10 @@
 - the baud rate can be set on every radio, not only on CI-V radios. Bank 8 `2` short says it
   ("baud 4 8 0 0"), `2` long picks one, Bank 8 `B` and `C` step up and down through the rates
   the radio offers (FT-817/818/857/897: 4800, 9600, 38400; FTDX10, FTDX101 and FT-891: 4800 to
-  38400; TS-480: 4800 to 57600; KX2: 4800 to 38400). Before, `2` short and long stepped up and
+  38400; TS-480: 4800 to 115200; KX2: 4800 to 38400). Before, `2` short and long stepped up and
   down. Console `BAUD <rate>` refuses other rates and lists them. The choice is kept for each
   profile, and `PROFILE?` lists the rates
+- KX2, FTDX10 and FTDX101D/MP start at 4800 baud, the radio's factory setting (was 38400)
 - Bank 9 `A` double press resets the profile: its baud rate and CI-V address go back to the
   defaults, and HamTRC says "profile reset". Console `PROFILE RESET`, and `PROFILE RESET ALL`
   for every profile
@@ -464,6 +487,11 @@
 
 ### Firmware updates
 
+- **from this version on, connect the computer to the ESP32-S3 board's UART socket** (the one with
+  the USB-serial chip, marked "PC" on the Mini), for the online update and for the console
+  (115200 baud). The native USB socket ("TRX") no longer answers the updater or the console; it
+  is reserved for USB radios in a later version. This also ends the console freeze with a computer
+  on the native socket and no terminal open
 - every push builds the firmware as a factory image with a manifest for the online updater;
   version tags attach them to a GitHub release
 - the spoken words are a separate voice pack, installed by the online update; without it the
@@ -478,6 +506,8 @@
 
 ### For developers
 
+- the console is `Serial` on UART0 only; build with `CDCOnBoot=default` (Arduino IDE: USB CDC On
+  Boot Disabled). `CDCOnBoot=cdc` stops the build with a message
 - building needs the ESP32 Arduino core 3.x or newer; an older core stops with a message saying so
 - keypad handling is one state machine (`firmware/keypad_input.{h,cpp}`) with a keymap per bank
   and radio (`firmware/keypad_keymap.cpp`); host unit tests in `tests/keypad` run in CI

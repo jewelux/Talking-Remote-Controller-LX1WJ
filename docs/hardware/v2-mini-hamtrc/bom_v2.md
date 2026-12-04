@@ -1,13 +1,15 @@
 # Bill of Materials – HamTRC V2 (Mini-HamTRC)
 
 > [!IMPORTANT]
-> **Planning to build one? Please get in touch first.**
-> The hardware is still evolving, so this documentation is deliberately kept minimal and may lag behind the bench.
-> Before you order parts or PCBs, [open a build enquiry](https://github.com/jewelux/Talking-Remote-Controller-LX1WJ/issues/new?template=build-enquiry.yml) to get the current state of the board,
-> recent changes and build tips. Feedback from builders is very welcome – every question helps to improve the documentation.
+> **This page describes the current Mini-HamTRC V2 (`development` branch).**
+> The `main` branch still contains the first prototype (V1, with SD card). Do not use `main` for a V2 build.
+> A step-by-step build page written for screen readers is at [lx1wj.eu – Build a Mini-HamTRC](https://lx1wj.eu/hamtrc/mini-review/index-en.html)
+> (also in [German](https://lx1wj.eu/hamtrc/mini-review/index.html) and [French](https://lx1wj.eu/hamtrc/mini-review/index-fr.html)).
+> Questions are welcome: [open a build enquiry](https://github.com/jewelux/Talking-Remote-Controller-LX1WJ/issues/new?template=build-enquiry.yml).
 
-> **Status: in development.** Derived from [`circuit-diagram-V2.pdf`](circuit-diagram-V2.pdf)
-> and [`pcb-layout-V2.pdf`](pcb-layout-V2.pdf). Wiring details: [`hardware_wiring_v2.md`](hardware_wiring_v2.md).
+> **Status: current V2 build (2026-11-25).** Derived from [`circuit-diagram-V2.pdf`](circuit-diagram-V2.pdf)
+> and [`pcb-layout-V2.pdf`](pcb-layout-V2.pdf), plus the parts added since (marked \*). Wiring details: [`hardware_wiring_v2.md`](hardware_wiring_v2.md).
+> KiCad source files: [`MiniHamTRC-V2-KiCad/`](MiniHamTRC-V2-KiCad/).
 
 ## Modules
 
@@ -28,9 +30,12 @@
 | R3 | 1 | 1 kΩ | resistor ¼ W, axial THT | CAT-TTL TX series resistor |
 | R4 | 1 | 1 kΩ | resistor ¼ W, axial THT | CAT-TTL RX series resistor |
 | ZD1 | 1 | 3.3 V | Zener diode, e.g. BZX55C3V3 / BZX79C3V3, DO-35 | CI-V RX clamp |
-| D1 | 0–1 | – | **optional** (PCB footprint only): wire link, or diode 1N5817 Schottky (preferred) / 1N400x, DO-41 | diode only with separate 5 V supply on J5 |
+| D1 | – | – | wire link (PCB footprint only, no diode) | 5 V from J5 to the rail |
 | Q1 | 1 | BC547 | NPN, TO-92 (BC548 / BC549 also fine) | CI-V open-collector driver |
-| C5 | 1 | 100 nF | ceramic capacitor, THT | 5 V rail decoupling |
+| C5 | 1 | 100 nF | ceramic capacitor, THT, 5 mm pitch | 5 V rail decoupling, in parallel with C6 |
+| C6 | 1 | 470 µF | electrolytic capacitor, ≥ 10 V, radial, 5 mm pitch | 5 V rail and MAX98357A `Vin` buffer; minus to GND (pad 2) |
+| R5 | 1 | 12 kΩ | resistor ¼ W, axial THT (variant B, as in the schematic) | GPIO 9 protection: RXD → GPIO 9 |
+| \* | (1 + 1) | 4.7 kΩ + 10 kΩ | resistors ¼ W (variant A, instead of R5) | GPIO 9 protection: 4.7 kΩ RXD → GPIO 9, 10 kΩ GPIO 9 → GND |
 
 ## Connectors
 
@@ -51,15 +56,22 @@
 | 1 | PCB HamTRC V2, single-sided | per `pcb-layout-V2.pdf` |
 | 6 | wire bridges (tinned copper wire) | red links in the layout PDF (+1 for D1 if no diode) |
 | 4 | M3 spacers + screws | corner mounting holes |
-| 1 | 5 V supply (≥ 1 A) | USB-C to the ESP32 board, or a separate 5 V supply on J5 (then fit D1 as diode) |
+| 1 | 5 V supply, at least 1 A | good, stable plug-in supply; socket or cable to J5 as the builder prefers. With a USB-C socket without CC resistors: USB-A supply with USB-A to USB-C cable (see notes) |
+| 1 | USB data cable for the ESP32 board | for flashing and the console, on the UART port ("PC") |
 | – | cables: 3.5 mm stereo cable (CI-V / CAT), DB9 cable (RS-232) | depending on radio |
 
 ## Notes
 
-- D1 is not in the schematic any more; the PCB keeps its footprint. Fit a wire link for USB supply,
-  or a diode when a separate 5 V supply is used on J5 (Schottky: ≈ 0.3 V drop, 1N400x: ≈ 0.7 V).
-- A USB-C charger with a USB-C to USB-C cable may give no power on one of the two USB-C ports of
-  low-cost ESP32-S3 boards (missing CC resistors). A USB-A charger with a USB-A to USB-C cable always
-  works; see `hardware_wiring_v2.md`, section 1.
+- The Mini is powered from an external 5 V supply on J5, not through the USB-C ports of the ESP32-S3 board;
+  powered through them, the MAX modules do not get a proper supply (issues #29, #31). A computer goes only to
+  the UART port ("PC"). See `hardware_wiring_v2.md`, section 1.
+- USB-C power socket: sealed two-wire panel sockets often have no 5.1 kΩ resistors from CC1/CC2 to GND.
+  USB-C chargers then give no power (tested: Raspberry Pi 5 supply, 27 W). Use a USB-A 5 V supply with a
+  USB-A to USB-C cable, or a socket with the CC resistors fitted. See `hardware_wiring_v2.md`, section 1.
+- D1 is not in the schematic any more; the PCB keeps its footprint. Fit a wire link.
+- Leave the USB-OTG solder bridge on the ESP32-S3 board open. Close it only on USB-host test units; VBUS on the
+  native socket then has no current limit. USB control of radios is still being tested and will come with a
+  later firmware version. See `hardware_wiring_v2.md`, section 1.
+- RS-232 cable: Yaesu FTDX10 needs a null modem cable or adapter, Yaesu FT-847 a straight cable.
 - The MAX3232 module is soldered onto the two large pads at the top edge of the PCB.
 - The SD-card module of V1 is no longer part of V2.

@@ -50,12 +50,20 @@ KeypadTraits traitsFor(uint16_t family) {
     for (Setting s : settings) t.settings.add(s);
   };
   if (family == IC7300) {
-    add({S::NrLevel, S::NbLevel, S::Notch, S::PbtInner, S::PbtOuter, S::FilterSlot, S::Agc, S::Preamp, S::Att});
+    add({S::NrLevel, S::NbLevel, S::Notch, S::AutoNotch, S::PbtInner, S::PbtOuter, S::FilterSlot, S::RxWidth, S::Agc,
+         S::Preamp, S::Att});
   }
-  if (family == TS480) add({S::Agc, S::Preamp, S::Att});
-  if (family == FTDX10 || family == FT891) add({S::NrLevel, S::NbLevel, S::Agc, S::Preamp, S::Att});
+  if (family == TS480) add({S::Agc, S::Preamp, S::Att, S::RxLowCut, S::RxHighCut});
+  // RF gain over CAT: the Icoms but the IC-706 and G106, the TS-480 (and KX2), the Yaesu newcat radios.
+  if (family == IC7300 || family == TS480 || family == FTDX10 || family == FT891) add({S::RfGain});
+  if (family == FTDX10 || family == FT891) {
+    add({S::NrLevel, S::NbLevel, S::Agc, S::Preamp, S::Att, S::AutoNotch, S::NotchFreq, S::RxLowCut, S::RxHighCut,
+         S::Narrow, S::Contour, S::ContourFreq, S::Apf, S::ApfFreq});
+  }
+  // The FT-891 has no width over CAT.
+  if (family == FTDX10) add({S::RxWidth});
   if (family == FT817) add({S::Agc});
-  if (family == FT857) add({S::NrLevel, S::NbLevel, S::RxLowCut, S::RxHighCut, S::BpfWidth, S::Agc, S::Att});
+  if (family == FT857) add({S::NrLevel, S::NbLevel, S::RxLowCut, S::RxHighCut, S::BpfWidth, S::Narrow, S::Agc, S::Att});
   if (family == IC7300) add({S::Monitor, S::MonitorLevel});
   if (family == IC7300 || family == TS480 || family == FTDX10 || family == FT891 || family == FT857) {
     add({S::Proc, S::ProcLevel});
@@ -139,6 +147,8 @@ void queryBank1TxFrequency() { record("queryBank1TxFrequency"); }
 void queryBank1Ft857TxFrequency() { record("queryBank1Ft857TxFrequency"); }
 void queryBank1Lock() { record("queryBank1Lock"); }
 void toggleBank1Lock() { record("toggleBank1Lock"); }
+void queryBank1Ft8x7AmFmDial() { record("queryBank1Ft8x7AmFmDial"); }
+void toggleBank1Ft8x7AmFmDial() { record("toggleBank1Ft8x7AmFmDial"); }
 void queryBank1Power() { record("queryBank1Power"); }
 void queryBank1RfPower() { record("queryBank1RfPower"); }
 void beginBank1RfPowerSet() { record("beginBank1RfPowerSet"); }
@@ -170,6 +180,8 @@ void stepBank2Preamp() { record("stepBank2Preamp"); }
 void queryBank2Agc() { record("queryBank2Agc"); }
 void queryBank2Ft817Antenna() { record("queryBank2Ft817Antenna"); }
 void toggleBank2Ft8x7Dbf() { record("toggleBank2Ft8x7Dbf"); }
+void queryBank2Ft8x7Knob() { record("queryBank2Ft8x7Knob"); }
+void toggleBank2Ft8x7Knob() { record("toggleBank2Ft8x7Knob"); }
 void toggleBank2Ft817Antenna() { record("toggleBank2Ft817Antenna"); }
 void beginBank2AgcSelect() { record("beginBank2AgcSelect"); }
 
@@ -332,6 +344,26 @@ TEST(keymap_focus_matches_expectations) {
     checkOutcome(f, bank, key, "focus", focus == Setting::None ? "-" : settingInfo(focus).label,
                  lookup(f.bit, bank, key).focus);
   });
+}
+
+// Bank 2 '7': the short and the hold set AGC as the focus, the double and the double hold the RF
+// gain, where the radio has it; elsewhere no second focus.
+TEST(keymap_bank2_7_double_focus_is_rf_gain) {
+  forEachKey([](const Family &f, const KeypadTraits &t, uint8_t bank, char key) {
+    const KeyBinding b = keymapLookup(t, bank, key);
+    const bool rfGain = bank == 2 && key == '7' && t.settings.has(Setting::RfGain);
+    const Setting expected = rfGain ? Setting::RfGain : Setting::None;
+    if (b.doubleFocus != expected) {
+      fprintf(stderr, "  %s bank %u key %c: double focus %s\n", f.name, bank, key,
+              b.doubleFocus == Setting::None ? "-" : settingInfo(b.doubleFocus).label);
+      ++::test::g_checkFailures;
+    }
+  });
+  const KeyBinding ic7300 = keymapLookup(traitsFor(IC7300), 2, '7');
+  CHECK(ic7300.focusFor(false) == Setting::Agc);
+  CHECK(ic7300.focusFor(true) == Setting::RfGain);
+  const KeyBinding ft857 = keymapLookup(traitsFor(FT857), 2, '7');
+  CHECK(ft857.focusFor(true) == Setting::Agc);
 }
 
 // A waits for a double only when the focus has a centre; the bank's own focus is passed in.

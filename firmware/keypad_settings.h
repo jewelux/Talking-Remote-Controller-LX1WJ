@@ -22,9 +22,12 @@ enum class Setting : uint8_t {
   Nb,
   NbLevel,
   Notch,
+  NotchFreq,
   AutoNotch,
   RxLowCut,
   RxHighCut,
+  RxWidth,
+  Narrow,
   PbtInner,
   PbtOuter,
   FilterSlot,
@@ -34,7 +37,10 @@ enum class Setting : uint8_t {
   Agc,
   Preamp,
   Att,
+  RfGain,
   Antenna,
+  Contour,
+  ContourFreq,
   // Bank 4
   Proc,
   ProcLevel,
@@ -66,6 +72,8 @@ enum class Setting : uint8_t {
   CwWeight,
   KeyReverse,
   CwDelay,
+  Apf,
+  ApfFreq,
   // Bank 8
   Baud,
   Ft8x7Menu,
@@ -106,12 +114,13 @@ const SettingInfo& settingInfo(Setting setting);
 // The settings a radio has: what its keys may name as a focus or a second value.
 class SettingSet {
  public:
-  void add(Setting setting) { bits_ |= mask(setting); }
-  bool has(Setting setting) const { return (bits_ & mask(setting)) != 0; }
+  void add(Setting setting) { bits_[word(setting)] |= mask(setting); }
+  bool has(Setting setting) const { return (bits_[word(setting)] & mask(setting)) != 0; }
 
  private:
-  static uint64_t mask(Setting setting) { return (uint64_t)1 << (uint8_t)setting; }
-  uint64_t bits_ = 0;
+  static uint8_t word(Setting setting) { return (uint8_t)setting / 64; }
+  static uint64_t mask(Setting setting) { return (uint64_t)1 << ((uint8_t)setting % 64); }
+  uint64_t bits_[2] = {0, 0};
 };
 
-static_assert((uint8_t)Setting::Count <= 64, "SettingSet holds 64 settings");
+static_assert((uint8_t)Setting::Count <= 128, "SettingSet holds 128 settings");

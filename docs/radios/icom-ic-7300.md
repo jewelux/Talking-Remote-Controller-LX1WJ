@@ -92,12 +92,15 @@ New features and new radios come with a new firmware.
 - `NRLEVEL?`, `NRLEVEL <0..100>`, `NRLEVEL STEP <+-n>`
 - `NB?`, `NB ON`, `NB OFF`
 - `NBLEVEL?`, `NBLEVEL <0..100>`, `NBLEVEL STEP <+-n>`
+- `RFGAIN?`, `RFGAIN <0..100>`, `RFGAIN STEP <+-n>` (RF gain, %, `14 02`)
 - `NOTCH?`, `NOTCH ON`, `NOTCH OFF`
 - `NOTCH NAR`, `NOTCH MID`, `NOTCH WIDE`
 - `PBT1?`, `PBT1 <-128..127>`, `PBT1 CENTER`, `PBT1 STEP <+-n>`
 - `PBT2?`, `PBT2 <-128..127>`, `PBT2 CENTER`, `PBT2 STEP <+-n>`
 - `FILSHAPE?`, `FILSHAPE SHARP`, `FILSHAPE SOFT`, `FILSHAPE TOGGLE`
 - `FILWIDTH?`, `FILWIDTH <1..3>`, `FILWIDTH NEXT`, `FILWIDTH PREV`
+- `WIDTH?`, `WIDTH <Hz>`, `WIDTH STEP <+-n>`: the width of the current filter (`1A 03`), SSB and
+  CW 50–3600 Hz, RTTY to 2700 Hz, AM 200–10000 Hz, to the nearest width; not in FM
 
 ### Transmit
 
@@ -188,6 +191,7 @@ The current keypad concept uses radio-specific banks with:
 | Receive / DSP | `FILWIDTH?`, `FILWIDTH NEXT/PREV` | Bank 2: `5` short / `5` long; then `B` / `C` |
 | Receive / DSP | `FILSHAPE?`, `FILSHAPE TOGGLE` | Bank 2: `5` double click / `5` short then hold |
 | Receive / DSP | `AGC?`, `AGC <speed>` | Bank 2: `7` short / `7` long |
+| Receive / DSP | `RFGAIN?`, `RFGAIN STEP 5/-5` | Bank 2: `7` double click; `7` short then hold for the entry; then `B` / `C` |
 | Receive / DSP | `PREAMP?`, `ATT?` | Bank 2: `8` and `9` short / long for the next level |
 
 ### Bank 3 - VFO / Split / Bandstack

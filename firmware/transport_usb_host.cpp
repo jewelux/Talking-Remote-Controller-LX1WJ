@@ -123,7 +123,7 @@ char s_log[kLogLines][kLogLineChars];
 size_t s_logNext = 0;
 size_t s_logCount = 0;
 
-// Keeps the line for USB? and prints it on Serial0, the console that is left while the host runs.
+// Keeps the line for USB? and prints it on the console (the UART socket).
 void logEvent(const char* format, ...) {
   char line[kLogLineChars];
   va_list args;
@@ -136,12 +136,8 @@ void logEvent(const char* format, ...) {
     if (s_logCount < kLogLines) ++s_logCount;
     xSemaphoreGive(s_logLock);
   }
-  Serial0.print("[USB] ");
-  Serial0.println(line);
-  if (!s_started) {
-    Serial.print("[USB] ");
-    Serial.println(line);
-  }
+  Serial.print("[USB] ");
+  Serial.println(line);
 }
 
 void pushEvent(UsbLinkEvent event) {
@@ -423,7 +419,7 @@ void serviceConfiguring() {
 }
 
 // A device that answered but never came as a new device: the library gave up on it, e.g. on a
-// descriptor it could not take. Its E lines are on Serial0.
+// descriptor it could not take. Its E lines are on the console.
 void serviceEnumTimeout() {
   if (!s_enumPending || millis() - s_enumSinceMs < kEnumTimeoutMs) return;
   s_enumPending = false;
@@ -634,8 +630,7 @@ bool usbHostStart() {
     return false;
   }
 
-  Serial.println("[USB] The native USB socket becomes the radio's USB host. This console stops;");
-  Serial.println("[USB] the UART socket (Serial0) answers USB? and HAMTRC? until the next restart.");
+  Serial.println("[USB] The native USB socket becomes the radio's USB host until the next restart.");
   delay(50);
 #if ARDUINO_USB_CDC_ON_BOOT && ARDUINO_USB_MODE
   // Without a PC on the socket, console writes would wait out the timeout; drop them at once.

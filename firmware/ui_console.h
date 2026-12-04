@@ -9,7 +9,5 @@ void helpLine(const char* text);
 // Empty topic: the topic list. GENERAL, RADIO, DIAG, ALL, or a word to search for.
 void printHelp(const String& topic);
 String readLine();
-String readLineFrom(Stream& input, String& lineBuffer);
 String upperCopy(String s);
-bool processHamtrcServiceCommand(String line, Print& output);
 void processCommand(String line);

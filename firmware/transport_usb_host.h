@@ -5,10 +5,8 @@
 // A radio on the ESP32-S3 native USB socket (RadioPort::UsbHost). HamTRC is the USB host and talks
 // to the serial port the profile names: a CDC-ACM port (the CAT port of a QRP Labs QMX, the CI-V
 // port of an IC-705 or a Xiegu X6100, the shell of a NanoVNA) or a Silicon Labs CP210x UART (the
-// IC-7300's USB port) (which also answers VNA commands on
-// Serial0, see nanovna_client.h). Starting the host takes the socket from the PC console until the
-// next restart; the console on the UART0 socket (Serial0) still answers HAMTRC?, USB?, SM?, and
-// PO?, SWR? and PAVOLT for the QMX.
+// IC-7300's USB port) (the NanoVNA answers VNA commands on the console, see nanovna_client.h).
+// The host holds the native socket until the next restart; the console stays on the UART socket.
 
 // What happened on the socket since the main loop last asked (radio_monitor.cpp reports it).
 enum class UsbLinkEvent : uint8_t {

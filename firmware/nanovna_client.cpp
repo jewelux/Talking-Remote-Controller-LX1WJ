@@ -93,11 +93,11 @@ void finish(NanoVnaStatus status) {
   if (status == NanoVnaStatus::Ok) {
     if (measured) {
       const NanoVnaSweepSummary& s = s_job.result.summary;
-      Serial0.printf("[VNA] %u points, best SWR %.2f at %lu Hz, worst SWR %.2f at %lu Hz\n", (unsigned)s.points,
+      Serial.printf("[VNA] %u points, best SWR %.2f at %lu Hz, worst SWR %.2f at %lu Hz\n", (unsigned)s.points,
                      (double)s.bestSwr, (unsigned long)s.bestHz, (double)s.worstSwr, (unsigned long)s.worstHz);
     }
   } else {
-    Serial0.printf("[VNA] %s%s%s\n", nanoVnaStatusName(status), s_job.result.text[0] ? ": " : "", s_job.result.text);
+    Serial.printf("[VNA] %s%s%s\n", nanoVnaStatusName(status), s_job.result.text[0] ? ": " : "", s_job.result.text);
   }
   const NanoVnaDone done = s_job.done;
   s_job.done = nullptr;
@@ -118,7 +118,7 @@ bool sendStep() {
   s_job.echoSeen = false;
   s_job.stepFailed = false;
   s_reader.reset();
-  if (step != Step::Sync) Serial0.printf("[VNA] > %s\n", s_job.command);
+  if (step != Step::Sync) Serial.printf("[VNA] > %s\n", s_job.command);
   s_job.sentMs = millis();
   return writeLine(s_job.command);
 }
@@ -134,7 +134,7 @@ NanoVnaStatus writeFailure() {
 void timedOut() {
   for (uint8_t i = s_job.index + 1; i < s_job.count; ++i) {
     if (s_job.steps[i] != Step::Resume) continue;
-    Serial0.println("[VNA] > resume (not waited for)");
+    Serial.println("[VNA] > resume (not waited for)");
     (void)writeLine("resume");
     break;
   }
@@ -147,7 +147,7 @@ void stepDone() {
   if (s_job.failure == NanoVnaStatus::Ok) {
     if (s_job.stepFailed && step == Step::Resume) {
       // The scan is in: a device that refuses resume keeps the measurement.
-      Serial0.printf("[VNA] resume refused: %s\n", s_job.result.text);
+      Serial.printf("[VNA] resume refused: %s\n", s_job.result.text);
       s_job.result.text[0] = '\0';
     } else if (s_job.stepFailed) {
       s_job.failure = NanoVnaStatus::DeviceError;
@@ -196,21 +196,21 @@ void handleLine(const char* line) {
       if (nanoVnaParseScanLine(line, p)) {
         s_job.result.summary.add(p.hz, nanoVnaSwr(p.re, p.im));
       } else if (line[0]) {
-        Serial0.printf("[VNA] < %s\n", line);
+        Serial.printf("[VNA] < %s\n", line);
       }
       return;
     }
     case Step::Battery:
-      if (line[0]) Serial0.printf("[VNA] < %s\n", line);
+      if (line[0]) Serial.printf("[VNA] < %s\n", line);
       if (!s_job.result.millivolts) (void)nanoVnaParseMillivolts(line, s_job.result.millivolts);
       return;
     case Step::Version:
     case Step::SerialNumber:
       if (line[0] && !s_job.result.text[0]) strlcpy(s_job.result.text, line, sizeof(s_job.result.text));
-      if (line[0]) Serial0.printf("[VNA] < %s\n", line);
+      if (line[0]) Serial.printf("[VNA] < %s\n", line);
       return;
     default:
-      if (line[0]) Serial0.printf("[VNA] < %s\n", line);
+      if (line[0]) Serial.printf("[VNA] < %s\n", line);
       return;
   }
 }
@@ -248,7 +248,7 @@ NanoVnaStatus startJob(const Step* steps, uint8_t count, NanoVnaDone done, const
     s_job.active = false;
     s_job.done = nullptr;
     s_job.rawOut = nullptr;
-    Serial0.println("[VNA] not connected: the command could not be written");
+    Serial.println("[VNA] not connected: the command could not be written");
     return NanoVnaStatus::NotConnected;
   }
   return NanoVnaStatus::Ok;

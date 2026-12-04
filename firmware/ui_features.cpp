@@ -1,4 +1,5 @@
 #include "ui_features.h"
+#include "rx_filter_codec.h"
 #include "ui_speech.h"
 
 const char* featureStatusText(FeatureStatus status) {
@@ -95,6 +96,89 @@ void speakRxLevel(RxLevel level, uint16_t value) {
   speakDigitsAndPoint(String((int)value));
 }
 
+const char* rxFilterLevelName(RxFilterLevel level) {
+  switch (level) {
+    case RxFilterLevel::IfShift: return "IFSHIFT";
+    case RxFilterLevel::Width: return "WIDTH";
+    case RxFilterLevel::NotchFreq: return "NOTCHFREQ";
+    case RxFilterLevel::ContourFreq: return "CONTOURFREQ";
+    case RxFilterLevel::ApfFreq: return "APFFREQ";
+    case RxFilterLevel::LowCut: return "HPF";
+    case RxFilterLevel::HighCut: return "LPF";
+    case RxFilterLevel::LowCutSlope: return "HPFSLOPE";
+    case RxFilterLevel::HighCutSlope: return "LPFSLOPE";
+  }
+  return "";
+}
+
+// The IF shift and the APF are offsets, said and shown with their sign.
+static bool rxFilterLevelSigned(RxFilterLevel level) {
+  return level == RxFilterLevel::IfShift || level == RxFilterLevel::ApfFreq;
+}
+
+const char* rxFilterZeroWord(RxFilterLevel level) {
+  if (level == RxFilterLevel::Width) return "NORMAL";
+  if (level == RxFilterLevel::LowCut || level == RxFilterLevel::HighCut) return "OFF";
+  return nullptr;
+}
+
+String rxFilterLevelText(RxFilterLevel level, int16_t value) {
+  String text = String(rxFilterLevelName(level)) + " ";
+  const char* zeroWord = rxFilterZeroWord(level);
+  if (value == 0 && zeroWord) return text + zeroWord;
+  if (rxFilterLevelIsSlope(level)) return text + String((int)value) + " dB/oct";
+  if (rxFilterLevelSigned(level) && value > 0) text += "+";
+  return text + String((int)value) + " Hz";
+}
+
+void speakRxFilterLevel(RxFilterLevel level, int16_t value) {
+  if (!g_speechEnabled) return;
+  switch (level) {
+    case RxFilterLevel::IfShift: speakLabel("if"); break;
+    case RxFilterLevel::Width: speakLabel("filterwidth"); break;
+    case RxFilterLevel::NotchFreq: speakLabel("notch frequency"); break;
+    case RxFilterLevel::ContourFreq: speakLabel("contour frequency"); break;
+    case RxFilterLevel::ApfFreq: speakLabel("a p f"); break;
+    case RxFilterLevel::LowCut: speakLabel("lowcut"); break;
+    case RxFilterLevel::HighCut: speakLabel("highcut"); break;
+    case RxFilterLevel::LowCutSlope: speakLabel("lowcut slope"); break;
+    case RxFilterLevel::HighCutSlope: speakLabel("highcut slope"); break;
+  }
+  const char* zeroWord = rxFilterZeroWord(level);
+  if (value == 0 && zeroWord) {
+    speakToken(zeroWord);
+    return;
+  }
+  if (value < 0) {
+    speakToken("minus");
+    playSilenceMs(60);
+  }
+  speakNumber(String(value < 0 ? -(int)value : (int)value));
+  playSilenceMs(60);
+  speakToken(rxFilterLevelIsSlope(level) ? "db" : "hertz");
+}
+
+const char* rxFilterSwitchName(RxFilterSwitch sw) {
+  switch (sw) {
+    case RxFilterSwitch::Narrow: return "NAR";
+    case RxFilterSwitch::Contour: return "CONTOUR";
+    case RxFilterSwitch::Apf: return "APF";
+  }
+  return "";
+}
+
+String rxFilterSwitchText(RxFilterSwitch sw, bool on) {
+  return String(rxFilterSwitchName(sw)) + (on ? " ON" : " OFF");
+}
+
+void speakRxFilterSwitch(RxFilterSwitch sw, bool on) {
+  switch (sw) {
+    case RxFilterSwitch::Narrow: speakTokenState("narrow", on); break;
+    case RxFilterSwitch::Contour: speakTokenState("contour", on); break;
+    case RxFilterSwitch::Apf: speakTokenState("a p f", on); break;
+  }
+}
+
 // 885 -> "88.5".
 static String toneTenthsLabel(uint16_t tenths) {
   return String((int)(tenths / 10)) + "." + String((int)(tenths % 10));
@@ -167,6 +251,15 @@ void speakPreamp(uint8_t level) {
   }
   speakLabel("preamplifier");
   playDigit(level);
+}
+
+String rfGainText(uint8_t percent) {
+  return String("RFGAIN ") + String((int)percent);
+}
+
+void speakRfGain(uint8_t percent) {
+  if (!g_speechEnabled) return;
+  speakTokenPercent("r f gain", percent);
 }
 
 // 25 -> "2.5", 50 -> "5".
@@ -424,6 +517,8 @@ static const char* ft8x7SettingName(Ft8x7Setting setting) {
     case Ft8x7Setting::CwAutoMode: return "CWAUTO";
     case Ft8x7Setting::Paddle: return "PADDLE";
     case Ft8x7Setting::CwBfo: return "CWBFO";
+    case Ft8x7Setting::Knob: return "KNOB";
+    case Ft8x7Setting::AmFmDial: return "AMFMDIAL";
   }
   return "";
 }
@@ -495,6 +590,7 @@ String ft8x7SettingText(const Ft8x7SettingState& state) {
   }
   if (state.setting == Ft8x7Setting::MicEq) return text + ft8x7MicEqName(state.micEq);
   if (state.setting == Ft8x7Setting::Antenna) return text + (state.on ? "REAR" : "FRONT");
+  if (state.setting == Ft8x7Setting::Knob) return text + (state.on ? "SQL" : "RFGAIN");
   switch (state.setting) {
     case Ft8x7Setting::CwSpeed: return text + String(state.value) + " WPM";
     case Ft8x7Setting::CwPitch: return text + String(state.value) + " Hz";
@@ -627,6 +723,15 @@ void speakFt8x7Setting(const Ft8x7SettingState& state) {
   if (state.setting == Ft8x7Setting::Antenna) {
     speakLabel("antenna");
     speakToken(state.on ? "rear" : "front");
+    return;
+  }
+  // What the RF/SQL knob does: "squelch", "r f gain".
+  if (state.setting == Ft8x7Setting::Knob) {
+    speakToken(state.on ? "squelch" : "r f gain");
+    return;
+  }
+  if (state.setting == Ft8x7Setting::AmFmDial) {
+    speakTokenState("am fm dial", state.on);
     return;
   }
   // No "shift" clip yet: printed only.

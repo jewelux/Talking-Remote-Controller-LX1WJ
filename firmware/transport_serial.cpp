@@ -131,7 +131,7 @@ void serialTransportSetFt847WriteGate(bool open) { s_ft847WriteGateOpen = open; 
 // See serialTransportSetFt847WriteGate. A dropped write is not counted: it never reached the radio.
 static bool serialTransportWriteAllowed() {
   if (currentProtocolType() != PROTO_YAESU_FT847 || s_ft847WriteGateOpen) return true;
-  if (Serial) Serial.println("[F847] blocked a write that is not an FT-847 CAT frame");
+  Serial.println("[F847] blocked a write that is not an FT-847 CAT frame");
   return false;
 }
 

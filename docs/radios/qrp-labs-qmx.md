@@ -29,12 +29,11 @@ The QMX has no RS-232 or CI-V port. Its USB-C socket carries a USB sound card an
 virtual COM ports; the first one is the CAT port. HamTRC talks to it as a **USB host** on the
 ESP32-S3's native USB socket:
 
-- the QMX's USB cable goes into the controller's **native USB socket**, the one that is normally
-  the PC console (USB JTAG/serial, VID 303A);
-- the PC console then uses the **second USB socket**, the USB-to-serial chip (a CH343 or CP210x)
-  wired to UART0. While the USB host runs, it answers only `HAMTRC?`, `USB?`, `SM?`, `PO?`,
-  `SWR?`, `PAVOLT?` and `PAVOLT <V>`;
-- flashing works through the second socket as usual.
+- the QMX's USB cable goes into the controller's **native USB socket** (marked "TRX" on the Mini);
+- the PC console stays on the **UART socket**, the USB-to-serial chip (a CH343 or CP210x) wired to
+  UART0 (marked "PC"), 115200 baud, with all its commands, `PO?`, `SWR?`, `PAVOLT?` and
+  `PAVOLT <V>` included;
+- flashing works through the UART socket as usual.
 
 The QMX has its own supply, so the native socket does not need to supply 5 V; see
 `docs/hardware_wiring.md`, section 6.

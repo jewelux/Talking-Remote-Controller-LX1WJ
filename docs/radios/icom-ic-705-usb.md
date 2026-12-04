@@ -21,8 +21,8 @@ What is new is only the connection:
 ## Connecting
 
 - The IC-705's USB cable goes into the controller's **native USB socket**.
-- The PC console then uses the **second USB socket** (the USB-to-serial chip on UART0). While the
-  USB host runs, it answers only `HAMTRC?`, `USB?`, `SM?` and `CIVRAW`.
+- The PC console stays on the **UART socket** (the USB-to-serial chip on UART0, marked "PC" on the
+  Mini), 115200 baud, with all its commands.
 - The controller most likely has to put **5 V on the native socket**: the IC-705 is not expected to
   show itself on USB without it. See `docs/hardware/v1-hamtrc/hardware_wiring.md`, section 6.
 

@@ -47,8 +47,8 @@ each one.
 
 - The IC-7300's USB cable (USB-B on the radio) goes into a **self-powered USB hub**, and the hub
   into the controller's **native USB socket** (see above).
-- The PC console then uses the **second USB socket** (UART0). While the USB host runs, it answers
-  only `HAMTRC?`, `USB?`, `SM?` and `CIVRAW`.
+- The PC console stays on the **UART socket** (the USB-to-serial chip on UART0, marked "PC" on the
+  Mini), 115200 baud, with all its commands.
 - The native socket needs **5 V** (USB-OTG bridge on the ESP32-S3 board), as for the IC-705. See
   `docs/hardware/v1-hamtrc/hardware_wiring.md`, section 6.
 

@@ -7,6 +7,9 @@
 #include "protocol_ascii.h"
 #include "protocol_civ.h"
 #include "ui_console_ft847.h"
+#include "ui_console_internal.h"
+#include "ui_console_rf_gain.h"
+#include "ui_console_rx_filter.h"
 #include "protocol_ops_ascii.h"
 #include "protocol_ops_yaesu.h"
 #include "protocol_yaesu_cat.h"
@@ -216,10 +219,6 @@ static const char* bandLabelForCode(uint8_t bandCode) {
   }
 }
 
-static bool usbConsoleReady() {
-  return (bool)Serial;
-}
-
 // Bytes the transport had written when the current command started.
 static uint32_t s_writesBeforeCommand = 0;
 
@@ -248,7 +247,7 @@ static void reportCommandFailure(const char* label, const char* reason, Print& o
   speakOtherFailure();
 }
 
-// SM? on the console, and on Serial0 (processHamtrcServiceCommand).
+// SM? on the console.
 static void answerSmeterQuery(Print& output) {
   if (!refreshLiveSmeter()) { reportCommandFailure("SM?", "no reply", output); return; }
   output.print("SM: raw=");
@@ -268,7 +267,7 @@ static void reportTxMeterInReceive(const char* label, const char* meterToken, Pr
   speakToken("tx only");
 }
 
-// QMX PO? and SWR? on the console, and on Serial0 (processHamtrcServiceCommand): PC in tenths of
+// QMX PO? and SWR? on the console: PC in tenths of
 // a watt, SW in hundredths, both measured only while transmitting.
 static void answerQmxTxMeter(bool swr, Print& output) {
   const char* command = swr ? "SWR?" : "PO?";
@@ -305,7 +304,7 @@ static void printTenthsVolts(uint16_t tenths, Print& output) {
   output.println(" V");
 }
 
-// QMX PAVOLT? and PAVOLT <V> on the console, and on Serial0 (processHamtrcServiceCommand): the
+// QMX PAVOLT? and PAVOLT <V> on the console: the
 // Max. PA voltage of its Protection menu, which sets the output power (qmx_menu.*).
 static void answerQmxPaVolt(const String& line, const String& upper, Print& output) {
   const bool query = upper == "PAVOLT?";
@@ -365,7 +364,7 @@ static void answerQmxPaVolt(const String& line, const String& upper, Print& outp
 }
 
 // Report a command the radio or profile cannot do, and say "not available".
-static void reportNotAvailable(const char* message) {
+void reportNotAvailable(const char* message) {
   Serial.println(message);
   if (g_speechEnabled) speakNotAvailable();
 }
@@ -379,7 +378,7 @@ static void reportExperimental(const char* label) {
 
 // A shared feature operation (radio_features.h) that did not succeed: print
 // why, with the speech the other console commands give. Ok: false.
-static bool reportFeatureFailure(FeatureStatus status, const char* label) {
+bool reportFeatureFailure(FeatureStatus status, const char* label) {
   switch (status) {
     case FeatureStatus::Ok: return false;
     case FeatureStatus::Unsupported:
@@ -601,7 +600,7 @@ static void speakSignedStepValue(const String& label, int value) {
 }
 
 // "<prefix><n>" with n an optional sign and digits, e.g. "RIT STEP -100".
-static bool parseStepArg(const String& line, const String& upper, const char* prefix, int32_t& stepOut) {
+bool parseStepArg(const String& line, const String& upper, const char* prefix, int32_t& stepOut) {
   if (!upper.startsWith(prefix)) return false;
   String arg = line.substring(strlen(prefix));
   arg.trim();
@@ -615,7 +614,7 @@ static bool parseStepArg(const String& line, const String& upper, const char* pr
 }
 
 // "<prefix><n>" with n a whole number lo..hi, e.g. "NBLEVEL 50".
-static bool parseRangedIntArg(const String& upper, const char* prefix, long lo, long hi, long& out) {
+bool parseRangedIntArg(const String& upper, const char* prefix, long lo, long hi, long& out) {
   if (!upper.startsWith(prefix)) return false;
   String arg = upper.substring(strlen(prefix));
   arg.trim();
@@ -775,7 +774,7 @@ static bool printCivRawTransaction(uint8_t cmd, const uint8_t* payload, size_t p
 }
 
 // CIVRAW? <cmd> [data] and CIVRAW <cmd> [data]: one raw CI-V frame and what came back. On the
-// console, and on Serial0 while a CI-V radio holds the USB host (processHamtrcServiceCommand).
+// console.
 static bool handleCivRaw(const String& upper, Print& out) {
   if (!upper.startsWith("CIVRAW? ") && !upper.startsWith("CIVRAW ")) return false;
   uint8_t cmd = 0;
@@ -795,9 +794,10 @@ static bool handleCivRaw(const String& upper, Print& out) {
   return true;
 }
 
-String readLineFrom(Stream& input, String& lineBuffer) {
-  while (input.available()) {
-    char c = (char)input.read();
+String readLine() {
+  static String lineBuffer;
+  while (Serial.available()) {
+    char c = (char)Serial.read();
     if (c == '\r') continue;
     if (c == '\n') {
       String r = lineBuffer;
@@ -812,11 +812,6 @@ String readLineFrom(Stream& input, String& lineBuffer) {
     }
   }
   return "";
-}
-
-String readLine() {
-  static String line;
-  return readLineFrom(Serial, line);
 }
 
 String upperCopy(String s) {
@@ -1067,14 +1062,17 @@ static void printTxSettingsHelp() {
   }
 }
 
-// The CAT settings the profile has: AGC, front end, RF power, CW, tone, ALC, PROC, mic gain, VOX.
+// The CAT settings the profile has: AGC, front end, RF gain, RF power, CW, tone, receive filter,
+// ALC, PROC, mic gain, VOX.
 static void printCatSettingsHelp() {
   printAgcHelp();
   printFrontEndHelp();
+  printRfGainHelp();
   printRfPowerHelp();
   printCwSwitchHelp();
   printCwLevelHelp();
   printCatToneHelp();
+  printRxFilterHelp();
   if (currentProfile().caps.getAlc) helpLine("ALC?  (while transmitting, percent of full scale)");
   printTxSettingsHelp();
 }
@@ -1213,11 +1211,14 @@ void printHelp(const String& topicArg) {
     }
     helpLine("ALC? | MOD?");
     helpLine(ft817 ? "AGC? | BK? | KYR? | ANT?  (radio settings)"
-                   : "AGC? | IPO? | ATT? | NAR? | DBF? | BK? | KYR?  (radio settings)");
+                   : "AGC? | IPO? | ATT? | DBF? | BK? | KYR?  (radio settings)");
     helpLine("AGC AUTO | FAST | SLOW | OFF  (experimental: writes it to the EEPROM)");
     if (!ft817) helpLine("DBF ON | OFF | TOGGLE  (experimental: DSP bandpass filter, writes it to the EEPROM)");
     helpLine("BK | KYR ON | OFF | TOGGLE  (experimental: break-in and keyer, write them to the EEPROM)");
     if (ft817) helpLine("ANT FRONT | REAR | TOGGLE  (experimental: menu 07 jack of the current band group)");
+    helpLine(ft817 ? "KNOB? | KNOB SQL | RFGAIN | TOGGLE  (RF/SQL knob, menu 45; setting it is experimental)"
+                   : "KNOB? | KNOB SQL | RFGAIN | TOGGLE  (RF/SQL knob, menu 80; setting it is experimental)");
+    helpLine("AMFMDIAL? | AMFMDIAL ON | OFF | TOGGLE  (main dial in AM and FM, menu 04; setting it is experimental)");
     helpLine(ft817 ? "CWSPEED? | CWPITCH? | CWDELAY? | CWWEIGHT? | SIDETONE? | KEYREV?  (CW menus)"
                    : "CWSPEED? | CWPITCH? | CWDELAY? | CWWEIGHT? | SIDETONE? | QSK? | KEYREV? | CWAUTO? | PADDLE? | CWBFO?  (CW menus 22..32)");
     helpLine(ft817 ? "CWSPEED <4..60> | CWPITCH <300..1000> | CWWEIGHT <2.5..4.5> | SIDETONE <0..100>  (experimental: CW menus, to the nearest step)"
@@ -1233,10 +1234,10 @@ void printHelp(const String& topicArg) {
     helpLine(ft817 ? "NB OFF | ON | TOGGLE  (experimental: writes it to the EEPROM)"
                    : "NR | NB | NOTCH (auto notch) OFF | ON | TOGGLE  (experimental: writes them to the EEPROM)");
     if (!ft817) {
-      helpLine("NRLEVEL? | NBLEVEL? | BPF? | HPF? | LPF? | MICEQ?  (DSP menu settings)");
+      helpLine("NRLEVEL? | NBLEVEL? | BPF? | MICEQ?  (DSP menu settings)");
       helpLine("NRLEVEL <1..16> | NBLEVEL <0..100> | NRLEVEL STEP | NBLEVEL STEP <+-n>  (experimental: menus 49 and 63)");
       helpLine("BPF 60 | 120 | 240 | BPF STEP <+-n>  (experimental: DSP bandpass width in Hz, menu 45; STEP moves by whole widths)");
-      helpLine("HPF <100..1000> | LPF <1000..6000> | HPF STEP | LPF STEP <+-n>  (experimental: menus 46 and 47, Hz to the nearest step)");
+      printRxFilterHelp();
       helpLine("MICEQ OFF | LPF | HPF | BOTH  (experimental: TX equalizer, menu 48)");
       helpLine("PROC? | PROCLEVEL?  (speech processor and menu 74)");
       helpLine("PROC ON | OFF | TOGGLE | PROCLEVEL <0..100> | PROCLEVEL STEP <+-n>  (experimental: writes them to the EEPROM)");
@@ -1278,7 +1279,7 @@ void printHelp(const String& topicArg) {
   helpHeading(HELP_DIAG, "Diagnostics:");
   if (!ftdx10) helpLine("BSTACK <1..3> | BSTACK? <1..3>  (hamTRC internal)");
   helpLine("USB?  (USB host and the radio on the native USB socket; also on the UART socket, as are SM? and, for the QMX, PO?, SWR? and PAVOLT)");
-  helpLine("VNA? | VNA <shell command> | VNASCAN | VNAREGION? | VNAREGION 1|2|3  (NanoVNA profile, on the UART socket only)");
+  helpLine("VNA? | VNA <shell command> | VNASCAN | VNAREGION? | VNAREGION 1|2|3  (NanoVNA profile)");
   if (ft847) {
     printFt847ConsoleDiagHelp();
   } else if (otherRadio || ft8x7) {
@@ -1745,16 +1746,16 @@ static bool handleConsoleFt8x7Meters(const String& upper) {
   return false;
 }
 
-// FT-8x7 settings read from the EEPROM, like the Bank 2 and Bank 8 keys.
+// FT-8x7 settings read from the EEPROM, like the Bank 2 and Bank 8 keys. NAR, HPF and LPF go
+// through the shared receive filter commands (ui_console_rx_filter.cpp).
 static bool handleConsoleFt8x7Settings(const String& upper) {
   static constexpr Ft8x7Setting kSettings[] = {
-    Ft8x7Setting::Ipo, Ft8x7Setting::Nar,
-    Ft8x7Setting::Dbf, Ft8x7Setting::RfPower,
+    Ft8x7Setting::Ipo, Ft8x7Setting::Dbf, Ft8x7Setting::RfPower,
     Ft8x7Setting::Menu, Ft8x7Setting::Row, Ft8x7Setting::IfShift, Ft8x7Setting::NrLevel,
-    Ft8x7Setting::NbLevel, Ft8x7Setting::BpfWidth, Ft8x7Setting::LowCut, Ft8x7Setting::HighCut,
-    Ft8x7Setting::MicEq, Ft8x7Setting::Antenna, Ft8x7Setting::CwSpeed, Ft8x7Setting::CwPitch,
+    Ft8x7Setting::NbLevel, Ft8x7Setting::BpfWidth, Ft8x7Setting::MicEq, Ft8x7Setting::Antenna, Ft8x7Setting::CwSpeed, Ft8x7Setting::CwPitch,
     Ft8x7Setting::CwDelay, Ft8x7Setting::CwWeight, Ft8x7Setting::Sidetone, Ft8x7Setting::Qsk,
     Ft8x7Setting::KeyReverse, Ft8x7Setting::CwAutoMode, Ft8x7Setting::Paddle, Ft8x7Setting::CwBfo,
+    Ft8x7Setting::Knob, Ft8x7Setting::AmFmDial,
   };
   for (Ft8x7Setting setting : kSettings) {
     const char* label = ft8x7SettingLabel(setting);
@@ -1787,9 +1788,9 @@ static bool handleConsoleFt8x7Settings(const String& upper) {
   return true;
 }
 
-// Experimental, FT-857/897: NRLEVEL <1..16>, NBLEVEL <0..100>, HPF <100..1000>, LPF <1000..6000>
-// (Hz, to the radio's nearest step) and <name> STEP <+-n> in the radio's steps, like Bank 2 `4`,
-// `5`, `7` and `8` long and double; BPF 60 | 120 | 240 (menu 45, Hz) console only.
+// Experimental, FT-857/897: NRLEVEL <1..16>, NBLEVEL <0..100> and <name> STEP <+-n> in the
+// radio's steps, like Bank 2 `7` and `8` long and double; BPF 60 | 120 | 240 (menu 45, Hz) console
+// only. HPF and LPF are the shared receive filter commands (ui_console_rx_filter.cpp).
 // The CW menus the same, on the FT-817/818 too: CWSPEED, CWPITCH (Hz), CWDELAY (ms, or FULL),
 // CWWEIGHT (2.5..4.5), SIDETONE and QSK (ms).
 static bool handleConsoleFt8x7LevelSet(const String& line, const String& upper) {
@@ -1803,8 +1804,6 @@ static bool handleConsoleFt8x7LevelSet(const String& line, const String& upper) 
     {"NRLEVEL", Ft8x7Setting::NrLevel, "8", "-1"},
     {"NBLEVEL", Ft8x7Setting::NbLevel, "50", "10"},
     {"BPF", Ft8x7Setting::BpfWidth, "240", "-1"},
-    {"HPF", Ft8x7Setting::LowCut, "300", "1"},
-    {"LPF", Ft8x7Setting::HighCut, "2700", "-1"},
     {"CWSPEED", Ft8x7Setting::CwSpeed, "20", "2"},
     {"CWPITCH", Ft8x7Setting::CwPitch, "600", "1"},
     {"CWDELAY", Ft8x7Setting::CwDelay, "250", "-5"},
@@ -2100,7 +2099,8 @@ static bool handleConsoleCwLevels(const String& line, const String& upper) {
 }
 
 // Experimental: DBF ON | OFF | TOGGLE on the FT-857/897, like Bank 2 `6` long; BK, KYR, KEYREV
-// and CWAUTO the same, and PADDLE ELEKEY | MICKEY | TOGGLE (on = MICKEY).
+// and CWAUTO the same, PADDLE ELEKEY | MICKEY | TOGGLE (on = MICKEY), KNOB SQL | RFGAIN |
+// TOGGLE (Bank 2 `7` short then hold) and AMFMDIAL ON | OFF | TOGGLE (Bank 1 `3` short then hold).
 static bool handleConsoleFt8x7FlagSet(const String& upper) {
   struct FlagCommand {
     const char* name;
@@ -2113,6 +2113,8 @@ static bool handleConsoleFt8x7FlagSet(const String& upper) {
     {"KEYREV", Ft8x7Setting::KeyReverse, "ON", "OFF"},
     {"CWAUTO", Ft8x7Setting::CwAutoMode, "ON", "OFF"},
     {"PADDLE", Ft8x7Setting::Paddle, "MICKEY", "ELEKEY"},
+    {"KNOB", Ft8x7Setting::Knob, "SQL", "RFGAIN"},
+    {"AMFMDIAL", Ft8x7Setting::AmFmDial, "ON", "OFF"},
   };
   for (const FlagCommand& c : kCommands) {
     const String prefix = String(c.name) + " ";
@@ -2904,6 +2906,7 @@ static bool handleConsoleYaesuFt8x7Commands(const String& line, const String& up
       {"VOX", Ft8x7Flag::Vox},       {"PROC", Ft8x7Flag::Proc},   {"LOCK", Ft8x7Flag::Lock},
       {"FAST", Ft8x7Flag::FastTuning}, {"NB", Ft8x7Flag::Nb},      {"BK", Ft8x7Flag::BreakIn},
       {"KYR", Ft8x7Flag::Keyer},     {"DSPROW", Ft8x7Flag::DspRow}, {"IFSHIFT", Ft8x7Flag::IfShift},
+      {"AMFMDIAL", Ft8x7Flag::AmFmDial},
     };
     for (const NamedFlag& f : flags) {
       if (!yaesuFt8x7HasFlag(f.flag)) continue;
@@ -4005,16 +4008,15 @@ static bool handleConsoleBankCommands(const String& line, const String& upper) {
 // Keeps polling off the radio line while the device restarts into the bootloader.
 static constexpr uint32_t BOOTLOADER_POLL_HOLD_MS = 5000;
 
-static bool handleHamtrcServiceCommand(const String& upper, Print& output) {
+static bool handleHamtrcServiceCommand(const String& upper) {
   if (upper == "HAMTRC?") {
-    output.print("LX1WJ-HAMTRC;protocol=1;chip=esp32;version=");
-    output.println(HAMTRC_FIRMWARE_VERSION);
+    Serial.print("LX1WJ-HAMTRC;protocol=1;chip=esp32;version=");
+    Serial.println(HAMTRC_FIRMWARE_VERSION);
     return true;
   }
 
-  // A service command, so that it also answers on Serial0 while the USB host holds the native socket.
   if (upper == "USB?") {
-    usbHostPrintStatus(output);
+    usbHostPrintStatus(Serial);
     return true;
   }
 
@@ -4023,7 +4025,7 @@ static bool handleHamtrcServiceCommand(const String& upper, Print& output) {
     g_suspendPollingUntilMs = millis() + BOOTLOADER_POLL_HOLD_MS;
     serialTransportFlushInput();
     serialTransportFlushOutput();
-    output.println("OK HAMTRC_BOOTLOADER;action=restarting");
+    Serial.println("OK HAMTRC_BOOTLOADER;action=restarting");
     Serial.flush();
     delay(200);
     ESP.restart();
@@ -4033,10 +4035,10 @@ static bool handleHamtrcServiceCommand(const String& upper, Print& output) {
   return false;
 }
 
-// The end of a NanoVNA job started from Serial0, after its own lines.
+// The end of a NanoVNA job started from the console, after its own lines.
 static void reportNanoVnaConsoleJob(const NanoVnaResult& result) {
-  Serial0.print("VNA -> ");
-  Serial0.println(nanoVnaStatusName(result.status));
+  Serial.print("VNA -> ");
+  Serial.println(nanoVnaStatusName(result.status));
 }
 
 static void reportNanoVnaNotStarted(NanoVnaStatus status, Print& output) {
@@ -4045,7 +4047,7 @@ static void reportNanoVnaNotStarted(NanoVnaStatus status, Print& output) {
   output.println(nanoVnaStatusName(status));
 }
 
-// Serial0 is the console while the USB host holds the native socket, so the NanoVNA answers here:
+// The NanoVNA on the console:
 // VNA? the setup and last result, VNASCAN a measurement as on the keys, VNAREGION? and
 // VNAREGION <1-3> the IARU region of the band presets, VNA <command> any shell command as typed
 // (the F V2 has upper-case ones, such as SN), its reply printed.
@@ -4084,35 +4086,6 @@ static bool handleNanoVnaServiceCommand(const String& line, const String& upper,
   return true;
 }
 
-bool processHamtrcServiceCommand(String line, Print& output) {
-  line.trim();
-  if (!line.length()) return false;
-  String upper = upperCopy(line);
-  if (handleHamtrcServiceCommand(upper, output)) return true;
-  if (handleNanoVnaServiceCommand(line, upper, output)) return true;
-  // Only Serial0 comes here. While the USB host holds the native socket, this is the one way to
-  // read the radio's meters and its PA voltage (the QMX's replies are not yet confirmed on a radio).
-  const bool qmx = currentRadioModel() == RadioModel::Qmx;
-  const bool qmxTxMeter = qmx && (upper == "PO?" || upper == "SWR?");
-  const bool qmxPaVolt = qmx && (upper == "PAVOLT?" || upper.startsWith("PAVOLT "));
-  // A CI-V radio on USB (IC-705, X6100): raw frames, to check a reply no one has seen yet.
-  const bool civRaw = currentProtocolType() == PROTO_CIV && upper.startsWith("CIVRAW");
-  if (upper != "SM?" && !qmxTxMeter && !qmxPaVolt && !civRaw) return false;
-  g_radioReplyTimedOut = false;
-  s_writesBeforeCommand = serialTransportWriteCount();
-  audioAbortNow();
-  if (civRaw) {
-    if (!handleCivRaw(upper, output)) output.println("CIVRAW -> use: CIVRAW? 14 0A or CIVRAW 14 0A 00 26");
-  } else if (qmxTxMeter) {
-    answerQmxTxMeter(upper == "SWR?", output);
-  } else if (qmxPaVolt) {
-    answerQmxPaVolt(line, upper, output);
-  } else {
-    answerSmeterQuery(output);
-  }
-  return true;
-}
-
 void processCommand(String line) {
   line.trim();
   if (!line.length()) return;
@@ -4121,16 +4094,15 @@ void processCommand(String line) {
   s_writesBeforeCommand = serialTransportWriteCount();
 
   String upper = upperCopy(line);
-  if (handleHamtrcServiceCommand(upper, Serial)) return;
+  if (handleHamtrcServiceCommand(upper)) return;
+  if (handleNanoVnaServiceCommand(line, upper, Serial)) return;
 
   // Typed input interrupts speech like a key press does. Keypad-issued commands
   // were already interrupted at the key press and may have queued their label.
   if (!g_keypadExecuting) audioAbortNow();
 
-  if (usbConsoleReady()) {
-    Serial.print("> ");
-    Serial.println(line);
-  }
+  Serial.print("> ");
+  Serial.println(line);
 
   if (handleConsoleInfoCommands(upper)) return;
   if (handleConsoleProfileCommands(line, upper)) return;
@@ -4146,9 +4118,12 @@ void processCommand(String line) {
   if (handleConsoleYaesuRxLevels(line, upper)) return;
   if (handleConsoleCatTone(line, upper)) return;
   if (handleConsoleFt847Commands(upper)) return;
+  // After the FT-847 handler, which has its own NAR.
+  if (handleConsoleRxFilter(line, upper)) return;
+  if (handleConsoleRfGain(line, upper)) return;
   if (handleConsoleTxAudioSet(line, upper)) return;
   if (handleConsoleAdjustCommands(line, upper)) return;
   if (handleConsoleRadioCommands(line, upper)) return;
   if (handleConsoleBankCommands(line, upper)) return;
-  if (usbConsoleReady()) Serial.println("Unknown. Type HELP");
+  Serial.println("Unknown. Type HELP");
 }

@@ -84,16 +84,15 @@ void speakFeatureValue(const char* featureToken, uint8_t value);
 // FormattedLine); text that is not a literal goes through "{}":
 //   printKeypadStatus("LOCK {}", on ? "ON" : "OFF");
 //   printKeypadStatus("VFO{}: {} MHz", which, RadioFrequency::fromHz(hz));
-// Nothing is formatted while no console is attached.
+// The console is a UART: it cannot tell whether a terminal is open, so traces always go out.
 template <class... Args>
 void printKeypadStatus(LineFormat<sizeof...(Args)> format, const Args&... args) {
-  if (Serial) Serial.println(FormattedLine(format, args...).c_str());
+  Serial.println(FormattedLine(format, args...).c_str());
 }
 
 // "CMD <line>" trace.
 template <class... Args>
 void printKeypadCommand(LineFormat<sizeof...(Args)> format, const Args&... args) {
-  if (!Serial) return;
   FormattedLine line("CMD ");
   line.appendFormat(format, args...);
   Serial.println(line.c_str());
@@ -103,7 +102,6 @@ void printKeypadCommand(LineFormat<sizeof...(Args)> format, const Args&... args)
 // (e.g. "BANK3 2 LONG"). Just "CMD <what>" outside a key action.
 template <class... Args>
 void printKeypadAction(LineFormat<sizeof...(Args)> format, const Args&... args) {
-  if (!Serial) return;
   FormattedLine line("CMD ");
   if (const char* key = keypadActiveKey()) line.appendFormat("{} -> ", key);
   line.appendFormat(format, args...);

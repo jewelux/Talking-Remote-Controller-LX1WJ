@@ -139,6 +139,29 @@ void printActiveProfileDetails() {
   Serial.print(" filter=");
   Serial.print(sp.caps.getFilterShape ? "S" : "-");
   Serial.print(sp.caps.getFilterWidth ? "W" : "-");
+  // The receive filter (IF shift, width, narrow, notch frequency, contour, APF, cuts), the RF gain.
+  struct NamedCaps {
+    const char* name;
+    bool RadioCapabilities::*get;
+    bool RadioCapabilities::*set;
+  };
+  static constexpr NamedCaps kRxCaps[] = {
+      {"ifshift", &RadioCapabilities::getIfShift, &RadioCapabilities::setIfShift},
+      {"width", &RadioCapabilities::getRxWidth, &RadioCapabilities::setRxWidth},
+      {"nar", &RadioCapabilities::getNarrow, &RadioCapabilities::setNarrow},
+      {"notchf", &RadioCapabilities::getNotchFreq, &RadioCapabilities::setNotchFreq},
+      {"contour", &RadioCapabilities::getContour, &RadioCapabilities::setContour},
+      {"apf", &RadioCapabilities::getApf, &RadioCapabilities::setApf},
+      {"cut", &RadioCapabilities::getRxCut, &RadioCapabilities::setRxCut},
+      {"rfgain", &RadioCapabilities::getRfGain, &RadioCapabilities::setRfGain},
+  };
+  for (const NamedCaps& c : kRxCaps) {
+    Serial.print(' ');
+    Serial.print(c.name);
+    Serial.print('=');
+    Serial.print(sp.caps.*c.get ? "R" : "-");
+    Serial.print(sp.caps.*c.set ? "W" : "-");
+  }
   Serial.print(" lock=");
   Serial.print(sp.caps.getDialLock ? "R" : "-");
   Serial.print(sp.caps.setDialLock ? "W" : "-");
@@ -210,11 +233,11 @@ void applyProfile(uint8_t slot, bool report) {
                               (profile->protocol != currentProtocolType() || !usbHostOpenLinkMatches(usbLink));
   if (usbHostStarted() && (profile->link.port != RadioPort::UsbHost || otherUsbDevice)) {
     saveProfileToNvs(profile->slot);
-    Serial0.print("[PROFILE] ");
-    Serial0.print(profile->name);
-    Serial0.println(otherUsbDevice ? ": restarting so the USB device starts afresh with this profile"
-                                   : ": restarting to give the native USB socket back to the console");
-    Serial0.flush();
+    Serial.print("[PROFILE] ");
+    Serial.print(profile->name);
+    Serial.println(otherUsbDevice ? ": restarting so the USB device starts afresh with this profile"
+                                   : ": restarting to give the native USB socket back");
+    Serial.flush();
     ESP.restart();
   }
   g_profileId = profile->slot;

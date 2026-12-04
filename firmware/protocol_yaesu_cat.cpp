@@ -16,7 +16,7 @@ static uint32_t s_lineDirtySinceMs = 0;
 static uint32_t s_nextTxAllowedMs = 0;
 
 static void yaesuCatTraceFrame(const char* label, const uint8_t data[5]) {
-  if (!g_yaesuCatTrace || !Serial) return;
+  if (!g_yaesuCatTrace) return;
   Serial.print("[YCAT] ");
   Serial.print(millis());
   Serial.print(" ms ");
@@ -27,7 +27,7 @@ static void yaesuCatTraceFrame(const char* label, const uint8_t data[5]) {
 }
 
 static void yaesuCatTraceByte(const char* label, uint8_t data) {
-  if (!g_yaesuCatTrace || !Serial) return;
+  if (!g_yaesuCatTrace) return;
   Serial.print("[YCAT] ");
   Serial.print(millis());
   Serial.print(" ms ");
@@ -48,7 +48,7 @@ void yaesuCatSniff(uint32_t windowMs) {
     }
     delay(1);
   }
-  if (g_yaesuCatTrace && Serial) {
+  if (g_yaesuCatTrace) {
     Serial.print("[YCAT] ");
     Serial.print(millis());
     Serial.print(" ms SNIFF DONE bytes=");

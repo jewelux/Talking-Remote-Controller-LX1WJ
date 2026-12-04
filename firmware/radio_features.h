@@ -71,6 +71,48 @@ FeatureStatus yaesuRxLevelSet(RxLevel level, uint16_t value, uint16_t& valueOut)
 // delta steps from the level read, kept within the range.
 FeatureStatus yaesuRxLevelStep(RxLevel level, int delta, uint16_t& valueOut);
 
+// The receive filter (radio_features_filter.cpp): levels in Hz (the cut slopes in dB/oct) and
+// switches. Icom 1A 03 (the width), the Yaesu newcat radios and the TS-480 as settings.rxFilter
+// says, the FT-857/897 low and high cut (its DSP menus, written experimentally) and NAR (read
+// only). The width and the cuts depend on the mode: each operation reads it first, and is
+// Unsupported in a mode without the setting (the Yaesu width in AM and FM, the TS-480 cuts in CW).
+
+// The values a level takes in the current mode: min..max, in the radio's steps, and 0 too with
+// zero (the width's default, NORMAL, or a cut OFF).
+struct RxFilterScale;  // rx_filter_codec.h
+
+struct RxFilterRange {
+  int16_t min = 0;
+  int16_t max = 0;
+  bool zero = false;
+};
+
+// Whether the radio has level in some mode, by the caps (no radio traffic).
+bool rxFilterLevelSupported(RxFilterLevel level);
+FeatureStatus rxFilterLevelRange(RxFilterLevel level, RxFilterRange& out);
+// The scale of level in the radio's current mode (reads the mode), for a level set by a code of
+// a table (rxFilterLevelByMode): Unsupported for the others, the FT-857/897 cuts and a mode
+// without it.
+FeatureStatus rxFilterLevelScale(RxFilterLevel level, RxFilterScale& out);
+FeatureStatus rxFilterLevelWriteAccess(RxFilterLevel level);
+// Unexpected when the radio holds a width or cut code its table does not have.
+FeatureStatus rxFilterLevelQuery(RxFilterLevel level, int16_t& valueOut);
+// Sets the radio's value nearest value, which the radio confirms on a read-back, into valueOut.
+// Invalid outside the range, and for a slope other than 6 or 18.
+FeatureStatus rxFilterLevelSet(RxFilterLevel level, int16_t value, int16_t& valueOut);
+// delta of the radio's steps (a width or cut of its table, 20 Hz of IF shift, 10 Hz of the notch,
+// contour and APF) from the value read, kept within the range. A low cut steps up from OFF to its
+// lowest value, a Yaesu high cut down from OFF to its highest; back to OFF only by setting 0.
+// Invalid from the width NORMAL, which has no place among the widths.
+FeatureStatus rxFilterLevelStep(RxFilterLevel level, int delta, int16_t& valueOut);
+bool rxFilterSwitchSupported(RxFilterSwitch sw);
+FeatureStatus rxFilterSwitchQuery(RxFilterSwitch sw, bool& on);
+// Ok where sw can be set: Unsupported on the FT-857/897 (read only), Experimental as the caps say.
+FeatureStatus rxFilterSwitchWriteAccess(RxFilterSwitch sw);
+FeatureStatus rxFilterSwitchSet(RxFilterSwitch sw, bool on, bool& out);
+// Off -> on -> off, from the state read.
+FeatureStatus rxFilterSwitchToggle(RxFilterSwitch sw, bool& out);
+
 // Auto notch (caps.getAutoNotch): Icom 16 41, Yaesu BC0. Not the manual notch above.
 FeatureStatus autoNotchQuery(bool& on);
 FeatureStatus autoNotchSet(bool on);
@@ -120,6 +162,22 @@ FeatureStatus preampQuery(uint8_t& levelOut);
 FeatureStatus preampSet(uint8_t level, uint8_t& levelOut);
 // Off -> 1 -> ... -> off, from the level read.
 FeatureStatus preampStep(uint8_t& levelOut);
+
+// The RF gain (caps.getRfGain) in percent of the range of the radio's command, settings.rfGain
+// (radio_setting_types.h RfGainEncoding). Unsupported where the profile has none.
+// Whether the radio has it, by the profile (no radio traffic).
+bool rfGainSupported();
+// Ok where it can be set (caps.setRfGain); else Unsupported.
+FeatureStatus rfGainWriteAccess();
+FeatureStatus rfGainQuery(uint8_t& percentOut);
+// Sets the radio's value nearest percent, which the radio confirms on a read-back; percentOut is
+// that value in percent, which on a coarse range may differ from percent (FT-891: 51 sets 50).
+// Invalid above 100.
+FeatureStatus rfGainSet(uint8_t percent, uint8_t& percentOut);
+// deltaPercent from the value read, kept within the range; at least one of the radio's steps, so
+// a step never sticks on a coarse range. At an end, or for 0, nothing is sent and percentOut is
+// the value read.
+FeatureStatus rfGainStep(int deltaPercent, uint8_t& percentOut);
 
 // RF power over CAT (caps.getRfPower), in tenths of a watt: Icom 14 0A scaled to the profile's
 // rfPowerMaxWatts, the ASCII radios' PC (settings.rfPower). The FT-8x7 keeps its own
@@ -254,10 +312,13 @@ FeatureStatus voxDelayStep(int delta, uint16_t& msOut);
 // CwWeight, Sidetone and KeyReverse on both families; Qsk, CwAutoMode, Paddle (on = MICKEY)
 // and CwBfo on the FT-857/897 only. The FT-817/818 addresses are from the KA7OEI map, not yet
 // measured.
+// Knob: on = the RF/SQL knob is squelch, off = RF gain (FT-857/897 menu 80, FT-817/818 menu 45).
+// AmFmDial: on = the main dial tunes in AM and FM too (menu 04 AM&FM DIAL on both families).
 enum class Ft8x7Setting : uint8_t {
   Agc, Ipo, Att, Nar, Dbf, BreakIn, Keyer, RfPower, Menu, Row, IfShift,
   NrLevel, NbLevel, BpfWidth, LowCut, HighCut, MicEq, Antenna,
   CwSpeed, CwPitch, CwDelay, CwWeight, Sidetone, Qsk, KeyReverse, CwAutoMode, Paddle, CwBfo,
+  Knob, AmFmDial,
 };
 
 struct Ft8x7SettingState {

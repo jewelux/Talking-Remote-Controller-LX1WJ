@@ -111,7 +111,9 @@ The setting is not saved; after power off the profile applies again. Console: `E
 On the FT-817/818 and FT-857/897, experimental mode also lets HamTRC change settings that CAT can
 only read, by writing them to the radio's memory: the menu item and soft key row (Bank 8), AGC and
 the noise blanker, and on the FT-857/897 noise reduction, auto notch, the noise reduction and blanker
-levels, and the DSP bandpass filter with its low and high cut (Bank 2), and the RF power (Bank 1
+levels, and the DSP bandpass filter with its low and high cut (Bank 2), whether the RF/SQL knob is
+squelch or RF gain (`KNOB`, Bank 2 `7` short then hold), whether the main dial tunes in AM and
+FM (`AMFMDIAL`, Bank 1 `3` short then hold), and the RF power (Bank 1
 `6`), the mic gain and VOX with its gain and delay (`MICGAIN`, `VOX`, `VOXGAIN`, `VOXDELAY`, Bank
 4), and on the FT-857/897 the speech processor (`PROC`, `PROCLEVEL`) and the TX equalizer (`MICEQ`,
 Bank 4), the keyer with its speed, break-in, the sidetone, CW pitch, weight, key reverse and the
@@ -119,7 +121,8 @@ break-in delay, and on the FT-857/897 the QSK time and the keyer type (Bank 7). 
 can also set the FT-817/818 antenna jack (`ANT`). With experimental mode off, these say "experimental". On the IC-7300, IC-705, IC-7760, FTDX10, FTDX101, FT-891 and TS-480 the
 console and Bank 4 set the speech processor, mic gain and VOX without experimental mode (the FTDX101 and
 IC-7760 not all of them), and on these and the KX2 the AGC, also from Bank 2 `7`, and the preamp
-and attenuator (`PREAMP`, `ATT`, Bank 2 `8` and `9`) and, but on the FTDX101MP, the RF power
+and attenuator (`PREAMP`, `ATT`, Bank 2 `8` and `9`), the RF gain in percent of the radio's range
+(`RFGAIN`, Bank 2 `7` double press) and, but on the FTDX101MP, the RF power
 (`RFPOWER`, Bank 1 `6`). The Icoms and these Yaesus also set break-in (`BK`) and the Yaesus the
 keyer (`KYR`), from Bank 7 `2` and `1` too, and the CW speed, pitch and delay (`CWSPEED`,
 `CWPITCH`, `CWDELAY`, Bank 7 `1` double, `5` and `9`) where the radio has them. In FM the console also sets the
@@ -171,6 +174,13 @@ Bank 9, `1` double press resets the selected profile: its baud rate and CI-V add
 the profile's defaults, and HamTRC says "profile reset". The console command is
 `PROFILE RESET`; `PROFILE RESET ALL` resets every profile.
 
+## Computer Connection
+
+For the online update and for the console, connect the computer to the ESP32-S3 board's UART
+socket (the one with the USB-serial chip, marked "PC" on the Mini). The console runs at 115200
+baud. The native USB socket ("TRX") is reserved for USB radios in a later firmware version; do not
+connect the computer there.
+
 ## FTDX10 Family First Test
 
 For `FTDX10`, `FTDX101D`, and `FTDX101MP`, the current practical test path is intentionally small and clear.
@@ -185,9 +195,12 @@ Use these keypad functions first:
 - Bank 1, `7` short: S-meter
 - Bank 1, `8` short: SWR
 - Bank 1, `9` short or long: read or set mode
-- Bank 2, `1`, `2`, `3` short or long: NR, NB, notch query or toggle (FT-857/897: auto notch)
+- Bank 2, `1`, `2` short or long: NR, NB query or toggle
 - Bank 2, `1` and `2` double: NR and NB level
-- Bank 2, `0` short or long: auto notch query or toggle
+- Bank 2, `3` short or long: auto notch query or toggle; double: the manual notch, its frequency on `A`, `B`, `C`
+- Bank 2, `0` short or long: contour query or toggle, its frequency on `A`, `B`, `C`
+- Bank 2, `4` and `6`: low and high cut; `5`: filter width, narrow on a double press
+- Bank 7, `6` short or long: APF query or toggle, its offset on `A`, `B`, `C`
 - Bank 2, `7` short or long: AGC query or select
 - Bank 2, `8` and `9` short or long: preamp and attenuator query, or the next level
 - Bank 8, `4` short, long, or double: power-state query, off, on

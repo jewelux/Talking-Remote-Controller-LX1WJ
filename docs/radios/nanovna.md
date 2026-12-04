@@ -22,8 +22,8 @@ NanoVNA unless a key or a console command asks for it.
 The NanoVNA's USB-C cable goes into the controller's **native USB socket**, as for the QMX (see
 `docs/radios/qrp-labs-qmx.md`, Connecting):
 
-- the PC console moves to the second USB socket (the USB-to-serial chip), where `HAMTRC?`,
-  `USB?` and the `VNA` commands below answer;
+- the PC console stays on the UART socket (the USB-to-serial chip, marked "PC" on the Mini), where
+  the `VNA` commands below answer;
 - the NanoVNA runs on its own battery, so the native socket does not need to supply 5 V;
 - choosing another profile restarts the controller, and the native socket goes back to the PC
   console. The QMX profile (21) restarts it only while the NanoVNA is connected, so that the QMX's

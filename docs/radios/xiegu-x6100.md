@@ -55,8 +55,8 @@ chip has two ports: **SERIAL-A** and **SERIAL-B**. CAT is on **SERIAL-B**, and H
 one.
 
 - The X6100's USB cable (DEV port) goes into the controller's **native USB socket**.
-- The PC console then uses the **second USB socket** (the USB-to-serial chip on UART0). While the
-  USB host runs, it answers only `HAMTRC?`, `USB?`, `SM?` and `CIVRAW`.
+- The PC console stays on the **UART socket** (the USB-to-serial chip on UART0, marked "PC" on the
+  Mini), 115200 baud, with all its commands.
 - The controller must put **5 V on the native socket**: the hub in the X6100 does not show itself
   without it. See `docs/hardware/v1-hamtrc/hardware_wiring.md`, section 6.
 - The serial chip passes the baud on to the radio, so it matters here: **19200**, as the manual
