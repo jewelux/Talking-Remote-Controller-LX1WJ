@@ -64,6 +64,7 @@ The USB-C ports of the ESP32-S3 board are **not** used to power the Mini.
 - **D1 position on the PCB: wire link.** No diode is needed.
 - The ESP32-S3 board's own 3V3 output (U1 pins 1, 2) feeds the MAX98357A `SD` pin.
 - **USB-OTG solder bridge: leave it open** (default). The native USB socket of the ESP32-S3 board then stays unused.
+  USB control of radios is still being tested and will come with a later firmware version.
 - **Exception, USB-host test units only:** with the bridge closed, a radio on the native socket (**TRX**) takes
   its VBUS straight from the 5 V rail, about 4.5–4.7 V behind a diode on the board, **with no current limit**.
   A short, or a radio charging its battery over USB, pulls down the whole rail (speech, RS-232). So: one

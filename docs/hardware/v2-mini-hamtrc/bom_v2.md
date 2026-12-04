@@ -70,7 +70,8 @@
   USB-A to USB-C cable, or a socket with the CC resistors fitted. See `hardware_wiring_v2.md`, section 1.
 - D1 is not in the schematic any more; the PCB keeps its footprint. Fit a wire link.
 - Leave the USB-OTG solder bridge on the ESP32-S3 board open. Close it only on USB-host test units; VBUS on the
-  native socket then has no current limit. See `hardware_wiring_v2.md`, section 1.
+  native socket then has no current limit. USB control of radios is still being tested and will come with a
+  later firmware version. See `hardware_wiring_v2.md`, section 1.
 - RS-232 cable: Yaesu FTDX10 needs a null modem cable or adapter, Yaesu FT-847 a straight cable.
 - The MAX3232 module is soldered onto the two large pads at the top edge of the PCB.
 - The SD-card module of V1 is no longer part of V2.
