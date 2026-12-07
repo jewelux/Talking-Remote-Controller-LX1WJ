@@ -35,7 +35,7 @@
 | C5 | 1 | 100 nF | ceramic capacitor, THT, 5 mm pitch | 5 V rail decoupling, in parallel with C6 |
 | C6 | 1 | 470 µF | electrolytic capacitor, ≥ 10 V, radial, 5 mm pitch | 5 V rail and MAX98357A `Vin` buffer; minus to GND (pad 2) |
 | R5 | 1 | 3.3 kΩ | resistor ¼ W, axial THT | GPIO 9 divider: RXD → GPIO 9 |
-| R6 | 1 | 6.8 kΩ | resistor ¼ W, axial THT | GPIO 9 divider: GPIO 9 → GND |
+| R6 | 1 | 6.8 kΩ | resistor ¼ W, axial THT; not placed on the PCB yet, soldered on top between R5 (GPIO 9 end) and the ZD1 anode (GND), see the KiCad README | GPIO 9 divider: GPIO 9 → GND |
 
 ## Connectors
 

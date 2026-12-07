@@ -18,10 +18,14 @@ J4, J5 and J8 (also stored in the schematic), the TO-92 footprint of Q1 and the 
 
 ## Status
 
-- **Schematic:** current V2, as in [`../circuit-diagram-V2.pdf`](../circuit-diagram-V2.pdf). GPIO 9 gets the voltage
-  divider R5 3.3 kΩ (RXD → GPIO 9) and R6 6.8 kΩ (GPIO 9 → GND); **R6 still has to be drawn in the schematic and
-  placed on the PCB.** [`../hardware_wiring_v2.md`](../hardware_wiring_v2.md) describes every connection in words,
-  and [`../bom_v2.md`](../bom_v2.md) lists the parts.
+- **Schematic:** current V2. GPIO 9 gets the voltage divider R5 3.3 kΩ (RXD → GPIO 9) and R6 6.8 kΩ (GPIO 9 → GND).
+  [`../hardware_wiring_v2.md`](../hardware_wiring_v2.md) describes every connection in words, and
+  [`../bom_v2.md`](../bom_v2.md) lists the parts. [`../circuit-diagram-V2.pdf`](../circuit-diagram-V2.pdf) is
+  exported from this schematic.
+- **R6 on the board:** R6 is in the PCB file but not placed yet (it hangs on a ratsnest line). On the boards built so
+  far, R6 is soldered on top of the board: one lead to the GPIO 9 end of R5, the other to the **GND end (anode, the
+  end without the ring) of ZD1**. Never to the ZD1 cathode (the ring): it is GPIO 18, CI-V. With the power off,
+  GPIO 9 to GND then reads about 6.8 kΩ. A board with R6 placed will follow.
 - **Power:** J5 "VCC In 5V" is the external 5 V input, pin 1 +5 V, pin 2 GND. Which socket or cable goes to J5 on
   the box is up to the builder. C6, 470 µF electrolytic, and C5, 100 nF ceramic, are in parallel on the 5 V rail.
   C6 uses the plain capacitor symbol and the 5 mm disc footprint, which has no polarity mark: minus goes to pad 2, GND.
