@@ -7,8 +7,7 @@ libraries. Made with **KiCad 10.0**.
 |---|---|
 | `MiniHamTRC-V2-KiCad.kicad_pro` | project – open this one in KiCad |
 | `MiniHamTRC-V2-KiCad.kicad_sch` | schematic, the source of [`../circuit-diagram-V2.pdf`](../circuit-diagram-V2.pdf) |
-| `MiniHamTRC-V2-KiCad.kicad_pcb` | PCB, see *Status* below |
-| `pcb-layout-V2-two-layer.pdf` | print of this PCB (two layers, R6 not placed yet) |
+| `MiniHamTRC-V2-KiCad.kicad_pcb` | PCB, printed in [`../pcb-layout-two-layer-V2.pdf`](../pcb-layout-two-layer-V2.pdf), see *Status* below |
 | `sym-lib-table`, `fp-lib-table` | point KiCad to the libraries in `libraries/` |
 | `libraries/_MyLibraryLX1WJ.kicad_sym` | symbols used by the schematic |
 | `libraries/footprints/` | footprints used by the PCB (suffix `_CNC`: pads sized for a milled board) |
@@ -30,9 +29,9 @@ J4, J5 and J8 (also stored in the schematic), the TO-92 footprint of Q1 and the 
 - **Power:** J5 "VCC In 5V" is the external 5 V input, pin 1 +5 V, pin 2 GND. Which socket or cable goes to J5 on
   the box is up to the builder. C6, 470 µF electrolytic, and C5, 100 nF ceramic, are in parallel on the 5 V rail.
   C6 uses the plain capacitor symbol and the 5 mm disc footprint, which has no polarity mark: minus goes to pad 2, GND.
-- **PCB:** a two-layer layout routed with Freerouting, printed in [`pcb-layout-V2-two-layer.pdf`](pcb-layout-V2-two-layer.pdf).
+- **PCB:** a two-layer layout routed with Freerouting, printed in [`../pcb-layout-two-layer-V2.pdf`](../pcb-layout-two-layer-V2.pdf).
   It has not been made or tested yet. The boards built so far are the single-sided layout in
-  [`../pcb-layout-V2.pdf`](../pcb-layout-V2.pdf).
+  [`../pcb-layout-one-layer-V2.pdf`](../pcb-layout-one-layer-V2.pdf).
 - **ERC:** three "power pin not driven" errors at U1 (3V3, 5V0, GND), because the schematic has no `PWR_FLAG`
   symbols. The supply comes from J5 and the ESP32 board, so they are harmless.
 - **DRC:** no unconnected items, schematic and PCB in parity; warnings only (mostly silkscreen over copper).
