@@ -8,8 +8,8 @@
 > Questions are welcome: [open a build enquiry](https://github.com/jewelux/Talking-Remote-Controller-LX1WJ/issues/new?template=build-enquiry.yml).
 
 > **Status: current V2 build (2026-11-25).** V2 is the compact successor of the original board.
-> This page describes the V2 as it is built now. The schematic shows the protection of GPIO 9 with R5, 12 kΩ (variant B, section 5,
-> added 2026-11-25), the external 5 V input J5 and the supply capacitors C5 and C6. The KiCad source files are in
+> This page describes the V2 as it is built now: the voltage divider R5 3.3 kΩ / R6 6.8 kΩ in front of GPIO 9 (section 5),
+> the external 5 V input J5 and the supply capacitors C5 and C6. The KiCad source files are in
 > [`MiniHamTRC-V2-KiCad/`](MiniHamTRC-V2-KiCad/). For the V1 board see [`hardware_wiring.md`](../v1-hamtrc/hardware_wiring.md).
 
 | Source | File |
@@ -155,17 +155,23 @@ Firmware: `RS232_RX_PIN = 9`, `RS232_TX_PIN = 10`
 | J2 Pin | MAX3232 module | Connection |
 |---|---|---|
 | 1 | VCC | +5 V rail |
-| 2 | RXD (TTL out) | GPIO 9 through **R5 12 kΩ** (or variant A), see below |
+| 2 | RXD (TTL out) | GPIO 9 through the divider **R5 3.3 kΩ / R6 6.8 kΩ**, see below |
 | 3 | TXD (TTL in) | GPIO 10 |
 | 4 | GND | GND |
 
-**Protection of GPIO 9 (R5 in the schematic, variant B):** the module's RXD output gives about 4.6 V, more than the
-ESP32-S3 input tolerates. Do not connect RXD directly to GPIO 9. Two tested variants:
+**Protection of GPIO 9 (R5, R6):** the module's RXD output gives about 4.8 V high, more than the ESP32-S3 input
+tolerates. Do not connect RXD directly to GPIO 9. A voltage divider brings it down:
 
-| Variant | Parts | Measured at GPIO 9 | Note |
+- **R5, 3.3 kΩ** from RXD to GPIO 9
+- **R6, 6.8 kΩ** from GPIO 9 to GND
+
+| Point | High | Low | Limit |
 |---|---|---|---|
-| A | 4.7 kΩ from RXD to GPIO 9, 10 kΩ from GPIO 9 to GND | ≈ 3.2 V | independent of the firmware |
-| B | 12 kΩ from RXD to GPIO 9 | ≈ 3.2 V | one part fewer; relies on the load of the ESP32 input, so the voltage depends on how the firmware configures the pin |
+| MAX3232 RXD (TTL out) | 4.76 V | ≈ 0 V | – |
+| GPIO 9 | 3.28 V (peak 3.44 V) | 0.14 V | ESP32 input: high ≥ 0.75 × VDD = 2.475 V, low ≤ 0.25 × VDD = 0.825 V, max. VDD + 0.3 V |
+
+The divider sets the level by itself, whatever the firmware does with the pin, and loads the MAX3232 with about
+10 kΩ. Oscilloscope pictures of both points: [`MiniHamTRC-V2-KiCad/README.md`, *Measurements*](MiniHamTRC-V2-KiCad/README.md#measurements-gpio-9-divider).
 
 The DB9 connector on the module goes to the radio's RS-232 CAT port.
 
