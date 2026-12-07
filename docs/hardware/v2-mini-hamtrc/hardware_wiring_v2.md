@@ -16,7 +16,8 @@
 |---|---|
 | Schematic | [`circuit-diagram-V2.pdf`](circuit-diagram-V2.pdf) – KiCad 10.0.1, Rev V3.5, 2026-09-01 |
 | KiCad project | [`MiniHamTRC-V2-KiCad/`](MiniHamTRC-V2-KiCad/) – schematic, PCB and libraries (KiCad 10.0) |
-| PCB layout | [`pcb-layout-V2.pdf`](pcb-layout-V2.pdf) |
+| PCB layout, single-sided (boards built so far) | [`pcb-layout-one-layer-V2.pdf`](pcb-layout-one-layer-V2.pdf) |
+| PCB layout, two layers (not made yet, R6 not placed) | [`pcb-layout-two-layer-V2.pdf`](pcb-layout-two-layer-V2.pdf) |
 | Bill of materials | [`bom_v2.md`](bom_v2.md) |
 | Firmware pin map | [`firmware/config_pins.h`](../../../firmware/config_pins.h) |
 
@@ -204,7 +205,7 @@ They are available for future extensions (keep strapping pins GPIO 0, 3, 45, 46 
 
 ---
 
-## 8. PCB Notes (from `pcb-layout-V2.pdf`)
+## 8. PCB Notes (from `pcb-layout-one-layer-V2.pdf`)
 
 - Single-sided board: copper and ground pour on the bottom layer (blue in the PDF).
 - **6 wire bridges** on the component side (red straight links in the PDF), fitted before the modules.
