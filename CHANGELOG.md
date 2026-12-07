@@ -24,6 +24,8 @@
 
 ### Hardware documentation
 
+- Mini-HamTRC V2: GPIO 9 gets a voltage divider, R5 3.3 kΩ from the MAX3232's RXD and R6 6.8 kΩ to GND
+  (3.28 V high, 0.14 V low, measured); oscilloscope pictures in `MiniHamTRC-V2-KiCad/README.md`
 - the original board of the large enclosure (with SD module: schematic, PCB layout, photos) and the
   SD-card firmware are archived in the release `v3.5.8-sd-final`; `v1-hamtrc/` keeps the pin wiring
 - **new folder `docs/hardware/`**: all hardware files moved here (same layout on `main` and `development`).

@@ -18,9 +18,10 @@ J4, J5 and J8 (also stored in the schematic), the TO-92 footprint of Q1 and the 
 
 ## Status
 
-- **Schematic:** current V2, as in [`../circuit-diagram-V2.pdf`](../circuit-diagram-V2.pdf), including R5, 12 kΩ,
-  between the MAX3232's RXD and GPIO 9. [`../hardware_wiring_v2.md`](../hardware_wiring_v2.md) describes every
-  connection in words, and [`../bom_v2.md`](../bom_v2.md) lists the parts.
+- **Schematic:** current V2, as in [`../circuit-diagram-V2.pdf`](../circuit-diagram-V2.pdf). GPIO 9 gets the voltage
+  divider R5 3.3 kΩ (RXD → GPIO 9) and R6 6.8 kΩ (GPIO 9 → GND); **R6 still has to be drawn in the schematic and
+  placed on the PCB.** [`../hardware_wiring_v2.md`](../hardware_wiring_v2.md) describes every connection in words,
+  and [`../bom_v2.md`](../bom_v2.md) lists the parts.
 - **Power:** J5 "VCC In 5V" is the external 5 V input, pin 1 +5 V, pin 2 GND. Which socket or cable goes to J5 on
   the box is up to the builder. C6, 470 µF electrolytic, and C5, 100 nF ceramic, are in parallel on the 5 V rail.
   C6 uses the plain capacitor symbol and the 5 mm disc footprint, which has no polarity mark: minus goes to pad 2, GND.
@@ -29,6 +30,25 @@ J4, J5 and J8 (also stored in the schematic), the TO-92 footprint of Q1 and the 
 - **ERC:** three "power pin not driven" errors at U1 (3V3, 5V0, GND), because the schematic has no `PWR_FLAG`
   symbols. The supply comes from J5 and the ESP32 board, so they are harmless.
 - **DRC:** no unconnected items, schematic and PCB in parity; warnings only (mostly silkscreen over copper).
+
+## Measurements: GPIO 9 divider
+
+Measured on a built Mini-HamTRC with RS-232 traffic from a radio (Rigol oscilloscope, 1 ms/div, 1 V/div): the
+MAX3232 output, and GPIO 9 behind R5 3.3 kΩ and R6 6.8 kΩ. Both traces show the same bit pattern with clean edges and about 1.5 % overshoot; the
+narrowest pulse is 100 µs (9600 baud).
+
+### MAX3232 RXD (TTL side, 5 V supply)
+
+High 4.76 V (Vtop), low ≈ 0 V.
+
+![MAX3232 RXD output on the oscilloscope: high 4.76 V, low about 0 V](measurements/scope-max3232-rxd-5v.jpg)
+
+### GPIO 9 (behind the divider, ESP32-S3 at 3.3 V)
+
+High 3.28 V (Vtop), peak 3.44 V, low 0.14 V. The ESP32 input needs at least 0.75 × VDD = 2.475 V for high and
+at most 0.25 × VDD = 0.825 V for low, and tolerates up to VDD + 0.3 V.
+
+![GPIO 9 behind the 3.3 kΩ / 6.8 kΩ divider on the oscilloscope: high 3.28 V, low 0.14 V](measurements/scope-gpio9-divider-3k3-6k8.jpg)
 
 The GPIO mapping is the same as in [`firmware/config_pins.h`](../../../../firmware/config_pins.h).
 Questions are welcome: [open a build enquiry](https://github.com/jewelux/Talking-Remote-Controller-LX1WJ/issues/new?template=build-enquiry.yml).
