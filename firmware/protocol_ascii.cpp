@@ -5,51 +5,51 @@
 #include "debug_log.h"
 #include "ft8x7_model.h"
 
-bool readAsciiLine(String& out, uint32_t timeoutMs) {
-  return asciiPacketReadLine(out, timeoutMs);
-}
+#include <strings.h>
 
-bool transactAsciiCommand(const char* cmd, String& out, const char* expectPrefix, uint32_t timeoutMs) {
+bool transactAsciiCommand(const char* cmd, AsciiReply& out, const char* expectPrefix, uint32_t timeoutMs) {
   if (!asciiPacketSendCommand(cmd)) return false;
-  if (!readAsciiLine(out, timeoutMs)) return false;
+  if (!asciiPacketReadLine(out, timeoutMs)) return false;
   out.trim();
   if (expectPrefix && expectPrefix[0] && !out.startsWith(expectPrefix)) {
     DBG_PRINT("[PROTO] unexpected ASCII reply: ");
-    DBG_PRINTLN(out);
+    DBG_PRINTLN(out.c_str());
     return false;
   }
   return true;
 }
 
-bool parseAsciiUnsignedResponse(const String& line, const char* prefix, uint64_t& valueOut) {
+// The field after prefix, up to ';'; false when the line does not start with prefix or the field
+// is empty.
+static bool asciiValueAfter(const AsciiReply& line, const char* prefix, char* out, size_t outSize) {
   if (!prefix || !prefix[0] || !line.startsWith(prefix)) return false;
-  int start = (int)strlen(prefix);
-  int end = line.indexOf(';', start);
-  if (end < 0) end = line.length();
-  String digits = line.substring(start, end);
-  digits.trim();
-  if (!digits.length()) return false;
-  for (size_t i = 0; i < digits.length(); ++i) {
-    char c = digits[i];
-    if (c < '0' || c > '9') return false;
+  return line.field(strlen(prefix), out, outSize) && out[0];
+}
+
+bool parseAsciiUnsignedResponse(const AsciiReply& line, const char* prefix, uint64_t& valueOut) {
+  char digits[24];
+  if (!asciiValueAfter(line, prefix, digits, sizeof(digits))) return false;
+  for (const char* c = digits; *c; ++c) {
+    if (*c < '0' || *c > '9') return false;
   }
-  valueOut = strtoull(digits.c_str(), nullptr, 10);
+  valueOut = strtoull(digits, nullptr, 10);
   return true;
 }
 
-bool parseAsciiSignedResponse(const String& line, const char* prefix, int32_t& valueOut) {
-  if (!prefix || !prefix[0] || !line.startsWith(prefix)) return false;
-  int start = (int)strlen(prefix);
-  int end = line.indexOf(';', start);
-  if (end < 0) end = line.length();
-  String digits = line.substring(start, end);
-  digits.trim();
-  if (!digits.length()) return false;
-  valueOut = digits.toInt();
+bool parseAsciiSignedResponse(const AsciiReply& line, const char* prefix, int32_t& valueOut) {
+  char digits[24];
+  if (!asciiValueAfter(line, prefix, digits, sizeof(digits))) return false;
+  // An optional sign, then digits only.
+  const char* first = digits + (digits[0] == '+' || digits[0] == '-');
+  if (!*first) return false;
+  for (const char* c = first; *c; ++c) {
+    if (*c < '0' || *c > '9') return false;
+  }
+  valueOut = (int32_t)strtol(digits, nullptr, 10);
   return true;
 }
 
-bool profileModeCodeForInternal(const RadioProfile& sp, uint8_t mode, String& codeOut) {
+const char* profileModeCodeForInternal(const RadioProfile& sp, uint8_t mode) {
   const char* code = nullptr;
   switch (mode) {
     case 0x00: code = sp.modes->lsb; break;
@@ -64,29 +64,34 @@ bool profileModeCodeForInternal(const RadioProfile& sp, uint8_t mode, String& co
     case 0x12: code = sp.modes->pkt; break;
     default: break;
   }
-  if (!code || !code[0]) return false;
-  codeOut = code;
-  return true;
+  return code && code[0] ? code : nullptr;
 }
 
-bool profileInternalModeForCode(const RadioProfile& sp, const String& code, uint8_t& modeOut) {
-  if (code.equalsIgnoreCase(sp.modes->lsb)) { modeOut = 0x00; return true; }
-  if (code.equalsIgnoreCase(sp.modes->usb)) { modeOut = 0x01; return true; }
-  if (code.equalsIgnoreCase(sp.modes->am)) { modeOut = 0x02; return true; }
-  if (code.equalsIgnoreCase(sp.modes->cw)) { modeOut = 0x03; return true; }
-  if (code.equalsIgnoreCase(sp.modes->rtty) && sp.modes->rtty[0]) { modeOut = 0x04; return true; }
-  if (code.equalsIgnoreCase(sp.modes->fm)) { modeOut = 0x05; return true; }
-  if (code.equalsIgnoreCase(sp.modes->cwr) && sp.modes->cwr[0]) { modeOut = 0x07; return true; }
-  if (code.equalsIgnoreCase(sp.modes->rttyR) && sp.modes->rttyR[0]) { modeOut = 0x08; return true; }
-  if (code.equalsIgnoreCase(sp.modes->digi) && sp.modes->digi[0]) { modeOut = 0x11; return true; }
-  if (code.equalsIgnoreCase(sp.modes->pkt) && sp.modes->pkt[0]) { modeOut = 0x12; return true; }
-  if (code.equalsIgnoreCase(sp.modes->wfm) && sp.modes->wfm[0]) { modeOut = 0x06; return true; }
-  if (sp.protocol == PROTO_YAESU_FTDX_ASCII && yaesuNewcatReadOnlyMode(code.c_str(), modeOut)) return true;
+// True when the radio reported the profile's code; an empty profile code (a mode the radio
+// lacks) matches nothing.
+static bool isModeCode(const char* reported, const char* profileCode) {
+  return profileCode && profileCode[0] && strcasecmp(reported, profileCode) == 0;
+}
+
+bool profileInternalModeForCode(const RadioProfile& sp, const char* code, uint8_t& modeOut) {
+  if (!code || !code[0]) return false;
+  if (isModeCode(code, sp.modes->lsb)) { modeOut = 0x00; return true; }
+  if (isModeCode(code, sp.modes->usb)) { modeOut = 0x01; return true; }
+  if (isModeCode(code, sp.modes->am)) { modeOut = 0x02; return true; }
+  if (isModeCode(code, sp.modes->cw)) { modeOut = 0x03; return true; }
+  if (isModeCode(code, sp.modes->rtty)) { modeOut = 0x04; return true; }
+  if (isModeCode(code, sp.modes->fm)) { modeOut = 0x05; return true; }
+  if (isModeCode(code, sp.modes->cwr)) { modeOut = 0x07; return true; }
+  if (isModeCode(code, sp.modes->rttyR)) { modeOut = 0x08; return true; }
+  if (isModeCode(code, sp.modes->digi)) { modeOut = 0x11; return true; }
+  if (isModeCode(code, sp.modes->pkt)) { modeOut = 0x12; return true; }
+  if (isModeCode(code, sp.modes->wfm)) { modeOut = 0x06; return true; }
+  if (sp.protocol == PROTO_YAESU_FTDX_ASCII && yaesuNewcatReadOnlyMode(code, modeOut)) return true;
   if (ft8x7ModelFor(sp.model) == Ft8x7Model::Ft857) {
     // FT-857/897 may report additional undocumented bytes depending on
     // installed filters and packet handling (PKT as 0xFC, read here without the top bit).
-    if (code.equalsIgnoreCase("3F")) { modeOut = 0x03; return true; }
-    if (code.equalsIgnoreCase("7C")) { modeOut = 0x12; return true; }
+    if (strcasecmp(code, "3F") == 0) { modeOut = 0x03; return true; }
+    if (strcasecmp(code, "7C") == 0) { modeOut = 0x12; return true; }
   }
   return false;
 }

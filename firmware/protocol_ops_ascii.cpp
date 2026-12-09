@@ -7,23 +7,20 @@
 #include "radio_protocol.h"
 #include "transport_serial.h"
 
-static bool asciiParseOnOffResponse(const String& line, const char* prefix, bool& onOut) {
-  int start = (int)strlen(prefix);
-  int semi = line.indexOf(';', start);
-  if (semi < 0) semi = line.length();
-  String value = line.substring(start, semi);
-  value.trim();
-  if (value == "0" || value == "OFF") { onOut = false; return true; }
-  if (value == "1" || value == "ON") { onOut = true; return true; }
-  bool digitsOnly = value.length() > 0;
-  for (size_t i = 0; i < value.length(); ++i) {
-    if (!isDigit(value[i])) {
+static bool asciiParseOnOffResponse(const AsciiReply& line, const char* prefix, bool& onOut) {
+  char value[24];
+  if (!line.field(strlen(prefix), value, sizeof(value))) return false;
+  if (!strcmp(value, "0") || !strcmp(value, "OFF")) { onOut = false; return true; }
+  if (!strcmp(value, "1") || !strcmp(value, "ON")) { onOut = true; return true; }
+  bool digitsOnly = value[0] != '\0';
+  for (const char* c = value; *c; ++c) {
+    if (!isDigit(*c)) {
       digitsOnly = false;
       break;
     }
   }
   if (digitsOnly) {
-    onOut = value.toInt() != 0;
+    onOut = strtol(value, nullptr, 10) != 0;
     return true;
   }
   return false;
@@ -56,14 +53,14 @@ static const char* asciiVfoFrequencyGet(const RadioProfile& sp, bool vfoA) {
   return vfoA ? sp.commands->vfoAGet : sp.commands->vfoBGet;
 }
 
-static bool asciiQueryRawLine(const char* cmd, const char* prefix, String& lineOut, uint32_t timeoutMs) {
+static bool asciiQueryRawLine(const char* cmd, const char* prefix, AsciiReply& lineOut, uint32_t timeoutMs) {
   if (!cmd || !cmd[0]) return false;
   return transactAsciiCommand(cmd, lineOut, prefix, timeoutMs);
 }
 
 bool asciiQueryFrequency(const RadioProfile& sp, uint64_t& hzOut, uint32_t timeoutMs) {
   if (!asciiFrequencyReadable(sp)) return false;
-  String line;
+  AsciiReply line;
   if (!transactAsciiCommand(sp.commands->freqGet, line, sp.commands->freqReplyPrefix, timeoutMs)) return false;
   return parseAsciiUnsignedResponse(line, sp.commands->freqReplyPrefix, hzOut);
 }
@@ -81,28 +78,25 @@ bool asciiSetFrequency(const RadioProfile& sp, uint64_t hz) {
 
 bool asciiQueryMode(const RadioProfile& sp, uint8_t& modeOut, uint32_t timeoutMs) {
   if (!asciiModeReadable(sp)) return false;
-  String line;
+  AsciiReply line;
   if (!transactAsciiCommand(sp.commands->modeGet, line, sp.commands->modeReplyPrefix, timeoutMs)) return false;
-  int start = (int)strlen(sp.commands->modeReplyPrefix);
-  int semi = line.indexOf(';', start);
-  if (semi < 0) semi = line.length();
-  String code = line.substring(start, semi);
-  code.trim();
-  return code.length() && profileInternalModeForCode(sp, code, modeOut);
+  char code[8];
+  return line.field(strlen(sp.commands->modeReplyPrefix), code, sizeof(code)) &&
+         profileInternalModeForCode(sp, code, modeOut);
 }
 
 bool asciiSetMode(const RadioProfile& sp, uint8_t mode) {
   if (!sp.caps.setMode || !sp.commands->modeSetFormat[0]) return false;
-  String code;
-  if (!profileModeCodeForInternal(sp, mode, code)) return false;
+  const char* code = profileModeCodeForInternal(sp, mode);
+  if (!code) return false;
   char cmd[24];
-  snprintf(cmd, sizeof(cmd), sp.commands->modeSetFormat, code.c_str());
+  snprintf(cmd, sizeof(cmd), sp.commands->modeSetFormat, code);
   return asciiSendAndVerifyIfReadable(sp, cmd, asciiModeReadable(sp), asciiQueryMode, mode);
 }
 
 // RM5 / RM6 on the FTDX10: RMnPPP000, three meter digits and three zeros (the CAT manual);
 // three digits are read too. The same decoding as the ALC meter.
-static bool asciiYaesuMeterRaw(const String& line, const char* prefix, int32_t& rawOut) {
+static bool asciiYaesuMeterRaw(const AsciiReply& line, const char* prefix, int32_t& rawOut) {
   uint16_t raw = 0;
   if (!yaesuMeterDecode(line.c_str() + strlen(prefix), raw)) return false;
   rawOut = raw;
@@ -111,14 +105,14 @@ static bool asciiYaesuMeterRaw(const String& line, const char* prefix, int32_t& 
 
 bool asciiQuerySMeterRaw(const RadioProfile& sp, int32_t& rawOut, uint32_t timeoutMs) {
   if (!sp.caps.getSmeter || !sp.commands->smeterGet[0]) return false;
-  String line;
+  AsciiReply line;
   if (!transactAsciiCommand(sp.commands->smeterGet, line, sp.commands->smeterReplyPrefix, timeoutMs)) return false;
   return parseAsciiSignedResponse(line, sp.commands->smeterReplyPrefix, rawOut);
 }
 
 bool asciiQueryPoMeterRaw(const RadioProfile& sp, int32_t& rawOut, uint32_t timeoutMs) {
   if (!sp.caps.getPower || !sp.commands->powerGet[0]) return false;
-  String line;
+  AsciiReply line;
   if (!transactAsciiCommand(sp.commands->powerGet, line, sp.commands->powerReplyPrefix, timeoutMs)) return false;
   if (sp.protocol == PROTO_YAESU_FTDX_ASCII) return asciiYaesuMeterRaw(line, sp.commands->powerReplyPrefix, rawOut);
   return parseAsciiSignedResponse(line, sp.commands->powerReplyPrefix, rawOut);
@@ -126,21 +120,21 @@ bool asciiQueryPoMeterRaw(const RadioProfile& sp, int32_t& rawOut, uint32_t time
 
 bool asciiQuerySWRRaw(const RadioProfile& sp, int32_t& rawOut, uint32_t timeoutMs) {
   if (!sp.caps.getSwr || !sp.commands->swrGet[0]) return false;
-  String line;
+  AsciiReply line;
   if (!transactAsciiCommand(sp.commands->swrGet, line, sp.commands->swrReplyPrefix, timeoutMs)) return false;
   if (sp.protocol == PROTO_YAESU_FTDX_ASCII) return asciiYaesuMeterRaw(line, sp.commands->swrReplyPrefix, rawOut);
   return parseAsciiSignedResponse(line, sp.commands->swrReplyPrefix, rawOut);
 }
 
-bool asciiQueryStatusLine(const RadioProfile& sp, String& lineOut, uint32_t timeoutMs) {
+bool asciiQueryStatusLine(const RadioProfile& sp, AsciiReply& lineOut, uint32_t timeoutMs) {
   return asciiQueryRawLine(sp.commands->ifGet, sp.commands->ifReplyPrefix, lineOut, timeoutMs);
 }
 
-bool asciiQueryIdLine(const RadioProfile& sp, String& lineOut, uint32_t timeoutMs) {
+bool asciiQueryIdLine(const RadioProfile& sp, AsciiReply& lineOut, uint32_t timeoutMs) {
   return asciiQueryRawLine(sp.commands->idGet, sp.commands->idReplyPrefix, lineOut, timeoutMs);
 }
 
-bool asciiQueryOmLine(const RadioProfile& sp, String& lineOut, uint32_t timeoutMs) {
+bool asciiQueryOmLine(const RadioProfile& sp, AsciiReply& lineOut, uint32_t timeoutMs) {
   return asciiQueryRawLine(sp.commands->omGet, sp.commands->omReplyPrefix, lineOut, timeoutMs);
 }
 
@@ -148,7 +142,7 @@ bool asciiQueryOmLine(const RadioProfile& sp, String& lineOut, uint32_t timeoutM
 bool asciiQueryPreampLevel(const RadioProfile& sp, uint8_t& levelOut, uint32_t timeoutMs) {
   const char* cmd = asciiPreampReadCommand(sp.settings.frontEnd);
   if (!sp.caps.getPreamp || !cmd) return false;
-  String line;
+  AsciiReply line;
   if (!transactAsciiCommand(cmd, line, "PA", timeoutMs)) return false;
   return asciiPreampDecode(sp.settings.frontEnd, sp.settings.preampLevels, line.c_str() + 2, levelOut);
 }
@@ -165,7 +159,7 @@ bool asciiSetPreampLevel(const RadioProfile& sp, uint8_t level) {
 bool asciiQueryAttStep(const RadioProfile& sp, uint8_t& stepOut, uint32_t timeoutMs) {
   const char* cmd = asciiAttReadCommand(sp.settings.frontEnd);
   if (!sp.caps.getAtt || !cmd) return false;
-  String line;
+  AsciiReply line;
   if (!transactAsciiCommand(cmd, line, "RA", timeoutMs)) return false;
   return asciiAttDecode(sp.settings.frontEnd, sp.settings.attLevels, line.c_str() + 2, stepOut);
 }
@@ -182,7 +176,7 @@ bool asciiSetAttStep(const RadioProfile& sp, uint8_t step) {
 bool asciiQueryAgc(const RadioProfile& sp, AgcMode& out, uint32_t timeoutMs) {
   const char* cmd = asciiAgcReadCommand(sp.settings.agc);
   if (!sp.caps.getAgc || !cmd) return false;
-  String line;
+  AsciiReply line;
   if (!transactAsciiCommand(cmd, line, "GT", timeoutMs)) return false;
   return asciiAgcDecode(sp.settings.agc, line.c_str() + 2, out);
 }
@@ -197,7 +191,7 @@ bool asciiSetAgc(const RadioProfile& sp, AgcMode mode) {
 // and Hamlib for the KX2).
 bool asciiQueryRfPowerTenths(const RadioProfile& sp, uint16_t& tenthsOut, uint32_t timeoutMs) {
   if (!sp.caps.getRfPower || sp.settings.rfPower == RfPowerEncoding::None) return false;
-  String line;
+  AsciiReply line;
   if (!transactAsciiCommand("PC;", line, "PC", timeoutMs)) return false;
   return asciiRfPowerDecode(line.c_str() + 2, tenthsOut);
 }
@@ -216,7 +210,7 @@ bool asciiQueryRfGainRaw(const RadioProfile& sp, uint16_t& rawOut, uint32_t time
   const char* cmd = rfGainReadCommand(sp.settings.rfGain);
   const char* prefix = rfGainReplyPrefix(sp.settings.rfGain);
   if (!sp.caps.getRfGain || !cmd || !prefix) return false;
-  String line;
+  AsciiReply line;
   if (!transactAsciiCommand(cmd, line, prefix, timeoutMs)) return false;
   return rfGainDecode(sp.settings.rfGain, line.c_str() + strlen(prefix), rawOut);
 }
@@ -229,7 +223,7 @@ bool asciiSetRfGainRaw(const RadioProfile& sp, uint16_t raw) {
 
 // BI and KR, 0 off and 1 on (the FTDX10, FTDX101 and FT-891 CAT manuals, Hamlib newcat).
 static bool yaesuQueryOnOff(const char* cmd, const char* prefix, bool& onOut, uint32_t timeoutMs) {
-  String line;
+  AsciiReply line;
   if (!transactAsciiCommand(cmd, line, prefix, timeoutMs)) return false;
   return asciiOnOffDigitDecode(line.c_str() + strlen(prefix), onOut);
 }
@@ -255,7 +249,7 @@ static bool yaesuRxLevelCaps(const RadioProfile& sp, RxLevel level, bool set) {
 bool asciiQueryRxLevel(const RadioProfile& sp, RxLevel level, uint16_t& valueOut, uint32_t timeoutMs) {
   if (!yaesuRxLevelCaps(sp, level, false)) return false;
   const bool nr = level == RxLevel::Nr;
-  String line;
+  AsciiReply line;
   if (!transactAsciiCommand(nr ? "RL0;" : "NL0;", line, nr ? "RL0" : "NL0", timeoutMs)) return false;
   uint16_t value = 0;
   if (!asciiDigitsDecode(line.c_str() + 3, nr ? 2 : 3, value)) return false;
@@ -279,7 +273,7 @@ bool asciiSetRxLevel(const RadioProfile& sp, RxLevel level, uint16_t value) {
 // main band.
 bool asciiQueryToneCode(const RadioProfile& sp, uint8_t& codeOut, uint32_t timeoutMs) {
   if (sp.protocol != PROTO_YAESU_FTDX_ASCII || !sp.caps.getTone) return false;
-  String line;
+  AsciiReply line;
   if (!transactAsciiCommand("CT0;", line, "CT0", timeoutMs)) return false;
   uint16_t code = 0;
   if (!asciiDigitsDecode(line.c_str() + 3, 1, code) || code > 3) return false;
@@ -296,7 +290,7 @@ bool asciiSetToneCode(const RadioProfile& sp, uint8_t code) {
 
 bool asciiQueryCtcssTenths(const RadioProfile& sp, uint16_t& tenthsOut, uint32_t timeoutMs) {
   if (sp.protocol != PROTO_YAESU_FTDX_ASCII || !sp.caps.getCtcss) return false;
-  String line;
+  AsciiReply line;
   if (!transactAsciiCommand("CN00;", line, "CN00", timeoutMs)) return false;
   uint16_t index = 0;
   return asciiDigitsDecode(line.c_str() + 4, 3, index) && index <= 255 && yaesuCtcssToneAt((uint8_t)index, tenthsOut);
@@ -312,7 +306,7 @@ bool asciiSetCtcssTenths(const RadioProfile& sp, uint16_t tenths) {
 
 bool asciiQueryRptShift(const RadioProfile& sp, RptShift& out, uint32_t timeoutMs) {
   if (sp.protocol != PROTO_YAESU_FTDX_ASCII || !sp.caps.getRptShift) return false;
-  String line;
+  AsciiReply line;
   if (!transactAsciiCommand("OS0;", line, "OS0", timeoutMs)) return false;
   uint16_t code = 0;
   if (!asciiDigitsDecode(line.c_str() + 3, 1, code) || code > 2) return false;
@@ -352,7 +346,7 @@ bool asciiSetKeyer(const RadioProfile& sp, bool on) {
 // RM4 too).
 bool asciiQueryAlcRaw(const RadioProfile& sp, uint16_t& rawOut, uint32_t timeoutMs) {
   if (sp.protocol != PROTO_YAESU_FTDX_ASCII || !sp.caps.getAlc) return false;
-  String line;
+  AsciiReply line;
   if (!transactAsciiCommand("RM4;", line, "RM4", timeoutMs)) return false;
   return yaesuMeterDecode(line.c_str() + 3, rawOut);
 }
@@ -362,7 +356,7 @@ bool asciiQueryAlcRaw(const RadioProfile& sp, uint16_t& rawOut, uint32_t timeout
 bool asciiQueryCwSpeed(const RadioProfile& sp, uint16_t& wpmOut, uint32_t timeoutMs) {
   const SettingEncodings& enc = sp.settings;
   if (!sp.caps.getCwSpeed || !enc.cwSpeedMaxWpm) return false;
-  String line;
+  AsciiReply line;
   if (!transactAsciiCommand("KS;", line, "KS", timeoutMs)) return false;
   uint16_t wpm = 0;
   if (!asciiDigitsDecode(line.c_str() + 2, 3, wpm) || wpm > enc.cwSpeedMaxWpm) return false;
@@ -383,7 +377,7 @@ bool asciiSetCwSpeed(const RadioProfile& sp, uint16_t wpm) {
 // KP, 00..75 = 300..1050 Hz (the Yaesu CAT manuals, Hamlib newcat).
 bool asciiQueryCwPitch(const RadioProfile& sp, uint16_t& hzOut, uint32_t timeoutMs) {
   if (sp.protocol != PROTO_YAESU_FTDX_ASCII || !sp.caps.getCwPitch || !sp.settings.cwPitchKp) return false;
-  String line;
+  AsciiReply line;
   if (!transactAsciiCommand("KP;", line, "KP", timeoutMs)) return false;
   return yaesuKpDecode(line.c_str() + 2, hzOut);
 }
@@ -399,7 +393,7 @@ bool asciiSetCwPitch(const RadioProfile& sp, uint16_t hz) {
 bool asciiQueryCwDelayMs(const RadioProfile& sp, uint16_t& msOut, uint32_t timeoutMs) {
   const SettingEncodings& enc = sp.settings;
   if (!sp.caps.getCwDelay || enc.cwDelay == VoxDelayEncoding::None) return false;
-  String line;
+  AsciiReply line;
   if (!transactAsciiCommand("SD;", line, "SD", timeoutMs)) return false;
   uint16_t value = 0;
   if (enc.cwDelay == VoxDelayEncoding::YaesuSteps) {
@@ -430,7 +424,7 @@ bool asciiSetCwDelayMs(const RadioProfile& sp, uint16_t ms) {
 
 bool asciiQueryPowerState(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs) {
   if (!sp.commands->powerStateGet[0] || !sp.commands->powerStateReplyPrefix[0]) return false;
-  String line;
+  AsciiReply line;
   if (!transactAsciiCommand(sp.commands->powerStateGet, line, sp.commands->powerStateReplyPrefix, timeoutMs)) return false;
   return asciiParseOnOffResponse(line, sp.commands->powerStateReplyPrefix, onOut);
 }
@@ -449,7 +443,7 @@ bool asciiSetPowerState(const RadioProfile& sp, bool on) {
 
 bool asciiQueryTuner(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs) {
   if (!sp.commands->tunerGet[0] || !sp.commands->tunerReplyPrefix[0]) return false;
-  String line;
+  AsciiReply line;
   if (!transactAsciiCommand(sp.commands->tunerGet, line, sp.commands->tunerReplyPrefix, timeoutMs)) {
     delay(40);
     if (!transactAsciiCommand(sp.commands->tunerGet, line, sp.commands->tunerReplyPrefix, timeoutMs)) return false;
@@ -469,7 +463,7 @@ bool asciiStartTune(const RadioProfile& sp) {
 
 bool asciiQuerySplit(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs) {
   if (!asciiSplitReadable(sp)) return false;
-  String line;
+  AsciiReply line;
   if (!transactAsciiCommand(sp.commands->splitGet, line, sp.commands->splitReplyPrefix, timeoutMs)) return false;
   return asciiParseOnOffResponse(line, sp.commands->splitReplyPrefix, onOut);
 }
@@ -481,7 +475,7 @@ bool asciiSetSplit(const RadioProfile& sp, bool on) {
 
 bool asciiQueryNr(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs) {
   if (!asciiNrReadable(sp)) return false;
-  String line;
+  AsciiReply line;
   if (!transactAsciiCommand(sp.commands->nrGet, line, sp.commands->nrReplyPrefix, timeoutMs)) return false;
   return asciiParseOnOffResponse(line, sp.commands->nrReplyPrefix, onOut);
 }
@@ -494,7 +488,7 @@ bool asciiSetNr(const RadioProfile& sp, bool on) {
 
 bool asciiQueryNb(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs) {
   if (!asciiNbReadable(sp)) return false;
-  String line;
+  AsciiReply line;
   if (!transactAsciiCommand(sp.commands->nbGet, line, sp.commands->nbReplyPrefix, timeoutMs)) return false;
   return asciiParseOnOffResponse(line, sp.commands->nbReplyPrefix, onOut);
 }
@@ -507,7 +501,7 @@ bool asciiSetNb(const RadioProfile& sp, bool on) {
 
 bool asciiQueryNotch(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs) {
   if (!asciiNotchReadable(sp)) return false;
-  String line;
+  AsciiReply line;
   if (!transactAsciiCommand(sp.commands->notchGet, line, sp.commands->notchReplyPrefix, timeoutMs)) return false;
   return asciiParseOnOffResponse(line, sp.commands->notchReplyPrefix, onOut);
 }
@@ -520,7 +514,7 @@ bool asciiSetNotch(const RadioProfile& sp, bool on) {
 
 bool asciiQueryLock(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs) {
   if (!asciiLockReadable(sp)) return false;
-  String line;
+  AsciiReply line;
   if (!transactAsciiCommand(sp.commands->lockGet, line, sp.commands->lockReplyPrefix, timeoutMs)) return false;
   const size_t at = strlen(sp.commands->lockReplyPrefix);
   return line.length() > at && asciiLockDigitDecode(line[at], sp.commands->lockOffDigits, onOut);
@@ -535,7 +529,7 @@ bool asciiSetLock(const RadioProfile& sp, bool on) {
 // TX;: 0 receive, 1 CAT TX on, 2 radio TX on (the FTDX10 CAT manual).
 bool asciiQueryYaesuTxState(const RadioProfile& sp, bool& txOut, uint32_t timeoutMs) {
   if (sp.protocol != PROTO_YAESU_FTDX_ASCII) return false;
-  String line;
+  AsciiReply line;
   if (!transactAsciiCommand("TX;", line, "TX", timeoutMs)) return false;
   return yaesuTxStateDecode(line.c_str() + 2, txOut);
 }
@@ -558,7 +552,7 @@ static bool isKenwood(const RadioProfile& sp) {
 bool asciiQueryProc(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs) {
   if (!asciiHasTxSettings(sp)) return false;
   const char* prefix = isKenwood(sp) ? "PR" : "PR0";
-  String line;
+  AsciiReply line;
   if (!transactAsciiCommand(isKenwood(sp) ? "PR;" : "PR0;", line, prefix, timeoutMs)) return false;
   const size_t at = strlen(prefix);
   if (line.length() <= at) return false;
@@ -571,7 +565,7 @@ bool asciiQueryProc(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs) {
 // The TS-480's PL: the input level, which Hamlib reads as the processor level, and the output
 // level.
 static bool kenwoodQueryProcLevels(uint8_t& inputOut, uint8_t& outputOut, uint32_t timeoutMs) {
-  String line;
+  AsciiReply line;
   if (!transactAsciiCommand("PL;", line, "PL", timeoutMs)) return false;
   return kenwoodProcLevelsDecode(line.c_str() + 2, inputOut, outputOut);
 }
@@ -582,7 +576,7 @@ bool asciiQueryProcLevel(const RadioProfile& sp, uint8_t& levelOut, uint32_t tim
     uint8_t output = 0;
     return kenwoodQueryProcLevels(levelOut, output, timeoutMs);
   }
-  String line;
+  AsciiReply line;
   if (!transactAsciiCommand("PL;", line, "PL", timeoutMs)) return false;
   uint64_t value = 0;
   if (!parseAsciiUnsignedResponse(line, "PL", value) || value > 100) return false;
@@ -594,7 +588,7 @@ bool asciiQueryProcLevel(const RadioProfile& sp, uint8_t& levelOut, uint32_t tim
 static bool asciiQueryLevel(const char* code, uint8_t max, uint8_t& levelOut, uint32_t timeoutMs) {
   char cmd[6];
   snprintf(cmd, sizeof(cmd), "%s;", code);
-  String line;
+  AsciiReply line;
   if (!transactAsciiCommand(cmd, line, code, timeoutMs)) return false;
   uint64_t value = 0;
   if (!parseAsciiUnsignedResponse(line, code, value) || value > max) return false;
@@ -621,7 +615,7 @@ bool asciiQueryVoxGain(const RadioProfile& sp, uint8_t& levelOut, uint32_t timeo
 bool asciiQueryVoxDelayMs(const RadioProfile& sp, uint16_t& msOut, uint32_t timeoutMs) {
   const VoxDelayEncoding encoding = sp.settings.voxDelay;
   if (!asciiHasTxSettings(sp) || encoding == VoxDelayEncoding::None) return false;
-  String line;
+  AsciiReply line;
   if (!transactAsciiCommand("VD;", line, "VD", timeoutMs)) return false;
   uint64_t value = 0;
   if (!parseAsciiUnsignedResponse(line, "VD", value)) return false;
@@ -702,15 +696,12 @@ bool asciiSetVoxDelayMs(const RadioProfile& sp, uint16_t ms) {
 
 bool asciiQueryActiveVfoA(const RadioProfile& sp, bool& vfoAOut, uint32_t timeoutMs) {
   if (!sp.commands->vfoGet[0] || !sp.commands->vfoReplyPrefix[0]) return false;
-  String line;
+  AsciiReply line;
   if (!transactAsciiCommand(sp.commands->vfoGet, line, sp.commands->vfoReplyPrefix, timeoutMs)) return false;
-  int start = (int)strlen(sp.commands->vfoReplyPrefix);
-  int semi = line.indexOf(';', start);
-  if (semi < 0) semi = line.length();
-  String value = line.substring(start, semi);
-  value.trim();
-  if (value == "0") { vfoAOut = true; return true; }
-  if (value == "1") { vfoAOut = false; return true; }
+  char value[8];
+  if (!line.field(strlen(sp.commands->vfoReplyPrefix), value, sizeof(value))) return false;
+  if (!strcmp(value, "0")) { vfoAOut = true; return true; }
+  if (!strcmp(value, "1")) { vfoAOut = false; return true; }
   return false;
 }
 
@@ -730,7 +721,7 @@ bool asciiQueryVfoFrequency(const RadioProfile& sp, bool targetVfoA, uint64_t& h
   const char* cmd = asciiVfoFrequencyGet(sp, targetVfoA);
   const char* prefix = targetVfoA ? "FA" : "FB";
   if (!cmd[0]) return false;
-  String line;
+  AsciiReply line;
   if (!transactAsciiCommand(cmd, line, prefix, timeoutMs)) return false;
   return parseAsciiUnsignedResponse(line, prefix, hzOut);
 }

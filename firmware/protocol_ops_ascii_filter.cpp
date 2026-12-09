@@ -19,17 +19,17 @@ bool isKenwoodFilter(const RadioProfile& sp) {
 }
 
 // cmd, then the reply that starts with prefix: what follows the prefix.
-bool transactAfterPrefix(const char* cmd, const char* prefix, String& line, uint32_t timeoutMs) {
+bool transactAfterPrefix(const char* cmd, const char* prefix, AsciiReply& line, uint32_t timeoutMs) {
   if (!cmd || !prefix) return false;
   if (!transactAsciiCommand(cmd, line, prefix, timeoutMs)) return false;
-  line.remove(0, strlen(prefix));
+  line.dropFront(strlen(prefix));
   return true;
 }
 
 // The code of a level read as a code (width, cuts), on the radio's scale.
 bool queryCode(const RadioProfile& sp, RxFilterLevel level, FilterModeGroup group, uint8_t& codeOut,
                uint32_t timeoutMs) {
-  String rest;
+  AsciiReply rest;
   if (isKenwoodFilter(sp)) {
     if (level != RxFilterLevel::LowCut && level != RxFilterLevel::HighCut) return false;
     const bool low = level == RxFilterLevel::LowCut;
@@ -65,7 +65,7 @@ bool encodeCode(const RadioProfile& sp, RxFilterLevel level, FilterModeGroup gro
 
 // The levels the radio takes as a number (IF shift, notch, contour and APF frequencies).
 bool queryNumber(const RadioProfile& sp, RxFilterLevel level, int16_t& valueOut, uint32_t timeoutMs) {
-  String rest;
+  AsciiReply rest;
   if (level == RxFilterLevel::IfShift) {
     return transactAfterPrefix("IS0;", "IS0", rest, timeoutMs) &&
            yaesuIfShiftDecode(sp.settings.rxFilter, rest.c_str(), valueOut);
@@ -88,7 +88,7 @@ bool filterReady(const RadioProfile& sp, RxFilterLevel level, bool set) {
 bool asciiQueryFilterModeGroup(const RadioProfile& sp, FilterModeGroup& out, uint32_t timeoutMs) {
   if (!isYaesuFilter(sp) && !isKenwoodFilter(sp)) return false;
   if (!sp.caps.getMode || !sp.commands->modeGet[0]) return false;
-  String rest;
+  AsciiReply rest;
   if (!transactAfterPrefix(sp.commands->modeGet, sp.commands->modeReplyPrefix, rest, timeoutMs) || !rest.length()) {
     return false;
   }
@@ -132,7 +132,7 @@ bool asciiSetRxFilterLevel(const RadioProfile& sp, RxFilterLevel level, FilterMo
 
 bool asciiQueryRxFilterSwitch(const RadioProfile& sp, RxFilterSwitch sw, bool& onOut, uint32_t timeoutMs) {
   if (!isYaesuFilter(sp) || !rxFilterSwitchCap(sp.caps, sw, false)) return false;
-  String rest;
+  AsciiReply rest;
   return transactAfterPrefix(yaesuSwitchReadCommand(sw), yaesuSwitchReplyPrefix(sw), rest, timeoutMs) &&
          yaesuSwitchDecode(sw, rest.c_str(), onOut);
 }

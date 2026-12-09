@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ascii_reply.h"
 #include "radio_globals.h"
 #include "rx_filter_codec.h"
 
@@ -10,9 +11,9 @@ bool asciiSetMode(const RadioProfile& sp, uint8_t mode);
 bool asciiQuerySMeterRaw(const RadioProfile& sp, int32_t& rawOut, uint32_t timeoutMs);
 bool asciiQueryPoMeterRaw(const RadioProfile& sp, int32_t& rawOut, uint32_t timeoutMs);
 bool asciiQuerySWRRaw(const RadioProfile& sp, int32_t& rawOut, uint32_t timeoutMs);
-bool asciiQueryStatusLine(const RadioProfile& sp, String& lineOut, uint32_t timeoutMs);
-bool asciiQueryIdLine(const RadioProfile& sp, String& lineOut, uint32_t timeoutMs);
-bool asciiQueryOmLine(const RadioProfile& sp, String& lineOut, uint32_t timeoutMs);
+bool asciiQueryStatusLine(const RadioProfile& sp, AsciiReply& lineOut, uint32_t timeoutMs);
+bool asciiQueryIdLine(const RadioProfile& sp, AsciiReply& lineOut, uint32_t timeoutMs);
+bool asciiQueryOmLine(const RadioProfile& sp, AsciiReply& lineOut, uint32_t timeoutMs);
 // The preamp level (PA, 0..settings.preampLevels) and the attenuator step (RA,
 // 0..settings.attLevels) by settings.frontEnd (caps.getPreamp, setPreamp, getAtt, setAtt); the
 // sets are read back.

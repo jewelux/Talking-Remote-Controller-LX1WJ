@@ -161,19 +161,27 @@ void yaesuCatPrintFrame(const uint8_t data[5]) {
   }
 }
 
-bool parseHexByteString(const String& s, uint8_t& valueOut) {
-  String t = s;
-  t.trim();
-  if (!t.length()) return false;
+bool parseHexByte(const char* s, uint8_t& valueOut) {
+  while (isspace((unsigned char)*s)) ++s;
+  if (!*s) return false;
   char* endPtr = nullptr;
-  long v = strtol(t.c_str(), &endPtr, 16);
-  if (endPtr == t.c_str() || *endPtr != '\0' || v < 0 || v > 255) return false;
+  long v = strtol(s, &endPtr, 16);
+  while (isspace((unsigned char)*endPtr)) ++endPtr;
+  if (endPtr == s || *endPtr != '\0' || v < 0 || v > 255) return false;
   valueOut = (uint8_t)v;
   return true;
 }
 
+bool parseHexByteString(const String& s, uint8_t& valueOut) {
+  return parseHexByte(s.c_str(), valueOut);
+}
+
+void formatHexByte(uint8_t v, char out[3]) {
+  snprintf(out, 3, "%02X", v);
+}
+
 String byteToUpperHex(uint8_t v) {
   char buf[3];
-  snprintf(buf, sizeof(buf), "%02X", v);
+  formatHexByte(v, buf);
   return String(buf);
 }

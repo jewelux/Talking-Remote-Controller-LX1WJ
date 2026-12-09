@@ -22,5 +22,9 @@ bool yaesuCatTransact1(const uint8_t cmd[5], uint8_t& rsp, uint32_t timeoutMs);
 bool yaesuCatTransact5(const uint8_t cmd[5], uint8_t rsp[5], uint32_t timeoutMs);
 void yaesuCatSniff(uint32_t windowMs);
 void yaesuCatPrintFrame(const uint8_t data[5]);
+// One byte as hex, "0".."FF", white space around it allowed.
+bool parseHexByte(const char* s, uint8_t& valueOut);
 bool parseHexByteString(const String& s, uint8_t& valueOut);
+// Two upper-case hex digits.
+void formatHexByte(uint8_t v, char out[3]);
 String byteToUpperHex(uint8_t v);

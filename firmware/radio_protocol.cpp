@@ -77,12 +77,10 @@ static bool ft8x7OnVfo(bool targetVfoA, bool retry, Op op) {
 // CI-V sends the mode as it is; the others need the profile's code for it.
 static bool civCanSetMode(const RadioProfile&, uint8_t) { return true; }
 static bool asciiCanSetMode(const RadioProfile& sp, uint8_t mode) {
-  String code;
-  return sp.commands->modeSetFormat[0] && profileModeCodeForInternal(sp, mode, code);
+  return sp.commands->modeSetFormat[0] && profileModeCodeForInternal(sp, mode);
 }
 static bool yaesuBinaryCanSetMode(const RadioProfile& sp, uint8_t mode) {
-  String code;
-  return profileModeCodeForInternal(sp, mode, code);
+  return profileModeCodeForInternal(sp, mode) != nullptr;
 }
 
 static SMeterReading civSMeterReading(int32_t raw) {

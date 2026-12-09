@@ -2,27 +2,27 @@
 
 #include "transport_serial.h"
 
-bool asciiPacketReadLine(String& out, uint32_t timeoutMs) {
-  out = "";
+bool asciiPacketReadLine(AsciiReply& out, uint32_t timeoutMs) {
+  out.clear();
   clearRadioReplyTimeout();
   uint32_t start = millis();
   while (millis() - start < timeoutMs) {
     while (serialTransportAvailable()) {
       char c = (char)serialTransportRead();
       if (c == ';') {
-        out += c;
-        return true;
+        out.append(c);
+        return !out.overflowed();
       }
       if (c == '\r' || c == '\n') {
-        if (out.length()) return true;
+        if (out.length()) return !out.overflowed();
         continue;
       }
       if ((uint8_t)c < 32 || (uint8_t)c > 126) continue;
-      out += c;
+      out.append(c);
     }
     delay(1);
   }
-  if (out.length()) return true;
+  if (out.length()) return !out.overflowed();
   markRadioReplyTimeout();
   return false;
 }

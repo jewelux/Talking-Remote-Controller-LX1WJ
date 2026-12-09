@@ -539,12 +539,9 @@ static bool isCurrentYaesuFt8x7() {
   return currentProtocolType() == PROTO_YAESU_FT8X7;
 }
 
-static void printAsciiReplyPayload(const String& line, const char* prefix) {
-  int start = prefix ? (int)strlen(prefix) : 0;
-  int semi = line.indexOf(';', start);
-  if (semi < 0) semi = line.length();
-  String value = line.substring(start, semi);
-  value.trim();
+static void printAsciiReplyPayload(const AsciiReply& line, const char* prefix) {
+  char value[AsciiReply::kCapacity + 1];
+  if (!line.field(prefix ? strlen(prefix) : 0, value, sizeof(value))) value[0] = '\0';
   Serial.println(value);
 }
 
@@ -3209,7 +3206,7 @@ static bool handleConsoleRadioCommands(const String& line, const String& upper) 
     return true;
   }
   if (upper == "FB?") {
-    String rsp;
+    AsciiReply rsp;
     uint64_t hz = 0;
     if (!transactAsciiCommand("FB;", rsp, "FB", kCatReplyTimeoutMs) || !parseAsciiUnsignedResponse(rsp, "FB", hz)) {
       reportCommandFailure("FB?", "no reply");
@@ -3236,15 +3233,15 @@ static bool handleConsoleRadioCommands(const String& line, const String& upper) 
     return true;
   }
   if (upper == "IF?") {
-    String rsp;
+    AsciiReply rsp;
     if (!asciiQueryStatusLine(sp, rsp, kCatReplyTimeoutMs)) { reportCommandFailure("IF?", "no reply"); return true; }
     Serial.print("IF: ");
-    Serial.println(rsp);
+    Serial.println(rsp.c_str());
     speakDone("if");
     return true;
   }
   if (upper == "ID?") {
-    String rsp;
+    AsciiReply rsp;
     if (!asciiQueryIdLine(sp, rsp, kCatReplyTimeoutMs)) { reportCommandFailure("ID?", "no reply"); return true; }
     Serial.print("ID: ");
     printAsciiReplyPayload(rsp, sp.commands->idReplyPrefix);
@@ -3252,14 +3249,14 @@ static bool handleConsoleRadioCommands(const String& line, const String& upper) 
     return true;
   }
   if (upper == "OM?") {
-    String rsp;
+    AsciiReply rsp;
     if (!asciiQueryOmLine(sp, rsp, kCatReplyTimeoutMs)) { reportCommandFailure("OM?", "no reply"); return true; }
     Serial.print("OM: ");
     printAsciiReplyPayload(rsp, sp.commands->omReplyPrefix);
     return true;
   }
   if (upper == "FR?") {
-    String rsp;
+    AsciiReply rsp;
     if (!transactAsciiCommand("FR;", rsp, "FR", kCatReplyTimeoutMs)) { reportCommandFailure("FR?", "no reply"); return true; }
     Serial.print("FR: ");
     printAsciiReplyPayload(rsp, "FR");
@@ -3271,7 +3268,7 @@ static bool handleConsoleRadioCommands(const String& line, const String& upper) 
     return true;
   }
   if (upper == "FT?") {
-    String rsp;
+    AsciiReply rsp;
     if (!transactAsciiCommand("FT;", rsp, "FT", kCatReplyTimeoutMs)) { reportCommandFailure("FT?", "no reply"); return true; }
     Serial.print("FT: ");
     printAsciiReplyPayload(rsp, "FT");
@@ -3298,7 +3295,7 @@ static bool handleConsoleRadioCommands(const String& line, const String& upper) 
     return true;
   }
   if (upper == "AK?") {
-    String rsp;
+    AsciiReply rsp;
     if (!transactAsciiCommand("AK;", rsp, "AK", kCatReplyTimeoutMs)) { reportCommandFailure("AK?", "no reply"); return true; }
     Serial.print("AK: ");
     printAsciiReplyPayload(rsp, "AK");

@@ -369,14 +369,12 @@ static constexpr uint8_t kTs480NrLevels = 2;
 
 static bool ts480ReadNrLevel(uint8_t& level) {
   const RadioProfile& sp = currentProfile();
-  String line;
-  if (!transactAsciiCommand(sp.commands->nrGet, line, sp.commands->nrReplyPrefix, kCatReplyTimeoutMs)) return false;
-  int start = (int)strlen(sp.commands->nrReplyPrefix);
-  int semi = line.indexOf(';', start);
-  if (semi < 0) semi = line.length();
-  String value = line.substring(start, semi);
-  value.trim();
-  const int parsed = value.toInt();
+  int32_t parsed = 0;
+  AsciiReply line;
+  if (!transactAsciiCommand(sp.commands->nrGet, line, sp.commands->nrReplyPrefix, kCatReplyTimeoutMs) ||
+      !parseAsciiSignedResponse(line, sp.commands->nrReplyPrefix, parsed)) {
+    return false;
+  }
   level = parsed <= 0 ? 0 : parsed >= kTs480NrLevels ? kTs480NrLevels : (uint8_t)parsed;
   return true;
 }
