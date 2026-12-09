@@ -884,33 +884,38 @@ static bool civQuerySelectedOrUnselectedFrequencyRaw(uint8_t selector, uint64_t&
   return d->payload[0] == selector && civDecodeFrequency(d->payload.data() + 1, hzOut);
 }
 
+// What the radio is tuned to: frequency, and mode when the profile reads it.
+struct CivTuning {
+  uint64_t hz = 0;
+  uint8_t mode = 0;
+  bool operator==(const CivTuning&) const = default;
+};
+
+static bool civQueryTuning(const RadioProfile& sp, CivTuning& out) {
+  if (!civQueryFrequency(sp, out.hz, kCatReplyTimeoutMs)) return false;
+  return !sp.caps.getMode || civQueryMode(sp, out.mode, kCatReplyTimeoutMs);
+}
+
+// CI-V cannot report the selected VFO, so it is found by selecting A, then B, until one is tuned
+// like the radio was. When neither is, the radio was in memory mode: it is sent back there (08),
+// with B selected underneath. When A is tuned like the radio was (B alike, or a memory channel
+// alike), A stays selected; that sounds the same.
 static bool civEnsureActiveVfoKnown(const RadioProfile& sp) {
   if (live.activeVfoKnown) return true;
   if (sp.protocol != PROTO_CIV) return false;
 
-  uint64_t currentHz = 0;
-  if (!civQueryFrequency(sp, currentHz, kCatReplyTimeoutMs)) return false;
+  CivTuning before;
+  if (!civQueryTuning(sp, before)) return false;
 
-  const bool hadKnown = live.activeVfoKnown;
-  const bool priorVfoA = live.activeVfoA;
+  CivTuning now;
+  if (!civSelectVfoA(sp) || !civQueryTuning(sp, now)) return false;
+  if (now == before) return true;
+  if (!civSelectVfoB(sp) || !civQueryTuning(sp, now)) return false;
+  if (now == before) return true;
 
-  if (!civSelectVfoA(sp)) return false;
-  uint64_t vfoAHz = 0;
-  if (!civQueryFrequency(sp, vfoAHz, kCatReplyTimeoutMs)) return false;
-
-  bool activeWasA = (vfoAHz == currentHz);
-  rememberActiveVfo(activeWasA);
-
-  if (activeWasA) {
-    if (!hadKnown || !priorVfoA) {
-      // Restore original active VFO if it was not A.
-      // If current was already A, no further action is needed.
-    }
-    return true;
-  }
-
-  if (!civSelectVfoB(sp)) return false;
-  rememberActiveVfo(false);
+  civFlushInput();
+  civSend(0x08, nullptr, 0);
+  civSettleAfterWrite();
   return true;
 }
 
