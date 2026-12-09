@@ -1,0 +1,9 @@
+{
+  "channel": "development",
+  "ref": "development",
+  "version": "V3.5.8",
+  "label": "V3.5.8 development e083269 2026-12-09",
+  "commit": "e083269d9ada28b85c78b4fd12ba419d261bbf5a",
+  "date": "2026-12-09",
+  "manifest": "manifest.json"
+}

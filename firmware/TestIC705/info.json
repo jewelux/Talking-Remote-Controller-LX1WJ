@@ -1,0 +1,9 @@
+{
+  "channel": "TestIC705",
+  "ref": "TestIC705",
+  "version": "V3.5.8",
+  "label": "V3.5.8 TestIC705 e1c840e 2026-12-04",
+  "commit": "e1c840e30ae7a4d2b58042f959dec7850bcd046d",
+  "date": "2026-12-04",
+  "manifest": "manifest.json"
+}
