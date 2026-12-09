@@ -3,6 +3,7 @@
 #include "radio_catalog.h"
 #include "radio_frequency.h"
 #include "radio_mode.h"
+#include "radio_monitor.h"
 #include "packet_ascii.h"
 #include "protocol_ascii.h"
 #include "protocol_civ.h"
@@ -4218,7 +4219,7 @@ static bool handleHamtrcServiceCommand(const String& upper) {
 
   if (upper == "HAMTRC_BOOTLOADER") {
     if (g_audioPlaying) audioAbortNow();
-    g_suspendPollingUntilMs = millis() + BOOTLOADER_POLL_HOLD_MS;
+    holdPollingForMs(BOOTLOADER_POLL_HOLD_MS);
     serialTransportFlushInput();
     serialTransportFlushOutput();
     Serial.println("OK HAMTRC_BOOTLOADER;action=restarting");

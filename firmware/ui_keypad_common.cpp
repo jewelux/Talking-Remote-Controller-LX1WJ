@@ -335,7 +335,7 @@ void speakVfoFrequency(char which, uint64_t hz) {
 }
 
 void holdKeypadPolling() {
-  g_suspendPollingUntilMs = millis() + KEYPAD_POLL_SUSPEND_MS;
+  holdPollingForMs(KEYPAD_POLL_SUSPEND_MS);
 }
 
 void prepareKeypadSpeechResponse() {
@@ -345,7 +345,7 @@ void prepareKeypadSpeechResponse() {
 }
 
 void prepareKeypadRadioWrite() {
-  g_suspendPollingUntilMs = millis() + KEYPAD_WRITE_POLL_SUSPEND_MS;
+  holdPollingForMs(KEYPAD_WRITE_POLL_SUSPEND_MS);
   g_suppressFreqSpeakUntilMs = millis() + KEYPAD_ANSWER_SPEECH_QUIET_MS;
   cancelPendingFreqAnnouncement();
 }

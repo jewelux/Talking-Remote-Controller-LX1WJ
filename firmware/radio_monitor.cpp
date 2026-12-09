@@ -104,6 +104,21 @@ bool frequencyPollEnabled() {
   return g_speechEnabled && g_tuningSpeakEnabled;
 }
 
+// Longer than any pause the firmware sets: an end further ahead than this is a pause that expired
+// so long ago that millis() has wrapped past it.
+static constexpr uint32_t kMaxPollingHoldMs = 60000;
+
+// Time left of the polling pause; 0 once it has expired.
+static uint32_t pollingHoldLeftMs(uint32_t now) {
+  const uint32_t left = g_suspendPollingUntilMs - now;
+  return left <= kMaxPollingHoldMs ? left : 0;
+}
+
+void holdPollingForMs(uint32_t ms) {
+  const uint32_t now = millis();
+  if (pollingHoldLeftMs(now) < ms) g_suspendPollingUntilMs = now + ms;
+}
+
 // Set while the poll is off, until the first reading after it is back on.
 static bool s_freqPollResyncPending = false;
 
@@ -127,7 +142,7 @@ void pollFrequencyIfDue() {
   const uint32_t intervalMs = (live.freqPollFailures >= FREQ_POLL_BACKOFF_AFTER_FAILURES) ? FREQ_POLL_BACKOFF_MS : policy.intervalMs;
 
   const uint32_t now = millis();
-  if ((int32_t)(now - g_suspendPollingUntilMs) < 0) return;
+  if (pollingHoldLeftMs(now) > 0) return;
   if (now - live.lastFreqPollMs < intervalMs) return;
   live.lastFreqPollMs = now;
 
@@ -172,7 +187,7 @@ void handleSMeterRaw(int32_t raw) {
 void pollSMeterIfDue() {
   if (!SMETER_POLL_ENABLE) return;
   const uint32_t now = millis();
-  if ((int32_t)(now - g_suspendPollingUntilMs) < 0) return;
+  if (pollingHoldLeftMs(now) > 0) return;
   if (now - live.lastSmPollMs < SMETER_POLL_MS) return;
   live.lastSmPollMs = now;
   int32_t raw = 0;
