@@ -5,18 +5,32 @@
 #include "debug_log.h"
 #include "ft8x7_model.h"
 
+#include <string.h>
 #include <strings.h>
 
+// "?;" (Yaesu, Kenwood), "E;" and "O;" (Kenwood): the radio refused the command.
+static bool isAsciiErrorReply(const AsciiReply& line) {
+  return strcmp(line.c_str(), "?;") == 0 || strcmp(line.c_str(), "E;") == 0 || strcmp(line.c_str(), "O;") == 0;
+}
+
+// A line the radio sends on its own (auto information) may come before the reply: lines without
+// expectPrefix are skipped until the reply, an error reply or the timeout.
 bool transactAsciiCommand(const char* cmd, AsciiReply& out, const char* expectPrefix, uint32_t timeoutMs) {
   if (!asciiPacketSendCommand(cmd)) return false;
-  if (!asciiPacketReadLine(out, timeoutMs)) return false;
-  out.trim();
-  if (expectPrefix && expectPrefix[0] && !out.startsWith(expectPrefix)) {
+  const uint32_t start = millis();
+  for (;;) {
+    const uint32_t elapsed = millis() - start;
+    if (elapsed >= timeoutMs) {
+      markRadioReplyTimeout();
+      return false;
+    }
+    if (!asciiPacketReadLine(out, timeoutMs - elapsed)) return false;
+    out.trim();
+    if (!expectPrefix || !expectPrefix[0] || out.startsWith(expectPrefix)) return true;
     DBG_PRINT("[PROTO] unexpected ASCII reply: ");
     DBG_PRINTLN(out.c_str());
-    return false;
+    if (isAsciiErrorReply(out)) return false;
   }
-  return true;
 }
 
 // The field after prefix, up to ';'; false when the line does not start with prefix or the field
