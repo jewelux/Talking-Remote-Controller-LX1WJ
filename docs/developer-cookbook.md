@@ -96,15 +96,15 @@ The CI settings in `.github/workflows/firmware.yml` are the reference:
 
 ```sh
 arduino-cli config init --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
-arduino-cli core install esp32:esp32@3.3.11
+arduino-cli core install esp32:esp32@3.3.12
 arduino-cli lib install Keypad
 
 # arduino-cli needs the sketch folder to be named like the .ino, so stage a copy:
 INO=TalkingRemoteControllerLX1WJ_V3_5_8
-mkdir -p build/$INO && cp firmware/*.ino firmware/*.cpp firmware/*.h firmware/partitions.csv build/$INO/
+mkdir -p build/$INO && cp firmware/*.ino firmware/*.cpp firmware/*.h firmware/*.inc firmware/partitions.csv build/$INO/
 arduino-cli compile \
   --fqbn esp32:esp32:esp32s3:FlashSize=16M,FlashMode=dio,CDCOnBoot=default,USBMode=hwcdc,PartitionScheme=custom \
-  build/$INO
+  --warnings all build/$INO
 ```
 
 - **All sources are flat in `firmware/`.** Arduino does not compile
@@ -142,6 +142,7 @@ make -C tests/keypad FILTER=hold   # only tests whose name contains "hold"
 make -C tests/ft8x7                # FT-817/857/897 CAT fields and EEPROM map
 make -C tests/cat                  # CAT setting values (CI-V levels, Yaesu ASCII steps)
 make -C tests/audio                # voice pack layout, speech speed
+make -C tests/audio SANITIZE=address  # with AddressSanitizer, as CI runs them
 ```
 
 A source under test must not include `Arduino.h`; its suite's `Makefile`

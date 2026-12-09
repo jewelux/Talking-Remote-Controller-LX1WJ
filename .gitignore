@@ -16,4 +16,4 @@ firmware/voice_assets/piper/models/
 firmware/voice_assets/voices.bin
 
 # Host unit tests
-tests/*/build/
+tests/*/build*/

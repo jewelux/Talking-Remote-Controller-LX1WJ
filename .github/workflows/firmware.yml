@@ -15,7 +15,7 @@ permissions:
   contents: read
 
 env:
-  ESP32_CORE: "3.3.11"
+  ESP32_CORE: "3.3.12"
   ESP32_INDEX: https://espressif.github.io/arduino-esp32/package_esp32_index.json
   # Matches docs/Arduino IDE Tools Settings.txt; PartitionScheme=custom picks up firmware/partitions.csv
   FQBN: esp32:esp32:esp32s3:FlashSize=16M,FlashMode=dio,CDCOnBoot=default,USBMode=hwcdc,PartitionScheme=custom
@@ -23,6 +23,9 @@ env:
 jobs:
   host-tests:
     runs-on: ubuntu-latest
+    env:
+      # Builds the suites with AddressSanitizer (tests/common/host_tests.mk)
+      SANITIZE: address
     steps:
       - uses: actions/checkout@v7
 
@@ -92,7 +95,7 @@ jobs:
             esac
           fi
           mkdir -p "build/$ino"
-          cp firmware/*.ino firmware/*.cpp firmware/*.h firmware/partitions.csv "build/$ino/"
+          cp firmware/*.ino firmware/*.cpp firmware/*.h firmware/*.inc firmware/partitions.csv "build/$ino/"
           echo "ino=$ino" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "slug=$slug" >> "$GITHUB_OUTPUT"
@@ -100,7 +103,7 @@ jobs:
           echo "Building $ino ($version)"
 
       - name: Compile
-        run: arduino-cli compile --fqbn "$FQBN" --export-binaries --output-dir out "build/${{ steps.meta.outputs.ino }}"
+        run: arduino-cli compile --fqbn "$FQBN" --warnings all --export-binaries --output-dir out "build/${{ steps.meta.outputs.ino }}"
 
       - name: Package factory image and manifest
         env:
