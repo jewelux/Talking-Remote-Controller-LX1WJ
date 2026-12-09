@@ -41,17 +41,16 @@ static bool civSetSubFlag(uint8_t cmd, uint8_t subcmd, bool on) {
   return civSetSubByte(cmd, subcmd, on ? 0x01 : 0x00);
 }
 
-static bool civWriteRitOffsetFrame(const uint8_t* payload, size_t payloadLen) {
-  civFlushInput();
-  civSend(0x21, payload, payloadLen);
-  delay(40);
-  pumpIncoming(40);
-  return true;
-}
-
 static void civSettleAfterWrite() {
   delay(40);
   pumpIncoming(40);
+}
+
+static bool civWriteRitOffsetFrame(const uint8_t* payload, size_t payloadLen) {
+  civFlushInput();
+  civSend(0x21, payload, payloadLen);
+  civSettleAfterWrite();
+  return true;
 }
 
 // After a write: settles, then reads the setting back with query; true when the radio has expected.
@@ -205,10 +204,7 @@ bool civSetFrequency(const RadioProfile& sp, uint64_t hz) {
   bcdEncodeLsbFirst(hz, bcd, 5);
   civFlushInput();
   civSend(0x05, bcd, 5);
-  delay(40);
-  pumpIncoming(40);
-  uint64_t readHz = 0;
-  return queryFrequency(readHz, kCatReplyTimeoutMs) && (readHz == hz);
+  return civSettleAndVerify(sp, civQueryFrequency, hz);
 }
 
 bool civQueryMode(const RadioProfile& sp, uint8_t& modeOut, uint32_t timeoutMs) {
@@ -226,7 +222,9 @@ bool civSetMode(const RadioProfile& sp, uint8_t mode, uint8_t filter) {
   uint8_t pl[2] = {mode, filter};
   civFlushInput();
   civSend(0x06, pl, 2);
-  return true;
+  // Only the mode is compared: the filter byte of the 04 reply is optional.
+  if (!sp.caps.getMode) return true;
+  return civSettleAndVerify(sp, civQueryMode, mode);
 }
 
 bool civQuerySMeterRaw(const RadioProfile& sp, int32_t& rawOut, uint32_t timeoutMs) {

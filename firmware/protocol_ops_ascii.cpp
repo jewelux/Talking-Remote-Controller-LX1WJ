@@ -29,13 +29,40 @@ static bool asciiParseOnOffResponse(const String& line, const char* prefix, bool
   return false;
 }
 
+// Whether the profile reads the setting back: the query's own condition, which the setter uses
+// to decide between set-and-verify and only sending.
+static bool asciiFrequencyReadable(const RadioProfile& sp) {
+  return sp.caps.getFreq && sp.commands->freqGet[0];
+}
+static bool asciiModeReadable(const RadioProfile& sp) {
+  return sp.caps.getMode && sp.commands->modeGet[0];
+}
+static bool asciiSplitReadable(const RadioProfile& sp) {
+  return sp.commands->splitGet[0] && sp.commands->splitReplyPrefix[0];
+}
+static bool asciiNrReadable(const RadioProfile& sp) {
+  return sp.caps.getNr && sp.commands->nrGet[0] && sp.commands->nrReplyPrefix[0];
+}
+static bool asciiNbReadable(const RadioProfile& sp) {
+  return sp.caps.getNb && sp.commands->nbGet[0] && sp.commands->nbReplyPrefix[0];
+}
+static bool asciiNotchReadable(const RadioProfile& sp) {
+  return sp.caps.getNotch && sp.commands->notchGet[0] && sp.commands->notchReplyPrefix[0];
+}
+static bool asciiLockReadable(const RadioProfile& sp) {
+  return sp.caps.getDialLock && sp.commands->lockGet[0] && sp.commands->lockReplyPrefix[0];
+}
+static const char* asciiVfoFrequencyGet(const RadioProfile& sp, bool vfoA) {
+  return vfoA ? sp.commands->vfoAGet : sp.commands->vfoBGet;
+}
+
 static bool asciiQueryRawLine(const char* cmd, const char* prefix, String& lineOut, uint32_t timeoutMs) {
   if (!cmd || !cmd[0]) return false;
   return transactAsciiCommand(cmd, lineOut, prefix, timeoutMs);
 }
 
 bool asciiQueryFrequency(const RadioProfile& sp, uint64_t& hzOut, uint32_t timeoutMs) {
-  if (!sp.caps.getFreq || !sp.commands->freqGet[0]) return false;
+  if (!asciiFrequencyReadable(sp)) return false;
   String line;
   if (!transactAsciiCommand(sp.commands->freqGet, line, sp.commands->freqReplyPrefix, timeoutMs)) return false;
   return parseAsciiUnsignedResponse(line, sp.commands->freqReplyPrefix, hzOut);
@@ -45,16 +72,15 @@ bool asciiSetFrequency(const RadioProfile& sp, uint64_t hz) {
   if (!sp.caps.setFreq || !sp.commands->freqSetFormat[0]) return false;
   char buf[32];
   snprintf(buf, sizeof(buf), sp.commands->freqSetFormat, (unsigned long long)hz);
-  serialTransportFlushInput();
-  serialTransportPrint(buf);
-  serialTransportFlushOutput();
+  if (!asciiSendSimpleCommand(buf)) return false;
+  if (!asciiFrequencyReadable(sp)) return true;
   delay(40);
   uint64_t readHz = 0;
-  return queryFrequency(readHz, kCatReplyTimeoutMs) && (readHz == hz);
+  return asciiQueryFrequency(sp, readHz, kCatReplyTimeoutMs) && readHz == hz;
 }
 
 bool asciiQueryMode(const RadioProfile& sp, uint8_t& modeOut, uint32_t timeoutMs) {
-  if (!sp.caps.getMode || !sp.commands->modeGet[0]) return false;
+  if (!asciiModeReadable(sp)) return false;
   String line;
   if (!transactAsciiCommand(sp.commands->modeGet, line, sp.commands->modeReplyPrefix, timeoutMs)) return false;
   int start = (int)strlen(sp.commands->modeReplyPrefix);
@@ -71,10 +97,7 @@ bool asciiSetMode(const RadioProfile& sp, uint8_t mode) {
   if (!profileModeCodeForInternal(sp, mode, code)) return false;
   char cmd[24];
   snprintf(cmd, sizeof(cmd), sp.commands->modeSetFormat, code.c_str());
-  serialTransportFlushInput();
-  serialTransportPrint(cmd);
-  serialTransportFlushOutput();
-  return true;
+  return asciiSendAndVerifyIfReadable(sp, cmd, asciiModeReadable(sp), asciiQueryMode, mode);
 }
 
 // RM5 / RM6 on the FTDX10: RMnPPP000, three meter digits and three zeros (the CAT manual);
@@ -445,18 +468,19 @@ bool asciiStartTune(const RadioProfile& sp) {
 }
 
 bool asciiQuerySplit(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs) {
-  if (!sp.commands->splitGet[0] || !sp.commands->splitReplyPrefix[0]) return false;
+  if (!asciiSplitReadable(sp)) return false;
   String line;
   if (!transactAsciiCommand(sp.commands->splitGet, line, sp.commands->splitReplyPrefix, timeoutMs)) return false;
   return asciiParseOnOffResponse(line, sp.commands->splitReplyPrefix, onOut);
 }
 
 bool asciiSetSplit(const RadioProfile& sp, bool on) {
-  return asciiSendSimpleCommand(on ? sp.commands->splitOnCmd : sp.commands->splitOffCmd);
+  return asciiSendAndVerifyIfReadable(sp, on ? sp.commands->splitOnCmd : sp.commands->splitOffCmd,
+                                      asciiSplitReadable(sp), asciiQuerySplit, on);
 }
 
 bool asciiQueryNr(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs) {
-  if (!sp.caps.getNr || !sp.commands->nrGet[0] || !sp.commands->nrReplyPrefix[0]) return false;
+  if (!asciiNrReadable(sp)) return false;
   String line;
   if (!transactAsciiCommand(sp.commands->nrGet, line, sp.commands->nrReplyPrefix, timeoutMs)) return false;
   return asciiParseOnOffResponse(line, sp.commands->nrReplyPrefix, onOut);
@@ -464,11 +488,12 @@ bool asciiQueryNr(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs) {
 
 bool asciiSetNr(const RadioProfile& sp, bool on) {
   if (!sp.caps.setNr) return false;
-  return asciiSendSimpleCommand(on ? sp.commands->nrOnCmd : sp.commands->nrOffCmd);
+  return asciiSendAndVerifyIfReadable(sp, on ? sp.commands->nrOnCmd : sp.commands->nrOffCmd, asciiNrReadable(sp),
+                                      asciiQueryNr, on);
 }
 
 bool asciiQueryNb(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs) {
-  if (!sp.caps.getNb || !sp.commands->nbGet[0] || !sp.commands->nbReplyPrefix[0]) return false;
+  if (!asciiNbReadable(sp)) return false;
   String line;
   if (!transactAsciiCommand(sp.commands->nbGet, line, sp.commands->nbReplyPrefix, timeoutMs)) return false;
   return asciiParseOnOffResponse(line, sp.commands->nbReplyPrefix, onOut);
@@ -476,11 +501,12 @@ bool asciiQueryNb(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs) {
 
 bool asciiSetNb(const RadioProfile& sp, bool on) {
   if (!sp.caps.setNb) return false;
-  return asciiSendSimpleCommand(on ? sp.commands->nbOnCmd : sp.commands->nbOffCmd);
+  return asciiSendAndVerifyIfReadable(sp, on ? sp.commands->nbOnCmd : sp.commands->nbOffCmd, asciiNbReadable(sp),
+                                      asciiQueryNb, on);
 }
 
 bool asciiQueryNotch(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs) {
-  if (!sp.caps.getNotch || !sp.commands->notchGet[0] || !sp.commands->notchReplyPrefix[0]) return false;
+  if (!asciiNotchReadable(sp)) return false;
   String line;
   if (!transactAsciiCommand(sp.commands->notchGet, line, sp.commands->notchReplyPrefix, timeoutMs)) return false;
   return asciiParseOnOffResponse(line, sp.commands->notchReplyPrefix, onOut);
@@ -488,11 +514,12 @@ bool asciiQueryNotch(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs) {
 
 bool asciiSetNotch(const RadioProfile& sp, bool on) {
   if (!sp.caps.setNotch) return false;
-  return asciiSendAndVerify(sp, on ? sp.commands->notchOnCmd : sp.commands->notchOffCmd, asciiQueryNotch, on);
+  return asciiSendAndVerifyIfReadable(sp, on ? sp.commands->notchOnCmd : sp.commands->notchOffCmd,
+                                      asciiNotchReadable(sp), asciiQueryNotch, on);
 }
 
 bool asciiQueryLock(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs) {
-  if (!sp.caps.getDialLock || !sp.commands->lockGet[0] || !sp.commands->lockReplyPrefix[0]) return false;
+  if (!asciiLockReadable(sp)) return false;
   String line;
   if (!transactAsciiCommand(sp.commands->lockGet, line, sp.commands->lockReplyPrefix, timeoutMs)) return false;
   const size_t at = strlen(sp.commands->lockReplyPrefix);
@@ -501,7 +528,8 @@ bool asciiQueryLock(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs) {
 
 bool asciiSetLock(const RadioProfile& sp, bool on) {
   if (!sp.caps.setDialLock) return false;
-  return asciiSendSimpleCommand(on ? sp.commands->lockOnCmd : sp.commands->lockOffCmd);
+  return asciiSendAndVerifyIfReadable(sp, on ? sp.commands->lockOnCmd : sp.commands->lockOffCmd,
+                                      asciiLockReadable(sp), asciiQueryLock, on);
 }
 
 // TX;: 0 receive, 1 CAT TX on, 2 radio TX on (the FTDX10 CAT manual).
@@ -699,7 +727,7 @@ bool asciiSwapVfo(const RadioProfile& sp) {
 }
 
 bool asciiQueryVfoFrequency(const RadioProfile& sp, bool targetVfoA, uint64_t& hzOut, uint32_t timeoutMs) {
-  const char* cmd = targetVfoA ? sp.commands->vfoAGet : sp.commands->vfoBGet;
+  const char* cmd = asciiVfoFrequencyGet(sp, targetVfoA);
   const char* prefix = targetVfoA ? "FA" : "FB";
   if (!cmd[0]) return false;
   String line;
@@ -712,8 +740,9 @@ bool asciiSetVfoFrequency(const RadioProfile& sp, bool targetVfoA, uint64_t hz) 
   if (!format[0]) return false;
   char buf[32];
   snprintf(buf, sizeof(buf), format, (unsigned long long)hz);
-  serialTransportFlushInput();
-  serialTransportPrint(buf);
-  serialTransportFlushOutput();
-  return true;
+  if (!asciiSendSimpleCommand(buf)) return false;
+  if (!asciiVfoFrequencyGet(sp, targetVfoA)[0]) return true;
+  delay(40);
+  uint64_t readHz = 0;
+  return asciiQueryVfoFrequency(sp, targetVfoA, readHz, kCatReplyTimeoutMs) && readHz == hz;
 }

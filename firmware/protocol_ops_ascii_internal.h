@@ -22,3 +22,13 @@ bool asciiSendAndVerify(const RadioProfile& sp, const char* cmd,
   T readBack{};
   return query(sp, readBack, kCatReplyTimeoutMs) && readBack == expected;
 }
+
+// asciiSendAndVerify where the profile can read the setting back (readable); else cmd is only
+// sent. For the settings whose read a profile may leave out (mode, split, NR, NB, notch, lock; the
+// frequencies follow the same rule with a settle delay); power on/off and the tuner are only sent.
+template <typename T, typename U>
+bool asciiSendAndVerifyIfReadable(const RadioProfile& sp, const char* cmd, bool readable,
+                                  bool (*query)(const RadioProfile&, T&, uint32_t), const U& expected) {
+  if (!readable) return asciiSendSimpleCommand(cmd);
+  return asciiSendAndVerify(sp, cmd, query, expected);
+}

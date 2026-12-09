@@ -57,6 +57,21 @@ TEST(ascii_radios_have_freq_and_mode_commands) {
   }
 }
 
+// A mode set over ASCII CAT is read back to check it, so each code has to name one mode only.
+TEST(ascii_mode_codes_are_distinct) {
+  for (size_t i = 0; i < profileCount(); ++i) {
+    const RadioProfile& p = profileAt(i);
+    if (!isAsciiProtocol(p.protocol)) continue;
+    const char* codes[] = {p.modes->lsb, p.modes->usb,  p.modes->am,   p.modes->cw,  p.modes->rtty, p.modes->fm,
+                           p.modes->cwr, p.modes->rttyR, p.modes->digi, p.modes->pkt, p.modes->wfm};
+    for (size_t a = 0; a < sizeof(codes) / sizeof(codes[0]); ++a) {
+      for (size_t b = a + 1; b < sizeof(codes) / sizeof(codes[0]); ++b) {
+        if (codes[a][0] && codes[b][0]) CHECK(strcmp(codes[a], codes[b]) != 0);
+      }
+    }
+  }
+}
+
 TEST(non_civ_radios_have_mode_codes) {
   for (size_t i = 0; i < profileCount(); ++i) {
     const RadioProfile& p = profileAt(i);
