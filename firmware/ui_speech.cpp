@@ -64,9 +64,13 @@ struct AudioItem {
   uint32_t tuningId;  // 0 for ordinary speech, otherwise the tuning announcement it belongs to
 };
 
+// The main loop adds items and aborts (clears the queue), the audio task takes them. Both touch
+// the indices, the slots and the abort request only under s_audioQueueLock: a clear that the audio
+// task interrupted halfway could otherwise leave old items in the queue, and they would play again.
 static const int AUDIO_QUEUE_LEN = 32;
-static volatile int g_aqHead = 0;
-static volatile int g_aqTail = 0;
+static portMUX_TYPE s_audioQueueLock = portMUX_INITIALIZER_UNLOCKED;
+static int g_aqHead = 0;
+static int g_aqTail = 0;
 static AudioItem g_audioQ[AUDIO_QUEUE_LEN];
 static volatile bool g_audioAbortReq = false;
 static volatile bool g_audioAbortEnabled = true;
@@ -86,27 +90,58 @@ static volatile uint32_t g_playingTuningId = 0;
 static inline bool tuningIdCancelled(uint32_t id) { return id != 0 && id <= g_tuningCancelUpTo; }
 static inline bool audioStopRequested() { return g_audioAbortReq || tuningIdCancelled(g_playingTuningId); }
 
-static inline bool audioQueueIsEmpty() { return g_aqHead == g_aqTail; }
-static void audioQueueClear() {
-  g_aqHead = 0;
-  g_aqTail = 0;
+static bool audioQueueIsEmpty() {
+  portENTER_CRITICAL(&s_audioQueueLock);
+  const bool empty = g_aqHead == g_aqTail;
+  portEXIT_CRITICAL(&s_audioQueueLock);
+  return empty;
+}
+// True once after audioAbortNow: the audio task then drops what the I2S buffers still hold.
+static bool audioTakeAbortRequest() {
+  portENTER_CRITICAL(&s_audioQueueLock);
+  const bool requested = g_audioAbortReq;
+  g_audioAbortReq = false;
+  portEXIT_CRITICAL(&s_audioQueueLock);
+  return requested;
+}
+static bool audioQueuePush(const AudioItem& item) {
+  portENTER_CRITICAL(&s_audioQueueLock);
+  const int next = (g_aqTail + 1) % AUDIO_QUEUE_LEN;
+  const bool room = next != g_aqHead;
+  if (room) {
+    g_audioQ[g_aqTail] = item;
+    g_aqTail = next;
+  }
+  portEXIT_CRITICAL(&s_audioQueueLock);
+  if (room && item.tuningId) g_tuningItemQueued = true;
+  return room;
+}
+// Takes the oldest item; false when the queue is empty, or while an abort waits for the audio
+// task: an item queued after the abort must not start while the request would still stop it.
+static bool audioQueuePop(AudioItem& out) {
+  portENTER_CRITICAL(&s_audioQueueLock);
+  const bool any = !g_audioAbortReq && g_aqHead != g_aqTail;
+  if (any) {
+    out = g_audioQ[g_aqHead];
+    g_aqHead = (g_aqHead + 1) % AUDIO_QUEUE_LEN;
+  }
+  portEXIT_CRITICAL(&s_audioQueueLock);
+  return any;
+}
+// The tuning id of the oldest item; false when the queue is empty.
+static bool audioQueueFrontTuningId(uint32_t& idOut) {
+  portENTER_CRITICAL(&s_audioQueueLock);
+  const bool any = g_aqHead != g_aqTail;
+  if (any) idOut = g_audioQ[g_aqHead].tuningId;
+  portEXIT_CRITICAL(&s_audioQueueLock);
+  return any;
 }
 static bool audioEnqueueClip(AudioItemType type, const uint8_t* data, size_t len) {
   if (!data || !len) return false;
-  int next = (g_aqTail + 1) % AUDIO_QUEUE_LEN;
-  if (next == g_aqHead) return false;
-  g_audioQ[g_aqTail] = {type, data, len, 0, g_enqueueTuningId};
-  g_aqTail = next;
-  if (g_enqueueTuningId) g_tuningItemQueued = true;
-  return true;
+  return audioQueuePush({type, data, len, 0, g_enqueueTuningId});
 }
 static bool audioEnqueueSilence(uint16_t ms) {
-  int next = (g_aqTail + 1) % AUDIO_QUEUE_LEN;
-  if (next == g_aqHead) return false;
-  g_audioQ[g_aqTail] = {AUDIO_SILENCE, nullptr, 0, ms, g_enqueueTuningId};
-  g_aqTail = next;
-  if (g_enqueueTuningId) g_tuningItemQueued = true;
-  return true;
+  return audioQueuePush({AUDIO_SILENCE, nullptr, 0, ms, g_enqueueTuningId});
 }
 
 static inline float volumeLevelToGain(uint8_t lvl) {
@@ -174,8 +209,11 @@ void audioAmpOff() { if (AMP_SD_PIN >= 0) digitalWrite(AMP_SD_PIN, LOW); }
 
 void audioAbortNow() {
   if (!g_audioAbortEnabled) return;
+  // Together, so the audio task never sees the clear without the request, nor the reverse.
+  portENTER_CRITICAL(&s_audioQueueLock);
+  g_aqHead = g_aqTail;
   g_audioAbortReq = true;
-  audioQueueClear();
+  portEXIT_CRITICAL(&s_audioQueueLock);
   g_tuningCancelUpTo = g_tuningSeq;
 }
 
@@ -299,10 +337,7 @@ static void i2sDropBufferedAudio() {
 static void audioTask(void* pv) {
   (void)pv;
   for (;;) {
-    if (g_audioAbortReq) {
-      g_audioAbortReq = false;
-      i2sDropBufferedAudio();
-    }
+    if (audioTakeAbortRequest()) i2sDropBufferedAudio();
 
     if (audioQueueIsEmpty()) {
       if (g_audioPlaying) {
@@ -319,8 +354,9 @@ static void audioTask(void* pv) {
       g_audioPlaying = true;
     }
 
-    AudioItem it = g_audioQ[g_aqHead];
-    g_aqHead = (g_aqHead + 1) % AUDIO_QUEUE_LEN;
+    // A key press may have aborted while the amplifier came on: the loop takes the abort first.
+    AudioItem it;
+    if (!audioQueuePop(it)) continue;
     if (!tuningIdCancelled(it.tuningId)) {
       g_playingTuningId = it.tuningId;
       const float speed = g_speechSpeedFactor;
@@ -334,7 +370,8 @@ static void audioTask(void* pv) {
       g_playingTuningId = 0;
     }
     // A tuning announcement ends with its last queued item.
-    if (it.tuningId != 0 && (audioQueueIsEmpty() || g_audioQ[g_aqHead].tuningId != it.tuningId)) {
+    uint32_t nextTuningId = 0;
+    if (it.tuningId != 0 && (!audioQueueFrontTuningId(nextTuningId) || nextTuningId != it.tuningId)) {
       g_tuningEndMs = millis();
       g_tuningDoneId = it.tuningId;
     }

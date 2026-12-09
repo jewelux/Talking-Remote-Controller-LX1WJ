@@ -650,21 +650,38 @@ static bool printCivRawTransaction(uint8_t cmd, const uint8_t* payload, size_t p
   return true;
 }
 
+// The longest console line taken; a longer one is dropped whole.
+static constexpr size_t kConsoleMaxLineLength = 96;
+
+// A console line being received.
+static String s_consoleLine;
+// The line grew too long: the rest of it is dropped up to its newline.
+static bool s_consoleLineDiscarding = false;
+
 String readLine() {
-  static String lineBuffer;
   while (Serial.available()) {
-    char c = (char)Serial.read();
+    const char c = (char)Serial.read();
     if (c == '\r') continue;
     if (c == '\n') {
-      String r = lineBuffer;
-      lineBuffer = "";
+      if (s_consoleLineDiscarding) {
+        // Never run the end of a cut line: it could be a different command.
+        s_consoleLineDiscarding = false;
+        Serial.print("Line too long (max ");
+        Serial.print((unsigned)kConsoleMaxLineLength);
+        Serial.println(" characters), ignored");
+        continue;
+      }
+      String r = s_consoleLine;
+      s_consoleLine = "";
       r.trim();
       return r;
     }
-    if (lineBuffer.length() < 96) {
-      lineBuffer += c;
+    if (s_consoleLineDiscarding) continue;
+    if (s_consoleLine.length() < kConsoleMaxLineLength) {
+      s_consoleLine += c;
     } else {
-      lineBuffer = "";
+      s_consoleLine = "";
+      s_consoleLineDiscarding = true;
     }
   }
   return "";
@@ -1155,7 +1172,7 @@ void printHelp(const String& topicArg) {
     helpLine("YCAT1? <hex byte>");
     if (ft8x7) {
       helpLine("YEEPROM? <start hex> [count 1..32]  (read only; not while operating the radio)");
-      helpLine("YEEPROM! <addr hex> <byte hex> <byte hex>  (CAUTION: writes the EEPROM at addr and addr+1)");
+      helpLine("YEEPROM! <addr hex> <byte hex> <byte hex> [FORCE]  (CAUTION: writes addr and addr+1; below 0066 only with FORCE)");
       helpLine("YSETTINGS?  (settings read from the EEPROM)");
     }
     helpLine("YSCAN1 <start hex> <end hex>");
@@ -2867,10 +2884,15 @@ static bool handleConsoleYaesuFt8x7Commands(const String& line, const String& up
     return true;
   }
   // CAUTION: writes two EEPROM bytes, at addr and addr + 1. A bad write can wipe the radio's
-  // memories and calibration.
+  // memories and calibration, so below FT8X7_EEPROM_PROTECTED_END it needs FORCE.
   if (upper.startsWith("YEEPROM! ")) {
     String args = line.substring(9);
     args.trim();
+    const bool force = upperCopy(args).endsWith(" FORCE");
+    if (force) {
+      args.remove(args.length() - 6);
+      args.trim();
+    }
     const int space = args.indexOf(' ');
     const String addrArg = space < 0 ? args : args.substring(0, space);
     char* endPtr = nullptr;
@@ -2878,7 +2900,15 @@ static bool handleConsoleYaesuFt8x7Commands(const String& line, const String& up
     uint8_t data[2] = {0};
     if (!addrArg.length() || *endPtr != '\0' || addr < 0 || addr > 0xFFFE || space < 0 ||
         !parseTwoHexByteArgs(args.substring(space + 1), data[0], data[1])) {
-      Serial.println("YEEPROM! -> use <addr hex> <byte hex> <byte hex>, e.g. YEEPROM! 0068 1F 00");
+      Serial.println("YEEPROM! -> use <addr hex> <byte hex> <byte hex> [FORCE], e.g. YEEPROM! 0068 1F 00");
+      return true;
+    }
+    if (addr < FT8X7_EEPROM_PROTECTED_END && !force) {
+      char buf[96];
+      snprintf(buf, sizeof(buf),
+               "YEEPROM! -> 0000..%04X is most likely the calibration; add FORCE to write there",
+               (unsigned)(FT8X7_EEPROM_PROTECTED_END - 1));
+      Serial.println(buf);
       return true;
     }
     uint8_t txStatus = 0;

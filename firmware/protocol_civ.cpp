@@ -22,8 +22,6 @@ void civSend(uint8_t cmd, const uint8_t* data, size_t dataLen) {
 
 std::optional<CivFrame> waitReply(uint8_t expectCmd, uint32_t timeoutMs) {
   g_radioReplyTimedOut = false;
-  // The radio answering "NG" means it rejected the command; that is not a timeout.
-  bool rejected = false;
   uint32_t start = millis();
   uint8_t buf[kCivMaxFrame];
   while (millis() - start < timeoutMs) {
@@ -33,10 +31,12 @@ std::optional<CivFrame> waitReply(uint8_t expectCmd, uint32_t timeoutMs) {
     if (!d) continue;
     if (d->from != g_civRadioAddr) continue;
     if (!(d->to == CIV_CTRL_ADDR || d->to == 0x00)) continue;
-    if (d->cmd == CIV_REPLY_NG) rejected = true;
+    // "NG" to us: the radio rejected the command (the input was flushed before it was sent).
+    // That is no timeout, and no other answer follows, so stop waiting.
+    if (d->cmd == CIV_REPLY_NG && d->to == CIV_CTRL_ADDR) return std::nullopt;
     if (d->cmd != expectCmd) continue;
     return d;
   }
-  g_radioReplyTimedOut = !rejected;
+  g_radioReplyTimedOut = true;
   return std::nullopt;
 }
