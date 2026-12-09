@@ -77,6 +77,34 @@ constexpr RadioCapabilities kIc7760Caps = [] {
   return caps;
 }();
 
+// The IC-7100: as the IC-7300, checked against the CI-V command table of its Advanced
+// Instructions (chapter 20). Its table has no 21 (RIT), no 25 and 26 (VFO frequency and mode
+// without selecting), and no 1C 03 (TX frequency), so RIT, the VFO reads and TXFREQ are off. The
+// band stacking register (1A 01) is in the table, but in the IC-7100's own band codes (2 m and
+// 70 cm too): off until checked on a radio. 1C 01 drives an external tuner (AH-4). It has the
+// repeater shift (0F 10..12) on 144 and 430 MHz, as the IC-705.
+constexpr RadioCapabilities kIc7100Caps = [] {
+  RadioCapabilities caps = kIc7300Caps;
+  caps.getTxFreq = false;
+  caps.getRit = false;
+  caps.setRit = false;
+  caps.getVfo = false;
+  caps.setVfo = false;
+  caps.getVfoMode = false;
+  caps.setVfoMode = false;
+  caps.getBandStack = false;
+  caps.getRptShift = true;
+  caps.setRptShift = true;
+  return caps;
+}();
+
+// 16 02 00..02 (P.AMP1, P.AMP2 on HF and 50 MHz; 144 and 430 MHz have one preamp, 01) and
+// 11 00/12: the IC-7100's attenuator is 12 dB (its CI-V table; Hamlib has 20, which the radio's
+// table does not list). 1A 03 00..49 and 14 02 0000..0255 as on the IC-7300.
+constexpr SettingEncodings kIc7100Settings = {.preampLevels = 2, .attLevels = 1, .attDb = {12},
+                                              .rfGain = RfGainEncoding::Civ,
+                                              .rxFilter = RxFilterEncoding::Icom};
+
 // 16 02 00..02, and 11 in dB: Icom's guide has 3..45 in 3 dB steps, Hamlib 6, 12 and 18, so those
 // three are set; a read of any other step is reported as it is. 14 02 the RF gain as on the IC-7300;
 // its guide lets 29 pick main or sub, but HamTRC sends it as its other 14 levels, for the band
@@ -468,6 +496,7 @@ constexpr MeterCalPoint kFt891Swr[] = {{12, 100}, {39, 135}, {65, 150}, {89, 200
 //   19-20   Kenwood and Elecraft (TS-590, K3/K3S)
 //   21-22   Xiegu and other compact radios (G90, X6200)
 //   23-24   experimental and protocol test profiles
+//   26-28   Icom after the IC-7100 CI-V in 25 (IC-7100 USB, IC-7110 CI-V and USB)
 
 constexpr RadioProfile kProfiles[] = {
     {.slot = 1, .name = "Icom IC-7300", .vendor = VoiceVendor::Icom, .voiceDigits = "7300",
@@ -554,6 +583,12 @@ constexpr RadioProfile kProfiles[] = {
      .link = {.port = RadioPort::CivJack, .baud = 19200, .bauds = kCivBauds, .civAddr = 0xB2},
      .caps = kIc7760Caps, .settings = kIc7760Settings, .rfPowerMaxWatts = 200,
      .swrScale = kIcomSwr},
+    // The CI-V jack ([REMOTE], 3.5 mm). Address 88h, the radio's default; its CI-V baud rate is
+    // Auto by default, so it follows HamTRC.
+    {.slot = 25, .name = "Icom IC-7100", .vendor = VoiceVendor::Icom, .voiceDigits = "7100",
+     .model = RadioModel::Ic7100, .protocol = PROTO_CIV,
+     .link = {.port = RadioPort::CivJack, .baud = 9600, .bauds = kCivBauds, .civAddr = 0x88},
+     .caps = kIc7100Caps, .settings = kIc7100Settings, .swrScale = kIcomSwr},
 };
 
 constexpr size_t kProfileCount = sizeof(kProfiles) / sizeof(kProfiles[0]);
@@ -675,6 +710,7 @@ const char* radioModelName(RadioModel model) {
     case RadioModel::Ic7300: return "IC-7300";
     case RadioModel::Ic705: return "IC-705";
     case RadioModel::Ic7760: return "IC-7760";
+    case RadioModel::Ic7100: return "IC-7100";
     case RadioModel::Ts480: return "TS-480";
     case RadioModel::Ft817: return "FT-817";
     case RadioModel::Ft818: return "FT-818";
