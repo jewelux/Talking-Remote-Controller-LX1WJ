@@ -14,7 +14,7 @@ enum class FeatureStatus : uint8_t {
   Ok,
   Unsupported,  // the profile has no such feature
   Experimental, // an FT-8x7 EEPROM write while EXPERIMENTAL is off
-  Timeout,      // the radio did not answer (g_radioReplyTimedOut)
+  Timeout,      // the radio did not answer (radioReplyTimedOut())
   NoReply,      // a read got no usable answer
   Failed,       // a write was not accepted
   Invalid,      // the value is out of range; nothing was sent

@@ -22,7 +22,7 @@ void civSend(uint8_t cmd, const uint8_t* data, size_t dataLen) {
 }
 
 std::optional<CivFrame> waitReply(uint8_t expectCmd, uint32_t timeoutMs) {
-  g_radioReplyTimedOut = false;
+  clearRadioReplyTimeout();
   uint32_t start = millis();
   uint8_t buf[kCivMaxFrame];
   while (millis() - start < timeoutMs) {
@@ -38,7 +38,7 @@ std::optional<CivFrame> waitReply(uint8_t expectCmd, uint32_t timeoutMs) {
     if (d->cmd != expectCmd) continue;
     return d;
   }
-  g_radioReplyTimedOut = true;
+  markRadioReplyTimeout();
   return std::nullopt;
 }
 

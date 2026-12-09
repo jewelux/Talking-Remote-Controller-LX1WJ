@@ -4,7 +4,7 @@
 
 bool asciiPacketReadLine(String& out, uint32_t timeoutMs) {
   out = "";
-  g_radioReplyTimedOut = false;
+  clearRadioReplyTimeout();
   uint32_t start = millis();
   while (millis() - start < timeoutMs) {
     while (serialTransportAvailable()) {
@@ -23,7 +23,7 @@ bool asciiPacketReadLine(String& out, uint32_t timeoutMs) {
     delay(1);
   }
   if (out.length()) return true;
-  g_radioReplyTimedOut = true;
+  markRadioReplyTimeout();
   return false;
 }
 

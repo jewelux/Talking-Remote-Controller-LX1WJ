@@ -661,21 +661,18 @@ An on/off setting is an `Ft8x7Flag` with one row per model in
 the row reports it unsupported. Add a test row in `tests/ft8x7` with the
 address and bit you measured on the radio.
 
-**4. Façade.** Add one dispatch per protocol in `radio_protocol.cpp`, and
-declare it in the header:
+**4. Façade.** In `radio_protocol.cpp`, add a `setPreamp` entry to
+`ProtocolOps`, fill it in the tables of the protocols that have it
+(`kCivOps`, `kAsciiOps`), and add the public call, declared in the header:
 
 ```cpp
-bool setPreamp(bool on) {
-  ProtocolType pt = currentProtocolType();
-  const RadioProfile& sp = currentProfile();
-  if (pt == PROTO_CIV) return civSetPreamp(sp, on);
-  if (pt == PROTO_KENWOOD_ASCII || pt == PROTO_ELECRAFT_ASCII || pt == PROTO_YAESU_FTDX_ASCII) return asciiSetPreamp(sp, on);
-  return false;
-}
+bool setPreamp(bool on) { return callOp<&ProtocolOps::setPreamp>(on); }
 ```
 
-If only some protocols can ever do it, also add `protocolSupportsPreamp()`
-next to `protocolSupportsTuner()`, and keep it in sync with the dispatch.
+A protocol whose table leaves the entry null fails the call without talking
+to the radio. If only some protocols can ever do it, also add
+`protocolSupportsPreamp()` next to `protocolSupportsTuner()`; it reads the
+table, so it cannot drift from the dispatch.
 
 **5. Tracked state (optional).** The NB counterparts are `nbOn`, `nbValid`,
 `rememberLiveNb`, `refreshLiveNb` and `applyNbAndTrack`. Do this when a toggle
@@ -701,7 +698,7 @@ FeatureStatus preampToggle(bool& on) {
 ```
 
 `failure()` turns a result into `Timeout` when the radio said nothing
-(`g_radioReplyTimedOut`). Put the text and speech (`preampStateText`,
+(`radioReplyTimedOut()`). Put the text and speech (`preampStateText`,
 `speakPreampState`) in `ui_features.*`.
 
 **7. Console.** In `ui_console.cpp`, add `PREAMP?`, `PREAMP ON`, `PREAMP OFF`
@@ -805,14 +802,17 @@ through this checklist:
    the checks at its end with what every radio of the protocol needs.
 3. **Framing.** Add `packet_x.*` and `protocol_x.*` on top of
    `transport_serial.h`.
-   - Set `g_radioReplyTimedOut` when the radio stays silent; the UI's
+   - Call `clearRadioReplyTimeout()` when a wait for a reply starts and
+     `markRadioReplyTimeout()` when the radio stays silent; the UI's
      "timeout" depends on it.
    - Flush stale input before each request.
 4. **Ops.** Add `protocol_ops_x.*`. Each function has the form
    `xQueryFoo(const RadioProfile& sp, …)` and checks `sp.caps` first.
-5. **Dispatch.** In `radio_protocol.cpp`, add a `PROTO_X` line to every
-   function it supports, plus `canSetMode`, `sMeterFromRaw` and the
-   `protocolSupports*` helpers.
+5. **Dispatch.** In `radio_protocol.cpp`, add a `ProtocolOps` table for
+   the protocol and return it from `currentOps()`; put behaviour that is more
+   than one call in an adapter next to the tables. The table also holds the
+   checks (`canSetMode`, `canSetVfoFrequency`, `canSetVfoMode`) and the
+   S-meter decoder (`sMeterFromRaw`).
 6. **Serial.** In `selectActiveProfile` (`radio_catalog.cpp`), pick the
    protocol's `SerialFraming`; `serialTransportApplyProfile`
    (`transport_serial.cpp`) applies it.

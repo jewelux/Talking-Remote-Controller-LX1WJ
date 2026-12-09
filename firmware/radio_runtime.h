@@ -9,7 +9,7 @@ template <typename Query>
 bool retryBadReply(Query query) {
   for (uint8_t attempt = 0;; ++attempt) {
     if (query()) return true;
-    if (g_radioReplyTimedOut || attempt == 2) return false;
+    if (radioReplyTimedOut() || attempt == 2) return false;
     pumpIncoming(20);
     delay(25);
   }

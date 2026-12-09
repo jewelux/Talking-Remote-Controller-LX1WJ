@@ -228,7 +228,7 @@ static void speakOtherFailure() {
 // sent, the profile has no command for it: say "not available". Other failures stay silent.
 static void reportCommandFailure(const char* label, const char* reason) {
   Serial.print(label);
-  if (g_radioReplyTimedOut) {
+  if (radioReplyTimedOut()) {
     Serial.println(" -> timeout");
     if (g_speechEnabled) speakTimeout();
     return;
@@ -3939,7 +3939,7 @@ void processCommand(String line) {
   line.trim();
   if (!line.length()) return;
   // A timeout left by background polling must not be blamed on this command.
-  g_radioReplyTimedOut = false;
+  clearRadioReplyTimeout();
   s_writesBeforeCommand = serialTransportWriteCount();
 
   String upper = upperCopy(line);

@@ -10,7 +10,7 @@
 
 // A radio exchange that went wrong: a timeout when the radio said nothing.
 inline FeatureStatus failure(FeatureStatus status) {
-  return g_radioReplyTimedOut ? FeatureStatus::Timeout : status;
+  return radioReplyTimedOut() ? FeatureStatus::Timeout : status;
 }
 
 inline constexpr uint32_t kFt8x7TimeoutMs = YAESU_CAT_REPLY_TIMEOUT_MS;
