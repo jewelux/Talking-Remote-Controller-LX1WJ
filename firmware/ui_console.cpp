@@ -26,6 +26,7 @@
 #include "ui_keypad.h"
 #include "ui_keypad_common.h"
 #include "firmware_version.h"
+#include "console_command_scope.h"
 
 static int pbtRawToOffset(uint16_t raw) {
   if (raw > 255) raw = 255;
@@ -318,135 +319,187 @@ static void printNotchState(const NotchState& state) {
 
 // NR, NB and NOTCH: the same operations as the Bank 2 keys. NR <n> sets a
 // level on radios that have them (TS-480: NR 0, NR 1, NR 2).
-static bool handleConsoleFeatureCommand(const String& upper) {
+
+static bool cmdNrQueryOrToggle(const ConsoleInput& in) {
+  const String& upper = in.upper;
   const char* label = upper.c_str();
-  if (upper == "NR?" || upper == "NR TOGGLE") {
-    NrState state;
-    if (!reportFeatureFailure(upper == "NR?" ? nrQuery(state) : nrToggle(state), label)) printNrState(state);
-    return true;
-  }
-  if (upper == "NR ON" || upper == "NR OFF") {
-    NrState state;
-    state.on = upper == "NR ON";
-    if (!reportFeatureFailure(nrSet(state.on), label)) printNrState(state);
-    return true;
-  }
-  if (upper.startsWith("NR ") && upper.length() == 4 && isDigit(upper[3])) {
-    const uint8_t level = (uint8_t)(upper[3] - '0');
-    if (nrLevelCount() > 0 && level > nrLevelCount()) {
-      Serial.print("NR -> invalid (use 0..");
-      Serial.print((int)nrLevelCount());
-      Serial.println(")");
-      return true;
-    }
-    NrState state;
-    if (!reportFeatureFailure(nrSetLevel(level, state), label)) printNrState(state);
-    return true;
-  }
-  if (upper == "NB?" || upper == "NB TOGGLE") {
-    bool on = false;
-    if (!reportFeatureFailure(upper == "NB?" ? nbQuery(on) : nbToggle(on), label)) printNbState(on);
-    return true;
-  }
-  if (upper == "NB ON" || upper == "NB OFF") {
-    const bool on = upper == "NB ON";
-    if (!reportFeatureFailure(nbSet(on), label)) printNbState(on);
-    return true;
-  }
-  if (upper == "NOTCH?" || upper == "NOTCH TOGGLE") {
-    NotchState state;
-    if (!reportFeatureFailure(upper == "NOTCH?" ? notchQuery(state) : notchToggle(state), label)) printNotchState(state);
-    return true;
-  }
-  if (upper == "NOTCH ON" || upper == "NOTCH OFF") {
-    NotchState state;
-    state.on = upper == "NOTCH ON";
-    if (!reportFeatureFailure(notchSet(state.on), label)) printNotchState(state);
-    return true;
-  }
-  if (upper == "NOTCH NAR" || upper == "NOTCH MID" || upper == "NOTCH WIDE") {
-    NotchState state;
-    state.on = true;
-    state.width = upper == "NOTCH NAR" ? NOTCH_WIDTH_NAR : upper == "NOTCH MID" ? NOTCH_WIDTH_MID : NOTCH_WIDTH_WIDE;
-    if (!reportFeatureFailure(notchSetWidth(state.width), label)) printNotchState(state);
-    return true;
-  }
-  if (upper == "PROC?") {
-    bool on = false;
-    if (reportFeatureFailure(procQuery(on), label)) return true;
-    Serial.println(procStateText(on));
-    speakProcState(on);
-    return true;
-  }
-  if (upper == "PROCLEVEL?") {
-    uint8_t level = 0;
-    if (reportFeatureFailure(procLevelQuery(level), label)) return true;
-    Serial.println(procLevelText(level));
-    speakProcLevel(level);
-    return true;
-  }
-  if (upper == "MICGAIN?") {
-    uint8_t level = 0;
-    if (reportFeatureFailure(micGainQuery(level), label)) return true;
-    Serial.println(micGainText(level));
-    speakMicGain(level);
-    return true;
-  }
-  if (upper == "VOX?") {
-    bool on = false;
-    if (reportFeatureFailure(voxQuery(on), label)) return true;
-    Serial.println(voxStateText(on));
-    speakVoxState(on);
-    return true;
-  }
-  if (upper == "VOXGAIN?") {
-    uint8_t level = 0;
-    if (reportFeatureFailure(voxGainQuery(level), label)) return true;
-    Serial.println(voxGainText(level));
-    speakVoxGain(level);
-    return true;
-  }
-  if (upper == "VOXDELAY?") {
-    uint16_t ms = 0;
-    if (reportFeatureFailure(voxDelayQuery(ms), label)) return true;
-    Serial.println(voxDelayText(ms));
-    speakVoxDelay(ms);
-    return true;
-  }
-  if (upper == "TONE?") {
-    YaesuToneMode mode;
-    if (reportFeatureFailure(toneModeQuery(mode), label)) return true;
-    Serial.println(toneTypeText(mode));
-    speakToneType(mode);
-    return true;
-  }
-  if (upper == "TONEDIR?") {
-    YaesuToneMode mode;
-    if (reportFeatureFailure(toneModeQuery(mode), label)) return true;
-    Serial.println(toneDirText(mode));
-    speakToneDir(mode);
-    return true;
-  }
-  if (upper == "TONE OFF" || upper == "TONE CTCSS" || upper == "TONE DCS" || upper == "TONEDIR NEXT") {
-    YaesuToneMode mode;
-    FeatureStatus status = FeatureStatus::Ok;
-    if (upper == "TONE OFF") status = toneOff();
-    else if (upper == "TONEDIR NEXT") status = toneDirStep(mode);
-    else status = toneTypeSet(upper == "TONE CTCSS" ? YaesuToneType::Ctcss : YaesuToneType::Dcs, mode);
-    if (reportFeatureFailure(status, label)) return true;
-    Serial.println(toneModeText(mode));
-    speakToneMode(mode);
-    return true;
-  }
-  if (upper == "SPLITTONE?") {
-    bool on = false;
-    if (reportFeatureFailure(splitToneQuery(on), label)) return true;
-    Serial.println(splitToneText(on));
-    speakSplitTone(on);
-    return true;
-  }
-  return false;
+  NrState state;
+  if (!reportFeatureFailure(upper == "NR?" ? nrQuery(state) : nrToggle(state), label)) printNrState(state);
+  return true;
 }
+
+static bool cmdNrSet(const ConsoleInput& in) {
+  const String& upper = in.upper;
+  const char* label = upper.c_str();
+  NrState state;
+  state.on = upper == "NR ON";
+  if (!reportFeatureFailure(nrSet(state.on), label)) printNrState(state);
+  return true;
+}
+
+static bool cmdNrArg(const ConsoleInput& in) {
+  const String& upper = in.upper;
+  if (upper.length() != 4 || !isDigit(upper[3])) return false;
+  const char* label = upper.c_str();
+  const uint8_t level = (uint8_t)(upper[3] - '0');
+  if (nrLevelCount() > 0 && level > nrLevelCount()) {
+    Serial.print("NR -> invalid (use 0..");
+    Serial.print((int)nrLevelCount());
+    Serial.println(")");
+    return true;
+  }
+  NrState state;
+  if (!reportFeatureFailure(nrSetLevel(level, state), label)) printNrState(state);
+  return true;
+}
+
+static bool cmdNbQueryOrToggle(const ConsoleInput& in) {
+  const String& upper = in.upper;
+  const char* label = upper.c_str();
+  bool on = false;
+  if (!reportFeatureFailure(upper == "NB?" ? nbQuery(on) : nbToggle(on), label)) printNbState(on);
+  return true;
+}
+
+static bool cmdNbSet(const ConsoleInput& in) {
+  const String& upper = in.upper;
+  const char* label = upper.c_str();
+  const bool on = upper == "NB ON";
+  if (!reportFeatureFailure(nbSet(on), label)) printNbState(on);
+  return true;
+}
+
+static bool cmdNotchQueryOrToggle(const ConsoleInput& in) {
+  const String& upper = in.upper;
+  const char* label = upper.c_str();
+  NotchState state;
+  if (!reportFeatureFailure(upper == "NOTCH?" ? notchQuery(state) : notchToggle(state), label)) printNotchState(state);
+  return true;
+}
+
+static bool cmdNotchSet(const ConsoleInput& in) {
+  const String& upper = in.upper;
+  const char* label = upper.c_str();
+  NotchState state;
+  state.on = upper == "NOTCH ON";
+  if (!reportFeatureFailure(notchSet(state.on), label)) printNotchState(state);
+  return true;
+}
+
+static bool cmdNotchWidthSet(const ConsoleInput& in) {
+  const String& upper = in.upper;
+  const char* label = upper.c_str();
+  NotchState state;
+  state.on = true;
+  state.width = upper == "NOTCH NAR" ? NOTCH_WIDTH_NAR : upper == "NOTCH MID" ? NOTCH_WIDTH_MID : NOTCH_WIDTH_WIDE;
+  if (!reportFeatureFailure(notchSetWidth(state.width), label)) printNotchState(state);
+  return true;
+}
+
+static bool cmdProcQuery(const ConsoleInput& in) {
+  const String& upper = in.upper;
+  const char* label = upper.c_str();
+  bool on = false;
+  if (reportFeatureFailure(procQuery(on), label)) return true;
+  Serial.println(procStateText(on));
+  speakProcState(on);
+  return true;
+}
+
+static bool cmdProclevelQuery(const ConsoleInput& in) {
+  const String& upper = in.upper;
+  const char* label = upper.c_str();
+  uint8_t level = 0;
+  if (reportFeatureFailure(procLevelQuery(level), label)) return true;
+  Serial.println(procLevelText(level));
+  speakProcLevel(level);
+  return true;
+}
+
+static bool cmdMicgainQuery(const ConsoleInput& in) {
+  const String& upper = in.upper;
+  const char* label = upper.c_str();
+  uint8_t level = 0;
+  if (reportFeatureFailure(micGainQuery(level), label)) return true;
+  Serial.println(micGainText(level));
+  speakMicGain(level);
+  return true;
+}
+
+static bool cmdVoxQuery(const ConsoleInput& in) {
+  const String& upper = in.upper;
+  const char* label = upper.c_str();
+  bool on = false;
+  if (reportFeatureFailure(voxQuery(on), label)) return true;
+  Serial.println(voxStateText(on));
+  speakVoxState(on);
+  return true;
+}
+
+static bool cmdVoxgainQuery(const ConsoleInput& in) {
+  const String& upper = in.upper;
+  const char* label = upper.c_str();
+  uint8_t level = 0;
+  if (reportFeatureFailure(voxGainQuery(level), label)) return true;
+  Serial.println(voxGainText(level));
+  speakVoxGain(level);
+  return true;
+}
+
+static bool cmdVoxdelayQuery(const ConsoleInput& in) {
+  const String& upper = in.upper;
+  const char* label = upper.c_str();
+  uint16_t ms = 0;
+  if (reportFeatureFailure(voxDelayQuery(ms), label)) return true;
+  Serial.println(voxDelayText(ms));
+  speakVoxDelay(ms);
+  return true;
+}
+
+static bool cmdToneQuery(const ConsoleInput& in) {
+  const String& upper = in.upper;
+  const char* label = upper.c_str();
+  YaesuToneMode mode;
+  if (reportFeatureFailure(toneModeQuery(mode), label)) return true;
+  Serial.println(toneTypeText(mode));
+  speakToneType(mode);
+  return true;
+}
+
+static bool cmdTonedirQuery(const ConsoleInput& in) {
+  const String& upper = in.upper;
+  const char* label = upper.c_str();
+  YaesuToneMode mode;
+  if (reportFeatureFailure(toneModeQuery(mode), label)) return true;
+  Serial.println(toneDirText(mode));
+  speakToneDir(mode);
+  return true;
+}
+
+static bool cmdToneModeSet(const ConsoleInput& in) {
+  const String& upper = in.upper;
+  const char* label = upper.c_str();
+  YaesuToneMode mode;
+  FeatureStatus status = FeatureStatus::Ok;
+  if (upper == "TONE OFF") status = toneOff();
+  else if (upper == "TONEDIR NEXT") status = toneDirStep(mode);
+  else status = toneTypeSet(upper == "TONE CTCSS" ? YaesuToneType::Ctcss : YaesuToneType::Dcs, mode);
+  if (reportFeatureFailure(status, label)) return true;
+  Serial.println(toneModeText(mode));
+  speakToneMode(mode);
+  return true;
+}
+
+static bool cmdSplittoneQuery(const ConsoleInput& in) {
+  const String& upper = in.upper;
+  const char* label = upper.c_str();
+  bool on = false;
+  if (reportFeatureFailure(splitToneQuery(on), label)) return true;
+  Serial.println(splitToneText(on));
+  speakSplitTone(on);
+  return true;
+}
+
 
 static void speakRitStateAndOffset(bool on, int32_t offset) {
   if (!g_speechEnabled) return;
@@ -533,10 +586,6 @@ static void speakBandStackLabel(uint8_t reg) {
   if (!g_speechEnabled) return;
   speakLabel("b stack");
   playDigit((int)reg);
-}
-
-static bool isCurrentYaesuFt8x7() {
-  return currentProtocolType() == PROTO_YAESU_FT8X7;
 }
 
 static void printAsciiReplyPayload(const AsciiReply& line, const char* prefix) {
@@ -695,50 +744,49 @@ static bool isFtdx10ConsoleProfile() {
 
 // No filter width over Yaesu ASCII CAT: MD carries only the mode, so FILWIDTH would just send
 // back the mode it read, and a read-only one (DATA-U, FM-N, AM-N) would change.
-static bool handleYaesuAsciiFilterWidth(const String& upper) {
-  if (currentProtocolType() != PROTO_YAESU_FTDX_ASCII) return false;
-  if (upper != "FILWIDTH?" && !upper.startsWith("FILWIDTH ")) return false;
+static bool cmdYaesuAsciiBlockedFilwidth(const ConsoleInput&) {
   reportNotAvailable("FILWIDTH -> not available on Yaesu ASCII radios");
   return true;
 }
 
-static bool handleFtdx10BlockedConsoleCommand(const String& upper) {
-  if (!isFtdx10ConsoleProfile()) return false;
-  if (upper == "MONITOR?" || upper == "MONITOR ON" || upper == "MONITOR OFF" || upper == "MONITOR TOGGLE") {
-    reportNotAvailable("MONITOR -> hidden on FTDX10 (no clean Yaesu path here)");
-    return true;
-  }
-  if (upper == "MONLEVEL?" || upper.startsWith("MONLEVEL ")) {
-    reportNotAvailable("MONLEVEL -> hidden on FTDX10 (no clean Yaesu path here)");
-    return true;
-  }
-  if (upper == "TRANSCEIVE?" || upper == "TRANSCEIVE ON" || upper == "TRANSCEIVE OFF" ||
-      upper == "TRANSCEIVE TOGGLE") {
-    reportNotAvailable("TRANSCEIVE -> hidden on FTDX10 (no clean Yaesu path here)");
-    return true;
-  }
-  if (upper == "PBT1?" || upper.startsWith("PBT1 ")) {
-    reportNotAvailable("PBT1 -> hidden on FTDX10 (use documented Yaesu CAT later)");
-    return true;
-  }
-  if (upper == "PBT2?" || upper.startsWith("PBT2 ")) {
-    reportNotAvailable("PBT2 -> hidden on FTDX10 (use documented Yaesu CAT later)");
-    return true;
-  }
-  if (upper == "FILSHAPE?" || upper == "FILSHAPE SHARP" || upper == "FILSHAPE SOFT" ||
-      upper == "FILSHAPE TOGGLE") {
-    reportNotAvailable("FILSHAPE -> hidden on FTDX10 (use documented Yaesu CAT later)");
-    return true;
-  }
-  if (upper == "RIT?" || upper == "RIT ON" || upper == "RIT OFF" || upper.startsWith("RIT ")) {
-    reportNotAvailable("RIT -> hidden on FTDX10 (no clean Yaesu path here)");
-    return true;
-  }
-  if (upper == "NOTCH NAR" || upper == "NOTCH MID" || upper == "NOTCH WIDE") {
-    reportNotAvailable("NOTCH width -> hidden on FTDX10 (only clean ON/OFF path is exposed)");
-    return true;
-  }
-  return false;
+static bool cmdFtdx10BlockedMonitor(const ConsoleInput&) {
+  reportNotAvailable("MONITOR -> hidden on FTDX10 (no clean Yaesu path here)");
+  return true;
+}
+
+static bool cmdFtdx10BlockedMonlevel(const ConsoleInput&) {
+  reportNotAvailable("MONLEVEL -> hidden on FTDX10 (no clean Yaesu path here)");
+  return true;
+}
+
+static bool cmdFtdx10BlockedTransceive(const ConsoleInput&) {
+  reportNotAvailable("TRANSCEIVE -> hidden on FTDX10 (no clean Yaesu path here)");
+  return true;
+}
+
+static bool cmdFtdx10BlockedPbt1(const ConsoleInput&) {
+  reportNotAvailable("PBT1 -> hidden on FTDX10 (use documented Yaesu CAT later)");
+  return true;
+}
+
+static bool cmdFtdx10BlockedPbt2(const ConsoleInput&) {
+  reportNotAvailable("PBT2 -> hidden on FTDX10 (use documented Yaesu CAT later)");
+  return true;
+}
+
+static bool cmdFtdx10BlockedFilshape(const ConsoleInput&) {
+  reportNotAvailable("FILSHAPE -> hidden on FTDX10 (use documented Yaesu CAT later)");
+  return true;
+}
+
+static bool cmdFtdx10BlockedRit(const ConsoleInput&) {
+  reportNotAvailable("RIT -> hidden on FTDX10 (no clean Yaesu path here)");
+  return true;
+}
+
+static bool cmdFtdx10BlockedNotchWidth(const ConsoleInput&) {
+  reportNotAvailable("NOTCH width -> hidden on FTDX10 (only clean ON/OFF path is exposed)");
+  return true;
 }
 
 static bool parseConsoleModeToken(String token, uint8_t& modeOut) {
@@ -1189,79 +1237,115 @@ void printHelp(const String& topicArg) {
   s_helpTitle = nullptr;
 }
 
-static bool handleConsoleInfoCommands(const String& upper) {
-  if (upper == "HELP") { printHelp(""); return true; }
-  if (upper.startsWith("HELP ")) { printHelp(upper.substring(5)); return true; }
-  if (upper == "STATUS?") { printStatusSummary(); return true; }
-  if (upper == "MODE LIST") { printModeList(); return true; }
-  if (upper.startsWith("CIVRAW? ") || upper.startsWith("CIVRAW ")) {
-    uint8_t cmd = 0;
-    uint8_t payload[32] = {0};
-    size_t payloadLen = 0;
-    const bool query = upper.startsWith("CIVRAW? ");
-    const int prefixLen = query ? 8 : 7;
-    if (currentProtocolType() != PROTO_CIV) {
-      Serial.println("CIVRAW -> CI-V profile required");
-      return true;
-    }
-    if (!parseCivRawArgs(upper.substring(prefixLen), cmd, payload, payloadLen, sizeof(payload))) {
-      Serial.println(query ? "CIVRAW? -> use: CIVRAW? 14 0A" : "CIVRAW -> use: CIVRAW 14 0A 00 26");
-      return true;
-    }
-    printCivRawTransaction(cmd, payload, payloadLen, query);
-    return true;
-  }
-  if (upper == "EXPERIMENTAL?") {
-    Serial.print("EXPERIMENTAL ");
-    Serial.println(g_experimentalCaps ? "ON" : "OFF");
-    speakExperimentalState();
-    return true;
-  }
-  if (upper == "QUIET?") {
-    Serial.print("QUIET ");
-    Serial.println(g_quiet ? "ON" : "OFF");
-    return true;
-  }
-  if (upper == "SPEECH?") {
-    Serial.print("SPEECH ");
-    Serial.println(g_speechEnabled ? "ON" : "OFF");
-    return true;
-  }
-  if (upper == "BANK?") {
-    Serial.print("BANK ");
-    Serial.println((int)uiGetBank());
-    if (g_speechEnabled) speakBankNumber();
-    return true;
-  }
-  if (upper == "PROFILE?") { printActiveProfileDetails(); return true; }
-  if (upper == "SLOTS?") { printProfileSlots(); return true; }
-  if (upper == "LISTVOICES") { listVoices(); return true; }
-  if (upper == "TUNINGSPEECH?") {
-    Serial.print("TUNINGSPEECH ");
-    Serial.println(g_tuningSpeakEnabled ? "ON" : "OFF");
-    speakTuningSpeechState();
-    return true;
-  }
-  if (upper == "VERBOSE?") {
-    Serial.print("VERBOSE ");
-    Serial.println(g_verboseSpeech ? "ON" : "OFF");
-    speakVerboseState();
-    return true;
-  }
-  if (upper == "VOLUME?") {
-    Serial.print("VOLUME ");
-    Serial.println((int)g_volumeLevel);
-    if (g_speechEnabled) speakVolumeLevel(g_volumeLevel);
-    return true;
-  }
-  if (upper == "SPEED?") {
-    Serial.print("SPEED ");
-    Serial.println(speechSpeedName(g_speechSpeed));
-    speakSpeechSpeed();
-    return true;
-  }
-  return false;
+static bool cmdHelp(const ConsoleInput&) {
+  printHelp("");
+  return true;
 }
+
+static bool cmdHelpArg(const ConsoleInput& in) {
+  const String& upper = in.upper;
+  printHelp(upper.substring(5));
+  return true;
+}
+
+static bool cmdStatusQuery(const ConsoleInput&) {
+  printStatusSummary();
+  return true;
+}
+
+static bool cmdModeList(const ConsoleInput&) {
+  printModeList();
+  return true;
+}
+
+static bool cmdCivraw(const ConsoleInput& in) {
+  const String& upper = in.upper;
+  uint8_t cmd = 0;
+  uint8_t payload[32] = {0};
+  size_t payloadLen = 0;
+  const bool query = upper.startsWith("CIVRAW? ");
+  const int prefixLen = query ? 8 : 7;
+  if (currentProtocolType() != PROTO_CIV) {
+    Serial.println("CIVRAW -> CI-V profile required");
+    return true;
+  }
+  if (!parseCivRawArgs(upper.substring(prefixLen), cmd, payload, payloadLen, sizeof(payload))) {
+    Serial.println(query ? "CIVRAW? -> use: CIVRAW? 14 0A" : "CIVRAW -> use: CIVRAW 14 0A 00 26");
+    return true;
+  }
+  printCivRawTransaction(cmd, payload, payloadLen, query);
+  return true;
+}
+
+static bool cmdExperimentalQuery(const ConsoleInput&) {
+  Serial.print("EXPERIMENTAL ");
+  Serial.println(g_experimentalCaps ? "ON" : "OFF");
+  speakExperimentalState();
+  return true;
+}
+
+static bool cmdQuietQuery(const ConsoleInput&) {
+  Serial.print("QUIET ");
+  Serial.println(g_quiet ? "ON" : "OFF");
+  return true;
+}
+
+static bool cmdSpeechQuery(const ConsoleInput&) {
+  Serial.print("SPEECH ");
+  Serial.println(g_speechEnabled ? "ON" : "OFF");
+  return true;
+}
+
+static bool cmdBankQuery(const ConsoleInput&) {
+  Serial.print("BANK ");
+  Serial.println((int)uiGetBank());
+  if (g_speechEnabled) speakBankNumber();
+  return true;
+}
+
+static bool cmdProfileQuery(const ConsoleInput&) {
+  printActiveProfileDetails();
+  return true;
+}
+
+static bool cmdSlotsQuery(const ConsoleInput&) {
+  printProfileSlots();
+  return true;
+}
+
+static bool cmdListvoices(const ConsoleInput&) {
+  listVoices();
+  return true;
+}
+
+static bool cmdTuningspeechQuery(const ConsoleInput&) {
+  Serial.print("TUNINGSPEECH ");
+  Serial.println(g_tuningSpeakEnabled ? "ON" : "OFF");
+  speakTuningSpeechState();
+  return true;
+}
+
+static bool cmdVerboseQuery(const ConsoleInput&) {
+  Serial.print("VERBOSE ");
+  Serial.println(g_verboseSpeech ? "ON" : "OFF");
+  speakVerboseState();
+  return true;
+}
+
+static bool cmdVolumeQuery(const ConsoleInput&) {
+  Serial.print("VOLUME ");
+  Serial.println((int)g_volumeLevel);
+  if (g_speechEnabled) speakVolumeLevel(g_volumeLevel);
+  return true;
+}
+
+static bool cmdSpeedQuery(const ConsoleInput&) {
+  Serial.print("SPEED ");
+  Serial.println(speechSpeedName(g_speechSpeed));
+  speakSpeechSpeed();
+  return true;
+}
+
 
 static void printConnectionSettings(const char* prefix) {
   const ConnectionProfile& link = currentConnectionProfile();
@@ -1277,111 +1361,118 @@ static void printConnectionSettings(const char* prefix) {
   Serial.println();
 }
 
-static bool handleConsoleProfileCommands(const String& line, const String& upper) {
-  if (upper == "PROFILE RESET") {
-    resetCurrentConnection();
-    printConnectionSettings("OK PROFILE RESET  ");
-    speakProfileReset();
-    return true;
-  }
-  if (upper == "PROFILE RESET ALL") {
-    resetAllConnections();
-    printConnectionSettings("OK PROFILE RESET ALL  active: ");
-    speakProfileReset();
-    return true;
-  }
-  if (upper == "PROFILE NEXT") {
-    uint8_t next = adjacentProfileSlot(g_profileId, 1);
-    applyProfile(next);
-    Serial.print("OK PROFILE ");
-    Serial.println((int)next);
-    speakCurrentProfile();
-    return true;
-  }
-  if (upper == "PROFILE PREV") {
-    uint8_t prev = adjacentProfileSlot(g_profileId, -1);
-    applyProfile(prev);
-    Serial.print("OK PROFILE ");
-    Serial.println((int)prev);
-    speakCurrentProfile();
-    return true;
-  }
-  if (upper.startsWith("PROFILE ")) {
-    int slot = line.substring(8).toInt();
-    if (slot < 1 || slot > 255 || !profileForSlot((uint8_t)slot)) {
-      Serial.println("PROFILE -> invalid or empty slot");
-      speakError();
-      return true;
-    }
-    applyProfile((uint8_t)slot);
-    Serial.print("OK PROFILE ");
-    Serial.println(slot);
-    speakCurrentProfile();
-    return true;
-  }
-  if (upper.startsWith("BSTACK? ")) {
-    if (isFtdx10ConsoleProfile()) {
-      reportNotAvailable("BSTACK? -> hidden on FTDX10 (hamTRC internal, not Yaesu CAT)");
-      return true;
-    }
-    int reg = line.substring(8).toInt();
-    uint64_t hz = 0;
-    uint8_t bandCode = 0;
-    BandStackEntry entry;
-    if (reg < 1 || reg > 3) { Serial.println("BSTACK? -> invalid register (use 1..3)"); return true; }
-    if (!queryFrequency(hz, kCatReplyTimeoutMs) || !bandCodeFromFrequency(hz, bandCode)) { reportCommandFailure("BSTACK?", "no current band"); return true; }
-    if (!queryBandStackEntry(bandCode, (uint8_t)reg, entry, kCatReplyTimeoutMs)) { reportCommandFailure("BSTACK?", "no reply"); return true; }
-    Serial.print("BSTACK ");
-    Serial.print(bandLabelForCode(entry.bandCode));
-    Serial.print("M REG");
-    Serial.print((int)entry.registerCode);
-    Serial.print(": ");
-    Serial.print(hzToMHzString3(entry.freqHz));
-    Serial.print(" MHz ");
-    Serial.print(modeToString(entry.mode));
-    Serial.print(" FIL");
-    Serial.println((int)entry.filter);
-    if (g_speechEnabled) {
-      speakBandStackLabel((uint8_t)reg);
-      playSilenceMs(60);
-      speakDigitsAndPoint(hzToMHzString3(entry.freqHz));
-      speakModeName(entry.mode);
-    }
-    return true;
-  }
-  if (upper.startsWith("BSTACK ")) {
-    if (isFtdx10ConsoleProfile()) {
-      reportNotAvailable("BSTACK -> hidden on FTDX10 (hamTRC internal, not Yaesu CAT)");
-      return true;
-    }
-    int reg = line.substring(7).toInt();
-    uint64_t hz = 0;
-    uint8_t bandCode = 0;
-    BandStackEntry entry;
-    if (reg < 1 || reg > 3) { Serial.println("BSTACK -> invalid register (use 1..3)"); return true; }
-    if (!queryFrequency(hz, kCatReplyTimeoutMs) || !bandCodeFromFrequency(hz, bandCode)) { reportCommandFailure("BSTACK", "no current band"); return true; }
-    if (!queryBandStackEntry(bandCode, (uint8_t)reg, entry, kCatReplyTimeoutMs)) { reportCommandFailure("BSTACK", "no reply"); return true; }
-    if (!applyFrequencyAndTrack(entry.freqHz, true) || !applyModeAndTrack(entry.mode, entry.filter)) { reportCommandFailure("BSTACK", "failed"); return true; }
-    Serial.print("BSTACK ");
-    Serial.print(bandLabelForCode(entry.bandCode));
-    Serial.print("M REG");
-    Serial.print((int)entry.registerCode);
-    Serial.print(": ");
-    Serial.print(hzToMHzString3(entry.freqHz));
-    Serial.print(" MHz ");
-    Serial.print(modeToString(entry.mode));
-    Serial.print(" FIL");
-    Serial.println((int)entry.filter);
-    if (g_speechEnabled) {
-      speakBandStackLabel((uint8_t)reg);
-      playSilenceMs(60);
-      speakDigitsAndPoint(hzToMHzString3(entry.freqHz));
-      speakModeName(entry.mode);
-    }
-    return true;
-  }
-  return false;
+static bool cmdProfileReset(const ConsoleInput&) {
+  resetCurrentConnection();
+  printConnectionSettings("OK PROFILE RESET  ");
+  speakProfileReset();
+  return true;
 }
+
+static bool cmdProfileResetAll(const ConsoleInput&) {
+  resetAllConnections();
+  printConnectionSettings("OK PROFILE RESET ALL  active: ");
+  speakProfileReset();
+  return true;
+}
+
+static bool cmdProfileNext(const ConsoleInput&) {
+  uint8_t next = adjacentProfileSlot(g_profileId, 1);
+  applyProfile(next);
+  Serial.print("OK PROFILE ");
+  Serial.println((int)next);
+  speakCurrentProfile();
+  return true;
+}
+
+static bool cmdProfilePrev(const ConsoleInput&) {
+  uint8_t prev = adjacentProfileSlot(g_profileId, -1);
+  applyProfile(prev);
+  Serial.print("OK PROFILE ");
+  Serial.println((int)prev);
+  speakCurrentProfile();
+  return true;
+}
+
+static bool cmdProfileArg(const ConsoleInput& in) {
+  const String& line = in.line;
+  int slot = line.substring(8).toInt();
+  if (slot < 1 || slot > 255 || !profileForSlot((uint8_t)slot)) {
+    Serial.println("PROFILE -> invalid or empty slot");
+    speakError();
+    return true;
+  }
+  applyProfile((uint8_t)slot);
+  Serial.print("OK PROFILE ");
+  Serial.println(slot);
+  speakCurrentProfile();
+  return true;
+}
+
+static bool cmdBstackQueryArg(const ConsoleInput& in) {
+  const String& line = in.line;
+  if (isFtdx10ConsoleProfile()) {
+    reportNotAvailable("BSTACK? -> hidden on FTDX10 (hamTRC internal, not Yaesu CAT)");
+    return true;
+  }
+  int reg = line.substring(8).toInt();
+  uint64_t hz = 0;
+  uint8_t bandCode = 0;
+  BandStackEntry entry;
+  if (reg < 1 || reg > 3) { Serial.println("BSTACK? -> invalid register (use 1..3)"); return true; }
+  if (!queryFrequency(hz, kCatReplyTimeoutMs) || !bandCodeFromFrequency(hz, bandCode)) { reportCommandFailure("BSTACK?", "no current band"); return true; }
+  if (!queryBandStackEntry(bandCode, (uint8_t)reg, entry, kCatReplyTimeoutMs)) { reportCommandFailure("BSTACK?", "no reply"); return true; }
+  Serial.print("BSTACK ");
+  Serial.print(bandLabelForCode(entry.bandCode));
+  Serial.print("M REG");
+  Serial.print((int)entry.registerCode);
+  Serial.print(": ");
+  Serial.print(hzToMHzString3(entry.freqHz));
+  Serial.print(" MHz ");
+  Serial.print(modeToString(entry.mode));
+  Serial.print(" FIL");
+  Serial.println((int)entry.filter);
+  if (g_speechEnabled) {
+    speakBandStackLabel((uint8_t)reg);
+    playSilenceMs(60);
+    speakDigitsAndPoint(hzToMHzString3(entry.freqHz));
+    speakModeName(entry.mode);
+  }
+  return true;
+}
+
+static bool cmdBstackArg(const ConsoleInput& in) {
+  const String& line = in.line;
+  if (isFtdx10ConsoleProfile()) {
+    reportNotAvailable("BSTACK -> hidden on FTDX10 (hamTRC internal, not Yaesu CAT)");
+    return true;
+  }
+  int reg = line.substring(7).toInt();
+  uint64_t hz = 0;
+  uint8_t bandCode = 0;
+  BandStackEntry entry;
+  if (reg < 1 || reg > 3) { Serial.println("BSTACK -> invalid register (use 1..3)"); return true; }
+  if (!queryFrequency(hz, kCatReplyTimeoutMs) || !bandCodeFromFrequency(hz, bandCode)) { reportCommandFailure("BSTACK", "no current band"); return true; }
+  if (!queryBandStackEntry(bandCode, (uint8_t)reg, entry, kCatReplyTimeoutMs)) { reportCommandFailure("BSTACK", "no reply"); return true; }
+  if (!applyFrequencyAndTrack(entry.freqHz, true) || !applyModeAndTrack(entry.mode, entry.filter)) { reportCommandFailure("BSTACK", "failed"); return true; }
+  Serial.print("BSTACK ");
+  Serial.print(bandLabelForCode(entry.bandCode));
+  Serial.print("M REG");
+  Serial.print((int)entry.registerCode);
+  Serial.print(": ");
+  Serial.print(hzToMHzString3(entry.freqHz));
+  Serial.print(" MHz ");
+  Serial.print(modeToString(entry.mode));
+  Serial.print(" FIL");
+  Serial.println((int)entry.filter);
+  if (g_speechEnabled) {
+    speakBandStackLabel((uint8_t)reg);
+    playSilenceMs(60);
+    speakDigitsAndPoint(hzToMHzString3(entry.freqHz));
+    speakModeName(entry.mode);
+  }
+  return true;
+}
+
 
 static void printCivAddress(const char* prefix, uint8_t addr) {
   char hex[3] = "";
@@ -1441,97 +1532,142 @@ static bool handleConsoleConnectionCommands(const String& line, const String& up
   return true;
 }
 
-static bool handleConsoleToggleCommands(const String& line, const String& upper) {
-  if (upper == "EXPERIMENTAL ON" || upper == "EXPERIMENTAL OFF" || upper == "EXPERIMENTAL TOGGLE") {
-    if (upper == "EXPERIMENTAL TOGGLE") setExperimentalCaps(!g_experimentalCaps);
-    else setExperimentalCaps(upper == "EXPERIMENTAL ON");
-    Serial.println(g_experimentalCaps ? "OK EXPERIMENTAL ON  (all caps on until OFF or restart)" : "OK EXPERIMENTAL OFF");
-    speakExperimentalState();
-    return true;
-  }
-  if (upper == "QUIET ON") { g_quiet = true; Serial.println("OK QUIET ON"); return true; }
-  if (upper == "QUIET OFF") { g_quiet = false; Serial.println("OK QUIET OFF"); return true; }
-  if (upper == "SPEECH ON") { g_speechEnabled = true; Serial.println("OK SPEECH ON"); return true; }
-  if (upper == "SPEECH OFF") { g_speechEnabled = false; Serial.println("OK SPEECH OFF"); return true; }
-  if (upper == "TUNINGSPEECH ON") {
-    setTuningSpeechEnabled(true);
-    Serial.println("OK TUNINGSPEECH ON");
-    speakTuningSpeechState();
-    return true;
-  }
-  if (upper == "TUNINGSPEECH OFF") {
-    setTuningSpeechEnabled(false);
-    Serial.println("OK TUNINGSPEECH OFF");
-    speakTuningSpeechState();
-    return true;
-  }
-  if (upper == "TUNINGSPEECH TOGGLE") {
-    setTuningSpeechEnabled(!g_tuningSpeakEnabled);
-    Serial.println(g_tuningSpeakEnabled ? "OK TUNINGSPEECH ON" : "OK TUNINGSPEECH OFF");
-    speakTuningSpeechState();
-    return true;
-  }
-  if (upper == "VERBOSE ON" || upper == "VERBOSE OFF" || upper == "VERBOSE TOGGLE") {
-    if (upper == "VERBOSE TOGGLE") setVerboseSpeech(!g_verboseSpeech);
-    else setVerboseSpeech(upper == "VERBOSE ON");
-    Serial.println(g_verboseSpeech ? "OK VERBOSE ON" : "OK VERBOSE OFF");
-    speakVerboseState();
-    return true;
-  }
-  if (upper.startsWith("SPEED ")) {
-    SpeechSpeed speed;
-    if (!parseSpeechSpeed(upper.substring(6), speed)) {
-      Serial.println("SPEED -> invalid (use SLOW, NORMAL or FAST)");
-      speakError();
-      return true;
-    }
-    applySpeechSpeed(speed);
-    saveSpeechSpeedToNvs((uint8_t)speed);
-    Serial.print("OK SPEED ");
-    Serial.println(speechSpeedName(speed));
-    speakSpeechSpeed();
-    speakValueOk();
-    return true;
-  }
-  if (upper.startsWith("VOLUME STEP")) {
-    int32_t step = 0;
-    if (!parseStepArg(line, upper, "VOLUME STEP ", step)) {
-      Serial.println("VOLUME STEP -> use a signed step, e.g. VOLUME STEP -1");
-      return true;
-    }
-    const uint8_t lvl = (uint8_t)clampInt32((int32_t)g_volumeLevel + step, 1, 9);
-    applyVolumeLevel(lvl);
-    saveVolumeToNvs(lvl);
-    Serial.print("OK VOLUME ");
-    Serial.println((int)lvl);
-    if (g_speechEnabled) {
-      speakVolumeLevel(lvl);
-      speakValueOk();
-    }
-    return true;
-  }
-  if (upper.startsWith("VOLUME ")) {
-    int lvl = line.substring(7).toInt();
-    if (lvl < 1 || lvl > 9) {
-      Serial.println("VOLUME -> invalid (use 1..9)");
-      speakError();
-      return true;
-    }
-    applyVolumeLevel((uint8_t)lvl);
-    saveVolumeToNvs((uint8_t)lvl);
-    Serial.print("OK VOLUME ");
-    Serial.println(lvl);
-    if (g_speechEnabled) {
-      speakVolumeLevel((uint8_t)lvl);
-      speakValueOk();
-    }
-    return true;
-  }
-  if (upper.startsWith("VOICE ")) { playNamedVoice(line.substring(6)); return true; }
-  if (upper == "TEST") { voiceTest(); return true; }
-  if (upper.startsWith("SAY ")) { if (g_speechEnabled) speakDigitsAndPoint(line.substring(4)); return true; }
-  return false;
+static bool cmdExperimentalSet(const ConsoleInput& in) {
+  const String& upper = in.upper;
+  if (upper == "EXPERIMENTAL TOGGLE") setExperimentalCaps(!g_experimentalCaps);
+  else setExperimentalCaps(upper == "EXPERIMENTAL ON");
+  Serial.println(g_experimentalCaps ? "OK EXPERIMENTAL ON  (all caps on until OFF or restart)" : "OK EXPERIMENTAL OFF");
+  speakExperimentalState();
+  return true;
 }
+
+static bool cmdQuietOn(const ConsoleInput&) {
+  g_quiet = true;
+  Serial.println("OK QUIET ON");
+  return true;
+}
+
+static bool cmdQuietOff(const ConsoleInput&) {
+  g_quiet = false;
+  Serial.println("OK QUIET OFF");
+  return true;
+}
+
+static bool cmdSpeechOn(const ConsoleInput&) {
+  g_speechEnabled = true;
+  Serial.println("OK SPEECH ON");
+  return true;
+}
+
+static bool cmdSpeechOff(const ConsoleInput&) {
+  g_speechEnabled = false;
+  Serial.println("OK SPEECH OFF");
+  return true;
+}
+
+static bool cmdTuningspeechOn(const ConsoleInput&) {
+  setTuningSpeechEnabled(true);
+  Serial.println("OK TUNINGSPEECH ON");
+  speakTuningSpeechState();
+  return true;
+}
+
+static bool cmdTuningspeechOff(const ConsoleInput&) {
+  setTuningSpeechEnabled(false);
+  Serial.println("OK TUNINGSPEECH OFF");
+  speakTuningSpeechState();
+  return true;
+}
+
+static bool cmdTuningspeechToggle(const ConsoleInput&) {
+  setTuningSpeechEnabled(!g_tuningSpeakEnabled);
+  Serial.println(g_tuningSpeakEnabled ? "OK TUNINGSPEECH ON" : "OK TUNINGSPEECH OFF");
+  speakTuningSpeechState();
+  return true;
+}
+
+static bool cmdVerboseSet(const ConsoleInput& in) {
+  const String& upper = in.upper;
+  if (upper == "VERBOSE TOGGLE") setVerboseSpeech(!g_verboseSpeech);
+  else setVerboseSpeech(upper == "VERBOSE ON");
+  Serial.println(g_verboseSpeech ? "OK VERBOSE ON" : "OK VERBOSE OFF");
+  speakVerboseState();
+  return true;
+}
+
+static bool cmdSpeedArg(const ConsoleInput& in) {
+  const String& upper = in.upper;
+  SpeechSpeed speed;
+  if (!parseSpeechSpeed(upper.substring(6), speed)) {
+    Serial.println("SPEED -> invalid (use SLOW, NORMAL or FAST)");
+    speakError();
+    return true;
+  }
+  applySpeechSpeed(speed);
+  saveSpeechSpeedToNvs((uint8_t)speed);
+  Serial.print("OK SPEED ");
+  Serial.println(speechSpeedName(speed));
+  speakSpeechSpeed();
+  speakValueOk();
+  return true;
+}
+
+static bool cmdVolumeStep(const ConsoleInput& in) {
+  const String& line = in.line;
+  const String& upper = in.upper;
+  int32_t step = 0;
+  if (!parseStepArg(line, upper, "VOLUME STEP ", step)) {
+    Serial.println("VOLUME STEP -> use a signed step, e.g. VOLUME STEP -1");
+    return true;
+  }
+  const uint8_t lvl = (uint8_t)clampInt32((int32_t)g_volumeLevel + step, 1, 9);
+  applyVolumeLevel(lvl);
+  saveVolumeToNvs(lvl);
+  Serial.print("OK VOLUME ");
+  Serial.println((int)lvl);
+  if (g_speechEnabled) {
+    speakVolumeLevel(lvl);
+    speakValueOk();
+  }
+  return true;
+}
+
+static bool cmdVolumeArg(const ConsoleInput& in) {
+  const String& line = in.line;
+  int lvl = line.substring(7).toInt();
+  if (lvl < 1 || lvl > 9) {
+    Serial.println("VOLUME -> invalid (use 1..9)");
+    speakError();
+    return true;
+  }
+  applyVolumeLevel((uint8_t)lvl);
+  saveVolumeToNvs((uint8_t)lvl);
+  Serial.print("OK VOLUME ");
+  Serial.println(lvl);
+  if (g_speechEnabled) {
+    speakVolumeLevel((uint8_t)lvl);
+    speakValueOk();
+  }
+  return true;
+}
+
+static bool cmdVoiceArg(const ConsoleInput& in) {
+  const String& line = in.line;
+  playNamedVoice(line.substring(6));
+  return true;
+}
+
+static bool cmdTest(const ConsoleInput&) {
+  voiceTest();
+  return true;
+}
+
+static bool cmdSayArg(const ConsoleInput& in) {
+  const String& line = in.line;
+  if (g_speechEnabled) speakDigitsAndPoint(line.substring(4));
+  return true;
+}
+
 
 // SWR? on every radio: "SWR: 1.5  (raw 48)", the raw answer kept for tuning a radio's scale.
 // Returns the SWR as spoken, "1.5".
@@ -1882,9 +2018,8 @@ static bool handleConsoleCwSwitches(const String& upper) {
 }
 
 // NRLEVEL and NBLEVEL on the Yaesu ASCII radios, in their steps: ? | <n> | STEP <+-n>. CI-V has
-// its own in percent (handleConsoleRadioCommands), the FT-857/897 its menus.
+// its own in percent (NRLEVEL, NBLEVEL commands), the FT-857/897 its menus.
 static bool handleConsoleYaesuRxLevels(const String& line, const String& upper) {
-  if (currentProtocolType() != PROTO_YAESU_FTDX_ASCII) return false;
   for (const RxLevel level : {RxLevel::Nr, RxLevel::Nb}) {
     const String name = level == RxLevel::Nr ? "NRLEVEL" : "NBLEVEL";
     uint16_t value = 0;
@@ -1915,9 +2050,8 @@ static bool handleConsoleYaesuRxLevels(const String& line, const String& upper) 
 }
 
 // CTCSS? | CTCSS <Hz> and RPT? | RPT SIMPLEX | PLUS | MINUS on the CAT radios; the FT-8x7 has
-// its own (handleConsoleYaesuFt8x7Commands, Bank 6). TONE and TONEDIR are shared.
+// its own (the FT-8x7 CTCSS and RPT commands, Bank 6). TONE and TONEDIR are shared.
 static bool handleConsoleCatTone(const String& line, const String& upper) {
-  if (isCurrentYaesuFt8x7()) return false;
   uint16_t tenths = 0;
   RptShift shift = RptShift::Simplex;
   if (upper == "CTCSS?") return replyFeature(ctcssToneQuery(tenths), "CTCSS?", tenths, ctcssText, speakCtcss);
@@ -1947,7 +2081,6 @@ static bool handleConsoleCatTone(const String& line, const String& upper) {
 // where the radio has it. The FT-8x7 keeps its own (handleConsoleFt8x7Meters,
 // handleConsoleFt8x7LevelSet).
 static bool handleConsoleCwLevels(const String& line, const String& upper) {
-  if (isCurrentYaesuFt8x7()) return false;
   uint8_t percent = 0;
   if (upper == "ALC?") return replyFeature(alcQuery(percent), "ALC?", percent, alcText, speakAlc);
   for (const CwLevel level : {CwLevel::Speed, CwLevel::Pitch, CwLevel::Delay}) {
@@ -2170,973 +2303,1022 @@ static bool handleConsoleFt8x7MicEqSet(const String& upper) {
   return true;
 }
 
-static bool handleConsoleYaesuFt8x7Commands(const String& line, const String& upper) {
-  if (!isCurrentYaesuFt8x7()) return false;
-  if (handleConsoleFt8x7Meters(upper)) return true;
-  if (handleConsoleFt8x7Settings(upper)) return true;
-  if (handleConsoleFt8x7LevelSet(line, upper)) return true;
-  if (handleConsoleFt8x7FlagSet(upper)) return true;
-  if (handleConsoleFt817AntennaSet(upper)) return true;
-  if (handleConsoleFt8x7RfPowerSet(upper)) return true;
-  if (handleConsoleFt8x7MicEqSet(upper)) return true;
-  if (handleConsoleFt8x7CwBfoSet(upper)) return true;
+static bool cmdFt8x7YallQuery(const ConsoleInput&) {
+  Serial.println("[YAESU FT8X7]");
+  Serial.print("  MODEL: ");
+  Serial.println(radioModelName(currentRadioModel()));
+  const bool isFt817 = currentIsFt817Family();
+  const bool isFt857Family = currentIsFt857Family();
 
-  if (upper == "YALL?") {
-    Serial.println("[YAESU FT8X7]");
-    Serial.print("  MODEL: ");
-    Serial.println(radioModelName(currentRadioModel()));
-    const bool isFt817 = currentIsFt817Family();
-    const bool isFt857Family = currentIsFt857Family();
-
-    uint64_t hz = 0;
-    if (queryFrequency(hz, kCatReplyTimeoutMs)) {
-      Serial.print("  FREQ: ");
-      Serial.print(hzToMHzString3(hz));
-      Serial.println(" MHz");
-    } else {
-      Serial.println("  FREQ: no reply");
-    }
-
-    uint8_t mode = 0xFF;
-    if (queryMode(mode, kCatReplyTimeoutMs)) {
-      Serial.print("  MODE: ");
-      Serial.println(modeToString(mode));
-    } else {
-      Serial.println("  MODE: no reply");
-    }
-
-    int32_t raw = 0;
-    if (yaesuCatQuerySMeterRaw(currentProfile(), raw, kCatReplyTimeoutMs)) {
-      Serial.print("  SM: ");
-      Serial.println(raw);
-    } else {
-      Serial.println("  SM: no reply");
-    }
-    if (yaesuCatQueryPoMeterRaw(currentProfile(), raw, kCatReplyTimeoutMs)) {
-      Serial.print("  PO: ");
-      Serial.println(raw);
-    } else {
-      Serial.println("  PO: no reply");
-    }
-    if (yaesuCatQuerySWRRaw(currentProfile(), raw, kCatReplyTimeoutMs)) {
-      Serial.print("  SWR: ");
-      Serial.println(raw);
-    } else {
-      Serial.println("  SWR: no reply");
-    }
-    if (yaesuCatQueryAlcRaw(raw, kCatReplyTimeoutMs)) {
-      Serial.print("  ALC: ");
-      Serial.println(raw);
-    } else {
-      Serial.println("  ALC: no reply");
-    }
-    if (isFt817) {
-      if (yaesuCatQueryVolumeRaw(raw, kCatReplyTimeoutMs)) {
-        Serial.print("  VOL: ");
-        Serial.println(raw);
-      } else {
-        Serial.println("  VOL: no reply");
-      }
-    } else if (isFt857Family) {
-      Serial.println("  VOL: unsupported on verified FT-857/897 path");
-    } else {
-      Serial.println("  VOL: model unknown");
-    }
-    if (isFt817) {
-      if (yaesuCatQuerySquelchRaw(raw, kCatReplyTimeoutMs)) {
-        Serial.print("  SQL: ");
-        Serial.println(raw);
-      } else {
-        Serial.println("  SQL: no reply");
-      }
-    } else if (isFt857Family) {
-      Serial.println("  SQL: unsupported on verified FT-857/897 path");
-    } else {
-      Serial.println("  SQL: model unknown");
-    }
-
-    if (isFt817 || isFt857Family) {
-      uint8_t status = 0;
-      if (yaesuCatQueryTxStatusRaw(status, kCatReplyTimeoutMs)) {
-        Serial.print("  STATUS: 0x");
-        if (status < 0x10) Serial.print('0');
-        Serial.println(status, HEX);
-      } else {
-        Serial.println("  STATUS: no reply");
-      }
-    } else {
-      Serial.println("  STATUS: model unknown");
-    }
-    return true;
-  }
-
-  if (upper == "YVAR?") {
-    Serial.print("YVAR: ");
-    Serial.println(radioModelName(currentRadioModel()));
-    if (currentIsFt817Family()) {
-      Serial.println("  Tone/DCS family: FT-817 style (simple Tone/DCS layout)");
-    } else if (currentIsFt857Family()) {
-      Serial.println("  Tone/DCS family: FT-857/897 style (separate TX/RX Tone/DCS layout)");
-    } else {
-      Serial.println("  Tone/DCS family: unknown model");
-    }
-    return true;
-  }
-
-  if (upper.startsWith("YTMODE ")) {
-    String arg = line.substring(7);
-    arg.trim();
-    String modeName = arg;
-    modeName.toUpperCase();
-    uint8_t modeByte = 0;
-    bool known = true;
-    if (modeName == "DCS") modeByte = 0x0A;
-    else if (modeName == "DCSDEC" || modeName == "DCS_DEC" || modeName == "DCS-DEC") modeByte = 0x0B;
-    else if (modeName == "DCSENC" || modeName == "DCS_ENC" || modeName == "DCS-ENC") modeByte = 0x0C;
-    else if (modeName == "CTCSS") modeByte = 0x2A;
-    else if (modeName == "CTCSSDEC" || modeName == "CTCSS_DEC" || modeName == "CTCSS-DEC") modeByte = 0x3A;
-    else if (modeName == "CTCSSENC" || modeName == "CTCSS_ENC" || modeName == "CTCSS-ENC" || modeName == "ENCODER") modeByte = 0x4A;
-    else if (modeName == "OFF") modeByte = 0x8A;
-    else known = parseHexByteString(arg, modeByte);
-    if (!known) {
-      Serial.println("YTMODE -> use DCS, DCSDEC, DCSENC, CTCSS, CTCSSDEC, CTCSSENC, OFF, or hex byte");
-      return true;
-    }
-    if (currentIsFt817Family()) {
-      if (!(modeByte == 0x0A || modeByte == 0x2A || modeByte == 0x4A || modeByte == 0x8A)) {
-        Serial.println("YTMODE -> mode not documented for the FT-817");
-        return true;
-      }
-    } else if (currentIsFt857Family()) {
-      if (!(modeByte == 0x0A || modeByte == 0x0B || modeByte == 0x0C || modeByte == 0x2A || modeByte == 0x3A || modeByte == 0x4A || modeByte == 0x8A)) {
-        Serial.println("YTMODE -> mode not documented for the FT-857/897");
-        return true;
-      }
-    } else {
-      Serial.println("YTMODE -> unknown FT-8x7 model");
-      return true;
-    }
-    // The FT-817/818 keeps the tone mode per band: remember the band it is set on.
-    uint64_t hz = 0;
-    if (currentIsFt817Family() && !queryFrequency(hz, kCatReplyTimeoutMs)) hz = 0;  // not known
-    yaesuCatSetToneDcsModeRaw(modeByte, hz);
-    Serial.print("YTMODE 0x");
-    if (modeByte < 0x10) Serial.print('0');
-    Serial.println(modeByte, HEX);
-    return true;
-  }
-
-  if (upper.startsWith("YTONE ")) {
-    uint8_t data[4] = {0};
-    String arg = line.substring(6);
-    bool ok = false;
-    if (currentIsFt817Family()) {
-      uint8_t pair[2] = {0};
-      ok = parseHexNybbleString(arg, pair, 2);
-      data[0] = pair[0];
-      data[1] = pair[1];
-    } else if (currentIsFt857Family()) {
-      ok = parseHexNybbleString(arg, data, 4);
-    }
-    if (!ok) {
-      if (currentIsFt817Family()) Serial.println("YTONE -> FT-817 expects 4 hex digits, e.g. 0885");
-      else Serial.println("YTONE -> FT-857/897 expects 8 hex digits, e.g. 08851000");
-      return true;
-    }
-    yaesuCatSetCtcssToneRaw(data);
-    Serial.print("YTONE RAW: ");
-    const uint8_t frame[5] = {data[0], data[1], data[2], data[3], 0x0B};
-    yaesuCatPrintFrame(frame);
-    Serial.println();
-    return true;
-  }
-
-  if (upper == "CTCSS?") {
-    const uint16_t toneTenths =
-        live.ctcssValid ? live.ctcssTenths : currentProfile().ft8x7Bank6.ctcssDefaultTenths;
-    char label[12] = "";
-    formatCtcssTenthsLabel(toneTenths, label, sizeof(label));
-    Serial.print("CTCSS ");
-    Serial.print(label);
-    Serial.println(live.ctcssValid ? " Hz (last set)" : " Hz (profile default)");
-    if (g_speechEnabled) {
-      speakLabel("ctcss");
-      speakDigitsAndPoint(label);
-    }
-    return true;
-  }
-  if (upper.startsWith("CTCSS ")) {
-    const float hz = line.substring(6).toFloat();
-    const uint16_t toneTenths = (uint16_t)(hz * 10.0f + 0.5f);
-    if (!yaesuCtcssTenthsValid(toneTenths)) {
-      Serial.println("CTCSS -> invalid (use a standard tone in Hz, e.g. 88.5)");
-      return true;
-    }
-    if (!yaesuCatSetCtcssTenths(toneTenths)) { reportCommandFailure("CTCSS", "failed"); return true; }
-    char label[12] = "";
-    formatCtcssTenthsLabel(toneTenths, label, sizeof(label));
-    Serial.print("CTCSS ");
-    Serial.print(label);
-    Serial.println(" Hz");
-    if (g_speechEnabled) {
-      speakLabel("ctcss");
-      speakDigitsAndPoint(label);
-    }
-    return true;
-  }
-  if (upper == "DCS?") {
-    const uint16_t dcsCode = live.dcsValid ? live.dcsCode : currentProfile().ft8x7Bank6.dcsDefaultCode;
-    char label[8] = "";
-    snprintf(label, sizeof(label), "%03u", (unsigned)dcsCode);
-    Serial.print("DCS ");
-    Serial.print(label);
-    Serial.println(live.dcsValid ? " (last set)" : " (profile default)");
-    if (g_speechEnabled) {
-      speakLabel("dcs");
-      speakDigitsAndPoint(label);
-    }
-    return true;
-  }
-  if (upper.startsWith("DCS ")) {
-    const uint16_t dcsCode = (uint16_t)line.substring(4).toInt();
-    if (!yaesuDcsCodeValid(dcsCode)) {
-      Serial.println("DCS -> invalid (use a standard code, e.g. 023)");
-      return true;
-    }
-    if (!yaesuCatSetDcsCode(dcsCode)) { reportCommandFailure("DCS", "failed"); return true; }
-    char label[8] = "";
-    snprintf(label, sizeof(label), "%03u", (unsigned)dcsCode);
-    Serial.print("DCS ");
-    Serial.println(label);
-    if (g_speechEnabled) {
-      speakLabel("dcs");
-      speakDigitsAndPoint(label);
-    }
-    return true;
-  }
-  // The FT-817 cannot report the active VFO; this corrects the local tracking.
-  if (upper == "VFO SYNC A" || upper == "VFO SYNC B") {
-    const bool vfoA = upper == "VFO SYNC A";
-    rememberActiveVfo(vfoA);
-    Serial.println(vfoA ? "SYNC VFOA" : "SYNC VFOB");
-    if (g_speechEnabled) {
-      speakToken("sync");
-      playSilenceMs(60);
-      speakVfoLabel(vfoA ? 'A' : 'B');
-    }
-    return true;
-  }
-
-  if (upper.startsWith("YDCS ")) {
-    uint8_t data[4] = {0};
-    String arg = line.substring(5);
-    bool ok = false;
-    if (currentIsFt817Family()) {
-      uint8_t pair[2] = {0};
-      ok = parseHexNybbleString(arg, pair, 2);
-      data[0] = pair[0];
-      data[1] = pair[1];
-    } else if (currentIsFt857Family()) {
-      ok = parseHexNybbleString(arg, data, 4);
-    }
-    if (!ok) {
-      if (currentIsFt817Family()) Serial.println("YDCS -> FT-817 expects 4 hex digits, e.g. 0023");
-      else Serial.println("YDCS -> FT-857/897 expects 8 hex digits, e.g. 00230371");
-      return true;
-    }
-    yaesuCatSetDcsCodeRaw(data);
-    Serial.print("YDCS RAW: ");
-    const uint8_t frame[5] = {data[0], data[1], data[2], data[3], 0x0C};
-    yaesuCatPrintFrame(frame);
-    Serial.println();
-    return true;
-  }
-
-  if (upper == "YPOWER ON" || upper == "YPOWER OFF") {
-    if (!currentIsFt817Family()) {
-      Serial.println("YPOWER -> documented only for the FT-817/818");
-      return true;
-    }
-    const bool on = (upper == "YPOWER ON");
-    yaesuCatSetPowerDocumentedRaw(on);
-    Serial.println(on ? "YPOWER ON" : "YPOWER OFF");
-    return true;
-  }
-
-  if (upper == "YRPT MINUS" || upper == "YRPT PLUS" || upper == "YRPT SIMPLEX") {
-    uint8_t shiftByte = 0x89;
-    if (upper == "YRPT MINUS") shiftByte = 0x09;
-    else if (upper == "YRPT PLUS") shiftByte = 0x49;
-    yaesuCatSetRepeaterShiftRaw(shiftByte);
-    Serial.print("YRPT RAW: ");
-    const uint8_t frame[5] = {shiftByte, 0x00, 0x00, 0x00, 0x09};
-    yaesuCatPrintFrame(frame);
-    Serial.println();
-    return true;
-  }
-
-  if (upper.startsWith("YRPTSHIFT ")) {
-    String arg = line.substring(10);
-    arg.trim();
-    char* endPtr = nullptr;
-    const double mhz = strtod(arg.c_str(), &endPtr);
-    if (!arg.length() || *endPtr != '\0' || mhz < 0.0) {
-      Serial.println("YRPTSHIFT -> use MHz, e.g. 0, 0.600 or 5.000");
-      return true;
-    }
-    uint64_t hz = (uint64_t)(mhz * 1000000.0 + 0.5);
-    yaesuCatSetRepeaterOffsetHzRaw(hz);
-    uint8_t frame[5] = {0x00, 0x00, 0x00, 0x00, 0xF9};
-    yaesuCatEncodeFreqHz(hz, frame);
-    Serial.print("YRPTSHIFT RAW: ");
-    yaesuCatPrintFrame(frame);
-    Serial.print("  (");
+  uint64_t hz = 0;
+  if (queryFrequency(hz, kCatReplyTimeoutMs)) {
+    Serial.print("  FREQ: ");
     Serial.print(hzToMHzString3(hz));
-    Serial.println(" MHz)");
-    return true;
+    Serial.println(" MHz");
+  } else {
+    Serial.println("  FREQ: no reply");
   }
 
-  if (upper == "YLOCKRAW ON" || upper == "YLOCKRAW OFF") {
-    const bool on = (upper == "YLOCKRAW ON");
-    yaesuCatSetLockDocumentedRaw(on);
-    rememberDialLockState(on);
-    Serial.println(on ? "YLOCKRAW ON -> sent documented FT8x7 raw bytes 00 00 00 00 00"
-                      : "YLOCKRAW OFF -> sent documented FT8x7 raw bytes 00 00 00 00 80");
-    return true;
+  uint8_t mode = 0xFF;
+  if (queryMode(mode, kCatReplyTimeoutMs)) {
+    Serial.print("  MODE: ");
+    Serial.println(modeToString(mode));
+  } else {
+    Serial.println("  MODE: no reply");
   }
 
-  if (upper == "YMODEBYTE?") {
-    uint8_t modeByte = 0;
-    if (!yaesuCatQueryModeRawByte(modeByte, kCatReplyTimeoutMs)) {
-      reportCommandFailure("YMODEBYTE?", "no reply");
-      return true;
-    }
-    Serial.print("YMODEBYTE: 0x");
-    if (modeByte < 0x10) Serial.print('0');
-    Serial.println(modeByte, HEX);
-    return true;
-  }
-
-  if (upper.startsWith("YSETMODE ")) {
-    uint8_t modeByte = 0;
-    if (!parseHexByteString(line.substring(9), modeByte)) {
-      Serial.println("YSETMODE -> use hex byte, e.g. 08, 88, 0A, 0C");
-      return true;
-    }
-    const bool ft817Debug = currentIsFt817Family();
-    const Ft817DebugPollingHold pollingHold(ft817Debug);
-    if (ft817Debug) {
-      const uint8_t cmd[5] = {modeByte, 0x00, 0x00, 0x00, 0x07};
-      Serial.print("YSETMODE CMD: ");
-      yaesuCatPrintFrame(cmd);
-      Serial.println();
-      probeYaesuFt817ModeTxRx("YSETMODE BEFORE");
-    }
-    yaesuCatSetModeRawByte(modeByte);
-    Serial.print("YSETMODE 0x");
-    if (modeByte < 0x10) Serial.print('0');
-    Serial.println(modeByte, HEX);
-    if (ft817Debug) {
-      delay(320);
-      probeYaesuFt817ModeTxRx("YSETMODE AFTER");
-    }
-    return true;
-  }
-
-  if (upper.startsWith("YSETMODEQ ")) {
-    uint8_t modeByte = 0;
-    if (!parseHexByteString(line.substring(10), modeByte)) {
-      Serial.println("YSETMODEQ -> use hex byte, e.g. 08, 04, 02");
-      return true;
-    }
-    const bool ft817Quiet = currentIsFt817Family();
-    const Ft817DebugPollingHold pollingHold(ft817Quiet);
-    yaesuCatFlushInput();
-    delay(120);
-    yaesuCatSetModeRawByte(modeByte);
-    Serial.print("YSETMODEQ 0x");
-    if (modeByte < 0x10) Serial.print('0');
-    Serial.println(modeByte, HEX);
-    Serial.println("  quiet wait...");
-    delay(ft817Quiet ? 1400 : 600);
-    return true;
-  }
-
-  if (upper == "YFMCTX?") {
-    if (!currentIsFt817Family()) {
-      Serial.println("YFMCTX? -> FT-817 only");
-      return true;
-    }
-    printYaesuFt817FmContext();
-    return true;
-  }
-
-  if (upper == "YTRACE ON" || upper == "YTRACE OFF") {
-    g_yaesuCatTrace = (upper == "YTRACE ON");
-    Serial.println(g_yaesuCatTrace ? "YTRACE ON" : "YTRACE OFF");
-    return true;
-  }
-  if (upper.startsWith("YSNIFF")) {
-    uint32_t windowMs = 1000;
-    String arg = line.substring(6);
-    arg.trim();
-    if (arg.length()) windowMs = (uint32_t)constrain(arg.toInt(), 1, 10000);
-    bool savedTrace = g_yaesuCatTrace;
-    g_yaesuCatTrace = true;
-    Serial.print("YSNIFF ");
-    Serial.print(windowMs);
-    Serial.println(" ms");
-    yaesuCatSniff(windowMs);
-    g_yaesuCatTrace = savedTrace;
-    return true;
-  }
-
-  if (upper == "YRXSTATUS?") {
-    uint8_t raw = 0;
-    if (!yaesuCatQueryRxStatusRaw(raw, kCatReplyTimeoutMs)) { reportCommandFailure("YRXSTATUS?", "no reply"); return true; }
-    Serial.print("YRXSTATUS: 0x");
-    if (raw < 0x10) Serial.print('0');
-    Serial.println(raw, HEX);
-    return true;
-  }
-  if (upper == "YTXSTATUS?" || upper == "YSTATUS?") {
-    uint8_t raw = 0;
-    if (!yaesuCatQueryTxStatusRaw(raw, kCatReplyTimeoutMs)) {
-      reportCommandFailure((upper == "YSTATUS?") ? "YSTATUS?" : "YTXSTATUS?", "no reply");
-      return true;
-    }
-    Serial.print((upper == "YSTATUS?") ? "YSTATUS: 0x" : "YTXSTATUS: 0x");
-    if (raw < 0x10) Serial.print('0');
-    Serial.println(raw, HEX);
-    return true;
-  }
-  if (upper == "RXTX?" && currentIsFt857Family()) {
-    bool tx = false;
-    if (!queryRxTxStatus(tx, kCatReplyTimeoutMs)) { reportCommandFailure("RXTX?", "no reply"); return true; }
-    Serial.println(tx ? "TX" : "RX");
-    return true;
-  }
-  if (upper == "VOL?") {
-    if (currentIsFt857Family()) {
-      reportNotAvailable("VOL? -> unsupported on verified FT-857/897 path");
-      return true;
-    }
-    int32_t raw = 0;
-    if (!yaesuCatQueryVolumeRaw(raw, kCatReplyTimeoutMs)) { reportCommandFailure("VOL?", "no reply"); return true; }
-    Serial.print("VOL: ");
+  int32_t raw = 0;
+  if (yaesuCatQuerySMeterRaw(currentProfile(), raw, kCatReplyTimeoutMs)) {
+    Serial.print("  SM: ");
     Serial.println(raw);
-    return true;
+  } else {
+    Serial.println("  SM: no reply");
   }
-  if (upper == "SQL?") {
-    if (currentIsFt857Family()) {
-      reportNotAvailable("SQL? -> unsupported on verified FT-857/897 path");
-      return true;
-    }
-    int32_t raw = 0;
-    if (!yaesuCatQuerySquelchRaw(raw, kCatReplyTimeoutMs)) { reportCommandFailure("SQL?", "no reply"); return true; }
-    Serial.print("SQL: ");
+  if (yaesuCatQueryPoMeterRaw(currentProfile(), raw, kCatReplyTimeoutMs)) {
+    Serial.print("  PO: ");
     Serial.println(raw);
+  } else {
+    Serial.println("  PO: no reply");
+  }
+  if (yaesuCatQuerySWRRaw(currentProfile(), raw, kCatReplyTimeoutMs)) {
+    Serial.print("  SWR: ");
+    Serial.println(raw);
+  } else {
+    Serial.println("  SWR: no reply");
+  }
+  if (yaesuCatQueryAlcRaw(raw, kCatReplyTimeoutMs)) {
+    Serial.print("  ALC: ");
+    Serial.println(raw);
+  } else {
+    Serial.println("  ALC: no reply");
+  }
+  if (isFt817) {
+    if (yaesuCatQueryVolumeRaw(raw, kCatReplyTimeoutMs)) {
+      Serial.print("  VOL: ");
+      Serial.println(raw);
+    } else {
+      Serial.println("  VOL: no reply");
+    }
+  } else if (isFt857Family) {
+    Serial.println("  VOL: unsupported on verified FT-857/897 path");
+  } else {
+    Serial.println("  VOL: model unknown");
+  }
+  if (isFt817) {
+    if (yaesuCatQuerySquelchRaw(raw, kCatReplyTimeoutMs)) {
+      Serial.print("  SQL: ");
+      Serial.println(raw);
+    } else {
+      Serial.println("  SQL: no reply");
+    }
+  } else if (isFt857Family) {
+    Serial.println("  SQL: unsupported on verified FT-857/897 path");
+  } else {
+    Serial.println("  SQL: model unknown");
+  }
+
+  if (isFt817 || isFt857Family) {
+    uint8_t status = 0;
+    if (yaesuCatQueryTxStatusRaw(status, kCatReplyTimeoutMs)) {
+      Serial.print("  STATUS: 0x");
+      if (status < 0x10) Serial.print('0');
+      Serial.println(status, HEX);
+    } else {
+      Serial.println("  STATUS: no reply");
+    }
+  } else {
+    Serial.println("  STATUS: model unknown");
+  }
+  return true;
+}
+
+static bool cmdFt8x7YvarQuery(const ConsoleInput&) {
+  Serial.print("YVAR: ");
+  Serial.println(radioModelName(currentRadioModel()));
+  if (currentIsFt817Family()) {
+    Serial.println("  Tone/DCS family: FT-817 style (simple Tone/DCS layout)");
+  } else if (currentIsFt857Family()) {
+    Serial.println("  Tone/DCS family: FT-857/897 style (separate TX/RX Tone/DCS layout)");
+  } else {
+    Serial.println("  Tone/DCS family: unknown model");
+  }
+  return true;
+}
+
+static bool cmdFt8x7YtmodeArg(const ConsoleInput& in) {
+  const String& line = in.line;
+  String arg = line.substring(7);
+  arg.trim();
+  String modeName = arg;
+  modeName.toUpperCase();
+  uint8_t modeByte = 0;
+  bool known = true;
+  if (modeName == "DCS") modeByte = 0x0A;
+  else if (modeName == "DCSDEC" || modeName == "DCS_DEC" || modeName == "DCS-DEC") modeByte = 0x0B;
+  else if (modeName == "DCSENC" || modeName == "DCS_ENC" || modeName == "DCS-ENC") modeByte = 0x0C;
+  else if (modeName == "CTCSS") modeByte = 0x2A;
+  else if (modeName == "CTCSSDEC" || modeName == "CTCSS_DEC" || modeName == "CTCSS-DEC") modeByte = 0x3A;
+  else if (modeName == "CTCSSENC" || modeName == "CTCSS_ENC" || modeName == "CTCSS-ENC" || modeName == "ENCODER") modeByte = 0x4A;
+  else if (modeName == "OFF") modeByte = 0x8A;
+  else known = parseHexByteString(arg, modeByte);
+  if (!known) {
+    Serial.println("YTMODE -> use DCS, DCSDEC, DCSENC, CTCSS, CTCSSDEC, CTCSSENC, OFF, or hex byte");
     return true;
   }
-  if (upper == "VFO TOGGLE") {
-    yaesuCatToggleVfo();
-    Serial.println("VFO TOGGLE");
-    return true;
-  }
-  if (upper == "VFO A=B") {
-    if (!currentIsFt817Family()) {
-      Serial.println("VFO A=B -> enabled only for FT-817");
+  if (currentIsFt817Family()) {
+    if (!(modeByte == 0x0A || modeByte == 0x2A || modeByte == 0x4A || modeByte == 0x8A)) {
+      Serial.println("YTMODE -> mode not documented for the FT-817");
       return true;
     }
-    if (!ft8x7CopyActiveVfoToOther()) { reportCommandFailure("VFO A=B", "failed"); return true; }
-    Serial.println("A=B");
-    if (g_speechEnabled) {
-      speakToken("a");
-      playSilenceMs(60);
-      speakToken("equals");
-      playSilenceMs(60);
-      speakToken("b");
-    }
-    return true;
-  }
-  if (upper == "VFO A") {
-    if (!currentIsFt817Family()) {
-      Serial.println("VFO A -> raw FT8x7 VFO select is currently enabled only for FT-817");
+  } else if (currentIsFt857Family()) {
+    if (!(modeByte == 0x0A || modeByte == 0x0B || modeByte == 0x0C || modeByte == 0x2A || modeByte == 0x3A || modeByte == 0x4A || modeByte == 0x8A)) {
+      Serial.println("YTMODE -> mode not documented for the FT-857/897");
       return true;
     }
-    yaesuCatSelectVfoA();
-    Serial.println("VFO A");
+  } else {
+    Serial.println("YTMODE -> unknown FT-8x7 model");
     return true;
   }
-  if (upper == "VFO B") {
-    if (!currentIsFt817Family()) {
-      Serial.println("VFO B -> raw FT8x7 VFO select is currently enabled only for FT-817");
-      return true;
-    }
-    yaesuCatSelectVfoB();
-    Serial.println("VFO B");
+  // The FT-817/818 keeps the tone mode per band: remember the band it is set on.
+  uint64_t hz = 0;
+  if (currentIsFt817Family() && !queryFrequency(hz, kCatReplyTimeoutMs)) hz = 0;  // not known
+  yaesuCatSetToneDcsModeRaw(modeByte, hz);
+  Serial.print("YTMODE 0x");
+  if (modeByte < 0x10) Serial.print('0');
+  Serial.println(modeByte, HEX);
+  return true;
+}
+
+static bool cmdFt8x7YtoneArg(const ConsoleInput& in) {
+  const String& line = in.line;
+  uint8_t data[4] = {0};
+  String arg = line.substring(6);
+  bool ok = false;
+  if (currentIsFt817Family()) {
+    uint8_t pair[2] = {0};
+    ok = parseHexNybbleString(arg, pair, 2);
+    data[0] = pair[0];
+    data[1] = pair[1];
+  } else if (currentIsFt857Family()) {
+    ok = parseHexNybbleString(arg, data, 4);
+  }
+  if (!ok) {
+    if (currentIsFt817Family()) Serial.println("YTONE -> FT-817 expects 4 hex digits, e.g. 0885");
+    else Serial.println("YTONE -> FT-857/897 expects 8 hex digits, e.g. 08851000");
     return true;
   }
-  if (upper == "PTT ON") {
-    yaesuCatSetPtt(true);
-    Serial.println("PTT ON");
+  yaesuCatSetCtcssToneRaw(data);
+  Serial.print("YTONE RAW: ");
+  const uint8_t frame[5] = {data[0], data[1], data[2], data[3], 0x0B};
+  yaesuCatPrintFrame(frame);
+  Serial.println();
+  return true;
+}
+
+static bool cmdFt8x7CtcssQuery(const ConsoleInput&) {
+  const uint16_t toneTenths =
+      live.ctcssValid ? live.ctcssTenths : currentProfile().ft8x7Bank6.ctcssDefaultTenths;
+  char label[12] = "";
+  formatCtcssTenthsLabel(toneTenths, label, sizeof(label));
+  Serial.print("CTCSS ");
+  Serial.print(label);
+  Serial.println(live.ctcssValid ? " Hz (last set)" : " Hz (profile default)");
+  if (g_speechEnabled) {
+    speakLabel("ctcss");
+    speakDigitsAndPoint(label);
+  }
+  return true;
+}
+
+static bool cmdFt8x7CtcssArg(const ConsoleInput& in) {
+  const String& line = in.line;
+  const float hz = line.substring(6).toFloat();
+  const uint16_t toneTenths = (uint16_t)(hz * 10.0f + 0.5f);
+  if (!yaesuCtcssTenthsValid(toneTenths)) {
+    Serial.println("CTCSS -> invalid (use a standard tone in Hz, e.g. 88.5)");
     return true;
   }
-  if (upper == "PTT OFF") {
-    yaesuCatSetPtt(false);
-    Serial.println("PTT OFF");
+  if (!yaesuCatSetCtcssTenths(toneTenths)) { reportCommandFailure("CTCSS", "failed"); return true; }
+  char label[12] = "";
+  formatCtcssTenthsLabel(toneTenths, label, sizeof(label));
+  Serial.print("CTCSS ");
+  Serial.print(label);
+  Serial.println(" Hz");
+  if (g_speechEnabled) {
+    speakLabel("ctcss");
+    speakDigitsAndPoint(label);
+  }
+  return true;
+}
+
+static bool cmdFt8x7DcsQuery(const ConsoleInput&) {
+  const uint16_t dcsCode = live.dcsValid ? live.dcsCode : currentProfile().ft8x7Bank6.dcsDefaultCode;
+  char label[8] = "";
+  snprintf(label, sizeof(label), "%03u", (unsigned)dcsCode);
+  Serial.print("DCS ");
+  Serial.print(label);
+  Serial.println(live.dcsValid ? " (last set)" : " (profile default)");
+  if (g_speechEnabled) {
+    speakLabel("dcs");
+    speakDigitsAndPoint(label);
+  }
+  return true;
+}
+
+static bool cmdFt8x7DcsArg(const ConsoleInput& in) {
+  const String& line = in.line;
+  const uint16_t dcsCode = (uint16_t)line.substring(4).toInt();
+  if (!yaesuDcsCodeValid(dcsCode)) {
+    Serial.println("DCS -> invalid (use a standard code, e.g. 023)");
     return true;
   }
-  if (upper == "SPLIT ON") {
-    yaesuCatSetSplit(true);
-    Serial.println("SPLIT ON");
+  if (!yaesuCatSetDcsCode(dcsCode)) { reportCommandFailure("DCS", "failed"); return true; }
+  char label[8] = "";
+  snprintf(label, sizeof(label), "%03u", (unsigned)dcsCode);
+  Serial.print("DCS ");
+  Serial.println(label);
+  if (g_speechEnabled) {
+    speakLabel("dcs");
+    speakDigitsAndPoint(label);
+  }
+  return true;
+}
+
+// The FT-817 cannot report the active VFO; this corrects the local tracking.
+static bool cmdFt8x7VfoSync(const ConsoleInput& in) {
+  const String& upper = in.upper;
+  const bool vfoA = upper == "VFO SYNC A";
+  rememberActiveVfo(vfoA);
+  Serial.println(vfoA ? "SYNC VFOA" : "SYNC VFOB");
+  if (g_speechEnabled) {
+    speakToken("sync");
+    playSilenceMs(60);
+    speakVfoLabel(vfoA ? 'A' : 'B');
+  }
+  return true;
+}
+
+static bool cmdFt8x7YdcsArg(const ConsoleInput& in) {
+  const String& line = in.line;
+  uint8_t data[4] = {0};
+  String arg = line.substring(5);
+  bool ok = false;
+  if (currentIsFt817Family()) {
+    uint8_t pair[2] = {0};
+    ok = parseHexNybbleString(arg, pair, 2);
+    data[0] = pair[0];
+    data[1] = pair[1];
+  } else if (currentIsFt857Family()) {
+    ok = parseHexNybbleString(arg, data, 4);
+  }
+  if (!ok) {
+    if (currentIsFt817Family()) Serial.println("YDCS -> FT-817 expects 4 hex digits, e.g. 0023");
+    else Serial.println("YDCS -> FT-857/897 expects 8 hex digits, e.g. 00230371");
     return true;
   }
-  if (upper == "SPLIT OFF") {
-    yaesuCatSetSplit(false);
-    Serial.println("SPLIT OFF");
+  yaesuCatSetDcsCodeRaw(data);
+  Serial.print("YDCS RAW: ");
+  const uint8_t frame[5] = {data[0], data[1], data[2], data[3], 0x0C};
+  yaesuCatPrintFrame(frame);
+  Serial.println();
+  return true;
+}
+
+static bool cmdFt8x7Ypower(const ConsoleInput& in) {
+  const String& upper = in.upper;
+  if (!currentIsFt817Family()) {
+    Serial.println("YPOWER -> documented only for the FT-817/818");
     return true;
   }
-  if (upper.startsWith("RIT OFFSET ")) {
-    uint8_t data[4] = {0};
-    if (!parseHexNybbleString(line.substring(11), data, 4)) {
-      Serial.println("RIT OFFSET -> use 8 hex digits, e.g. 00000123");
-      return true;
-    }
-    yaesuCatSetRitOffsetRaw(data);
-    Serial.print("RIT OFFSET RAW: ");
-    const uint8_t frame[5] = {data[0], data[1], data[2], data[3], 0xF5};
-    yaesuCatPrintFrame(frame);
-    Serial.println();
+  const bool on = (upper == "YPOWER ON");
+  yaesuCatSetPowerDocumentedRaw(on);
+  Serial.println(on ? "YPOWER ON" : "YPOWER OFF");
+  return true;
+}
+
+static bool cmdFt8x7Yrpt(const ConsoleInput& in) {
+  const String& upper = in.upper;
+  uint8_t shiftByte = 0x89;
+  if (upper == "YRPT MINUS") shiftByte = 0x09;
+  else if (upper == "YRPT PLUS") shiftByte = 0x49;
+  yaesuCatSetRepeaterShiftRaw(shiftByte);
+  Serial.print("YRPT RAW: ");
+  const uint8_t frame[5] = {shiftByte, 0x00, 0x00, 0x00, 0x09};
+  yaesuCatPrintFrame(frame);
+  Serial.println();
+  return true;
+}
+
+static bool cmdFt8x7YrptshiftArg(const ConsoleInput& in) {
+  const String& line = in.line;
+  String arg = line.substring(10);
+  arg.trim();
+  char* endPtr = nullptr;
+  const double mhz = strtod(arg.c_str(), &endPtr);
+  if (!arg.length() || *endPtr != '\0' || mhz < 0.0) {
+    Serial.println("YRPTSHIFT -> use MHz, e.g. 0, 0.600 or 5.000");
     return true;
   }
-  if (upper == "LOCKDOC ON") {
-    yaesuCatSetLockDocumentedRaw(true);
-    rememberDialLockState(true);
-    Serial.println("LOCKDOC ON -> sent documented raw bytes 00 00 00 00 00");
+  uint64_t hz = (uint64_t)(mhz * 1000000.0 + 0.5);
+  yaesuCatSetRepeaterOffsetHzRaw(hz);
+  uint8_t frame[5] = {0x00, 0x00, 0x00, 0x00, 0xF9};
+  yaesuCatEncodeFreqHz(hz, frame);
+  Serial.print("YRPTSHIFT RAW: ");
+  yaesuCatPrintFrame(frame);
+  Serial.print("  (");
+  Serial.print(hzToMHzString3(hz));
+  Serial.println(" MHz)");
+  return true;
+}
+
+static bool cmdFt8x7Ylockraw(const ConsoleInput& in) {
+  const String& upper = in.upper;
+  const bool on = (upper == "YLOCKRAW ON");
+  yaesuCatSetLockDocumentedRaw(on);
+  rememberDialLockState(on);
+  Serial.println(on ? "YLOCKRAW ON -> sent documented FT8x7 raw bytes 00 00 00 00 00"
+                    : "YLOCKRAW OFF -> sent documented FT8x7 raw bytes 00 00 00 00 80");
+  return true;
+}
+
+static bool cmdFt8x7YmodebyteQuery(const ConsoleInput&) {
+  uint8_t modeByte = 0;
+  if (!yaesuCatQueryModeRawByte(modeByte, kCatReplyTimeoutMs)) {
+    reportCommandFailure("YMODEBYTE?", "no reply");
     return true;
   }
-  if (upper == "LOCKDOC OFF") {
-    yaesuCatSetLockDocumentedRaw(false);
-    rememberDialLockState(false);
-    Serial.println("LOCKDOC OFF -> sent documented raw bytes 00 00 00 00 80");
+  Serial.print("YMODEBYTE: 0x");
+  if (modeByte < 0x10) Serial.print('0');
+  Serial.println(modeByte, HEX);
+  return true;
+}
+
+static bool cmdFt8x7YsetmodeArg(const ConsoleInput& in) {
+  const String& line = in.line;
+  uint8_t modeByte = 0;
+  if (!parseHexByteString(line.substring(9), modeByte)) {
+    Serial.println("YSETMODE -> use hex byte, e.g. 08, 88, 0A, 0C");
     return true;
   }
-  if (upper == "MEM WRITE") {
-    reportNotAvailable("MEM WRITE -> unsupported on FT8x7 CAT; command disabled to protect radio settings");
-    return true;
-  }
-  if (upper == "MEM READ RAW") {
-    reportNotAvailable("MEM READ RAW -> unsupported on FT8x7 CAT; opcode is write-only tone data, not memory read");
-    return true;
-  }
-  if (upper.startsWith("AGC ")) {
-    uint8_t modeByte = 0;
-    if (!parseHexByteString(line.substring(4), modeByte)) {
-      Serial.println("AGC -> use hex byte, e.g. 00 or 02");
-      return true;
-    }
-    yaesuCatSetAgcMode(modeByte);
-    Serial.print("AGC 0x");
-    if (modeByte < 0x10) Serial.print('0');
-    Serial.println(modeByte, HEX);
-    return true;
-  }
-  if (upper.startsWith("YCAT ")) {
-    uint8_t cmd[5] = {0};
-    if (!parseHexNybbleString(line.substring(5), cmd, 5)) {
-      Serial.println("YCAT -> use 10 hex digits, e.g. 0000000003");
-      return true;
-    }
-    yaesuCatFlushInput();
-    yaesuCatSend5(cmd);
-    Serial.print("YCAT SENT: ");
+  const bool ft817Debug = currentIsFt817Family();
+  const Ft817DebugPollingHold pollingHold(ft817Debug);
+  if (ft817Debug) {
+    const uint8_t cmd[5] = {modeByte, 0x00, 0x00, 0x00, 0x07};
+    Serial.print("YSETMODE CMD: ");
     yaesuCatPrintFrame(cmd);
     Serial.println();
+    probeYaesuFt817ModeTxRx("YSETMODE BEFORE");
+  }
+  yaesuCatSetModeRawByte(modeByte);
+  Serial.print("YSETMODE 0x");
+  if (modeByte < 0x10) Serial.print('0');
+  Serial.println(modeByte, HEX);
+  if (ft817Debug) {
+    delay(320);
+    probeYaesuFt817ModeTxRx("YSETMODE AFTER");
+  }
+  return true;
+}
+
+static bool cmdFt8x7YsetmodeqArg(const ConsoleInput& in) {
+  const String& line = in.line;
+  uint8_t modeByte = 0;
+  if (!parseHexByteString(line.substring(10), modeByte)) {
+    Serial.println("YSETMODEQ -> use hex byte, e.g. 08, 04, 02");
     return true;
   }
-  if (upper.startsWith("YCAT? ")) {
-    uint8_t cmd[5] = {0};
-    uint8_t rsp[5] = {0};
-    if (!parseHexNybbleString(line.substring(6), cmd, 5)) {
-      Serial.println("YCAT? -> use 10 hex digits, e.g. 0000000003");
-      return true;
-    }
-    if (!yaesuCatTransact5(cmd, rsp, kCatReplyTimeoutMs)) {
-      reportCommandFailure("YCAT?", "no reply");
-      return true;
-    }
-    Serial.print("YCAT RX: ");
-    yaesuCatPrintFrame(rsp);
-    Serial.println();
+  const bool ft817Quiet = currentIsFt817Family();
+  const Ft817DebugPollingHold pollingHold(ft817Quiet);
+  yaesuCatFlushInput();
+  delay(120);
+  yaesuCatSetModeRawByte(modeByte);
+  Serial.print("YSETMODEQ 0x");
+  if (modeByte < 0x10) Serial.print('0');
+  Serial.println(modeByte, HEX);
+  Serial.println("  quiet wait...");
+  delay(ft817Quiet ? 1400 : 600);
+  return true;
+}
+
+static bool cmdFt8x7YfmctxQuery(const ConsoleInput&) {
+  if (!currentIsFt817Family()) {
+    Serial.println("YFMCTX? -> FT-817 only");
     return true;
   }
-  if (upper.startsWith("YCAT1? ")) {
-    uint8_t opcode = 0;
-    if (!parseHexByteString(line.substring(7), opcode)) {
-      Serial.println("YCAT1? -> use hex byte, e.g. E7 or F7");
-      return true;
-    }
-    const uint8_t cmd[5] = {0x00, 0x00, 0x00, 0x00, opcode};
-    uint8_t rsp = 0;
-    if (!yaesuCatTransact1(cmd, rsp, kCatReplyTimeoutMs)) {
-      reportCommandFailure("YCAT1?", "no reply");
-      return true;
-    }
-    Serial.print("YCAT1 RX 0x");
-    if (opcode < 0x10) Serial.print('0');
-    Serial.print(opcode, HEX);
-    Serial.print(": 0x");
-    if (rsp < 0x10) Serial.print('0');
-    Serial.println(rsp, HEX);
+  printYaesuFt817FmContext();
+  return true;
+}
+
+static bool cmdFt8x7Ytrace(const ConsoleInput& in) {
+  const String& upper = in.upper;
+  g_yaesuCatTrace = (upper == "YTRACE ON");
+  Serial.println(g_yaesuCatTrace ? "YTRACE ON" : "YTRACE OFF");
+  return true;
+}
+
+static bool cmdFt8x7Ysniff(const ConsoleInput& in) {
+  const String& line = in.line;
+  uint32_t windowMs = 1000;
+  String arg = line.substring(6);
+  arg.trim();
+  if (arg.length()) windowMs = (uint32_t)constrain(arg.toInt(), 1, 10000);
+  bool savedTrace = g_yaesuCatTrace;
+  g_yaesuCatTrace = true;
+  Serial.print("YSNIFF ");
+  Serial.print(windowMs);
+  Serial.println(" ms");
+  yaesuCatSniff(windowMs);
+  g_yaesuCatTrace = savedTrace;
+  return true;
+}
+
+static bool cmdFt8x7YrxstatusQuery(const ConsoleInput&) {
+  uint8_t raw = 0;
+  if (!yaesuCatQueryRxStatusRaw(raw, kCatReplyTimeoutMs)) { reportCommandFailure("YRXSTATUS?", "no reply"); return true; }
+  Serial.print("YRXSTATUS: 0x");
+  if (raw < 0x10) Serial.print('0');
+  Serial.println(raw, HEX);
+  return true;
+}
+
+static bool cmdFt8x7YtxstatusQuery(const ConsoleInput& in) {
+  const String& upper = in.upper;
+  uint8_t raw = 0;
+  if (!yaesuCatQueryTxStatusRaw(raw, kCatReplyTimeoutMs)) {
+    reportCommandFailure((upper == "YSTATUS?") ? "YSTATUS?" : "YTXSTATUS?", "no reply");
     return true;
   }
-  if (upper == "YSETTINGS?") {
-    // The on/off settings the model keeps.
-    struct NamedFlag { const char* name; Ft8x7Flag flag; };
-    static const NamedFlag flags[] = {
-      {"VOX", Ft8x7Flag::Vox},       {"PROC", Ft8x7Flag::Proc},   {"LOCK", Ft8x7Flag::Lock},
-      {"FAST", Ft8x7Flag::FastTuning}, {"NB", Ft8x7Flag::Nb},      {"BK", Ft8x7Flag::BreakIn},
-      {"KYR", Ft8x7Flag::Keyer},     {"DSPROW", Ft8x7Flag::DspRow}, {"IFSHIFT", Ft8x7Flag::IfShift},
-      {"AMFMDIAL", Ft8x7Flag::AmFmDial},
-    };
-    for (const NamedFlag& f : flags) {
-      if (!yaesuFt8x7HasFlag(f.flag)) continue;
-      bool on = false;
-      Serial.print(f.name);
-      Serial.println(yaesuFt8x7QueryFlag(f.flag, on, 300) ? (on ? " ON" : " OFF") : " --");
-    }
-    if (!currentIsFt857Family()) return true;
+  Serial.print((upper == "YSTATUS?") ? "YSTATUS: 0x" : "YTXSTATUS: 0x");
+  if (raw < 0x10) Serial.print('0');
+  Serial.println(raw, HEX);
+  return true;
+}
+
+static bool cmdFt8x7RxtxQuery(const ConsoleInput&) {
+  bool tx = false;
+  if (!queryRxTxStatus(tx, kCatReplyTimeoutMs)) { reportCommandFailure("RXTX?", "no reply"); return true; }
+  Serial.println(tx ? "TX" : "RX");
+  return true;
+}
+
+static bool cmdFt8x7VolQuery(const ConsoleInput&) {
+  if (currentIsFt857Family()) {
+    reportNotAvailable("VOL? -> unsupported on verified FT-857/897 path");
+    return true;
+  }
+  int32_t raw = 0;
+  if (!yaesuCatQueryVolumeRaw(raw, kCatReplyTimeoutMs)) { reportCommandFailure("VOL?", "no reply"); return true; }
+  Serial.print("VOL: ");
+  Serial.println(raw);
+  return true;
+}
+
+static bool cmdFt8x7SqlQuery(const ConsoleInput&) {
+  if (currentIsFt857Family()) {
+    reportNotAvailable("SQL? -> unsupported on verified FT-857/897 path");
+    return true;
+  }
+  int32_t raw = 0;
+  if (!yaesuCatQuerySquelchRaw(raw, kCatReplyTimeoutMs)) { reportCommandFailure("SQL?", "no reply"); return true; }
+  Serial.print("SQL: ");
+  Serial.println(raw);
+  return true;
+}
+
+static bool cmdFt8x7VfoToggle(const ConsoleInput&) {
+  yaesuCatToggleVfo();
+  Serial.println("VFO TOGGLE");
+  return true;
+}
+
+static bool cmdFt8x7VfoAEqB(const ConsoleInput&) {
+  if (!currentIsFt817Family()) {
+    Serial.println("VFO A=B -> enabled only for FT-817");
+    return true;
+  }
+  if (!ft8x7CopyActiveVfoToOther()) { reportCommandFailure("VFO A=B", "failed"); return true; }
+  Serial.println("A=B");
+  if (g_speechEnabled) {
+    speakToken("a");
+    playSilenceMs(60);
+    speakToken("equals");
+    playSilenceMs(60);
+    speakToken("b");
+  }
+  return true;
+}
+
+static bool cmdFt8x7VfoA(const ConsoleInput&) {
+  if (!currentIsFt817Family()) {
+    Serial.println("VFO A -> raw FT8x7 VFO select is currently enabled only for FT-817");
+    return true;
+  }
+  yaesuCatSelectVfoA();
+  Serial.println("VFO A");
+  return true;
+}
+
+static bool cmdFt8x7VfoB(const ConsoleInput&) {
+  if (!currentIsFt817Family()) {
+    Serial.println("VFO B -> raw FT8x7 VFO select is currently enabled only for FT-817");
+    return true;
+  }
+  yaesuCatSelectVfoB();
+  Serial.println("VFO B");
+  return true;
+}
+
+static bool cmdFt8x7PttOn(const ConsoleInput&) {
+  yaesuCatSetPtt(true);
+  Serial.println("PTT ON");
+  return true;
+}
+
+static bool cmdFt8x7PttOff(const ConsoleInput&) {
+  yaesuCatSetPtt(false);
+  Serial.println("PTT OFF");
+  return true;
+}
+
+static bool cmdFt8x7SplitOn(const ConsoleInput&) {
+  yaesuCatSetSplit(true);
+  Serial.println("SPLIT ON");
+  return true;
+}
+
+static bool cmdFt8x7SplitOff(const ConsoleInput&) {
+  yaesuCatSetSplit(false);
+  Serial.println("SPLIT OFF");
+  return true;
+}
+
+static bool cmdFt8x7RitOffsetArg(const ConsoleInput& in) {
+  const String& line = in.line;
+  uint8_t data[4] = {0};
+  if (!parseHexNybbleString(line.substring(11), data, 4)) {
+    Serial.println("RIT OFFSET -> use 8 hex digits, e.g. 00000123");
+    return true;
+  }
+  yaesuCatSetRitOffsetRaw(data);
+  Serial.print("RIT OFFSET RAW: ");
+  const uint8_t frame[5] = {data[0], data[1], data[2], data[3], 0xF5};
+  yaesuCatPrintFrame(frame);
+  Serial.println();
+  return true;
+}
+
+static bool cmdFt8x7LockdocOn(const ConsoleInput&) {
+  yaesuCatSetLockDocumentedRaw(true);
+  rememberDialLockState(true);
+  Serial.println("LOCKDOC ON -> sent documented raw bytes 00 00 00 00 00");
+  return true;
+}
+
+static bool cmdFt8x7LockdocOff(const ConsoleInput&) {
+  yaesuCatSetLockDocumentedRaw(false);
+  rememberDialLockState(false);
+  Serial.println("LOCKDOC OFF -> sent documented raw bytes 00 00 00 00 80");
+  return true;
+}
+
+static bool cmdFt8x7MemWrite(const ConsoleInput&) {
+  reportNotAvailable("MEM WRITE -> unsupported on FT8x7 CAT; command disabled to protect radio settings");
+  return true;
+}
+
+static bool cmdFt8x7MemReadRaw(const ConsoleInput&) {
+  reportNotAvailable("MEM READ RAW -> unsupported on FT8x7 CAT; opcode is write-only tone data, not memory read");
+  return true;
+}
+
+static bool cmdFt8x7AgcArg(const ConsoleInput& in) {
+  const String& line = in.line;
+  uint8_t modeByte = 0;
+  if (!parseHexByteString(line.substring(4), modeByte)) {
+    Serial.println("AGC -> use hex byte, e.g. 00 or 02");
+    return true;
+  }
+  yaesuCatSetAgcMode(modeByte);
+  Serial.print("AGC 0x");
+  if (modeByte < 0x10) Serial.print('0');
+  Serial.println(modeByte, HEX);
+  return true;
+}
+
+static bool cmdFt8x7YcatArg(const ConsoleInput& in) {
+  const String& line = in.line;
+  uint8_t cmd[5] = {0};
+  if (!parseHexNybbleString(line.substring(5), cmd, 5)) {
+    Serial.println("YCAT -> use 10 hex digits, e.g. 0000000003");
+    return true;
+  }
+  yaesuCatFlushInput();
+  yaesuCatSend5(cmd);
+  Serial.print("YCAT SENT: ");
+  yaesuCatPrintFrame(cmd);
+  Serial.println();
+  return true;
+}
+
+static bool cmdFt8x7YcatQueryArg(const ConsoleInput& in) {
+  const String& line = in.line;
+  uint8_t cmd[5] = {0};
+  uint8_t rsp[5] = {0};
+  if (!parseHexNybbleString(line.substring(6), cmd, 5)) {
+    Serial.println("YCAT? -> use 10 hex digits, e.g. 0000000003");
+    return true;
+  }
+  if (!yaesuCatTransact5(cmd, rsp, kCatReplyTimeoutMs)) {
+    reportCommandFailure("YCAT?", "no reply");
+    return true;
+  }
+  Serial.print("YCAT RX: ");
+  yaesuCatPrintFrame(rsp);
+  Serial.println();
+  return true;
+}
+
+static bool cmdFt8x7Ycat1QueryArg(const ConsoleInput& in) {
+  const String& line = in.line;
+  uint8_t opcode = 0;
+  if (!parseHexByteString(line.substring(7), opcode)) {
+    Serial.println("YCAT1? -> use hex byte, e.g. E7 or F7");
+    return true;
+  }
+  const uint8_t cmd[5] = {0x00, 0x00, 0x00, 0x00, opcode};
+  uint8_t rsp = 0;
+  if (!yaesuCatTransact1(cmd, rsp, kCatReplyTimeoutMs)) {
+    reportCommandFailure("YCAT1?", "no reply");
+    return true;
+  }
+  Serial.print("YCAT1 RX 0x");
+  if (opcode < 0x10) Serial.print('0');
+  Serial.print(opcode, HEX);
+  Serial.print(": 0x");
+  if (rsp < 0x10) Serial.print('0');
+  Serial.println(rsp, HEX);
+  return true;
+}
+
+static bool cmdFt8x7YsettingsQuery(const ConsoleInput&) {
+  // The on/off settings the model keeps.
+  struct NamedFlag { const char* name; Ft8x7Flag flag; };
+  static const NamedFlag flags[] = {
+    {"VOX", Ft8x7Flag::Vox},       {"PROC", Ft8x7Flag::Proc},   {"LOCK", Ft8x7Flag::Lock},
+    {"FAST", Ft8x7Flag::FastTuning}, {"NB", Ft8x7Flag::Nb},      {"BK", Ft8x7Flag::BreakIn},
+    {"KYR", Ft8x7Flag::Keyer},     {"DSPROW", Ft8x7Flag::DspRow}, {"IFSHIFT", Ft8x7Flag::IfShift},
+    {"AMFMDIAL", Ft8x7Flag::AmFmDial},
+  };
+  for (const NamedFlag& f : flags) {
+    if (!yaesuFt8x7HasFlag(f.flag)) continue;
     bool on = false;
-    Serial.print("FILTER ");
-    Serial.println(yaesuFt8x7QueryFlag(Ft8x7Flag::Filter2, on, 300) ? (on ? "2" : "BUILTIN") : "--");
-    Serial.print("KNOB ");
-    Serial.println(yaesuFt8x7QueryFlag(Ft8x7Flag::KnobIsSquelch, on, 300) ? (on ? "SQL" : "RFGAIN") : "--");
-    YaesuFt857MicEq micEq = YaesuFt857MicEq::Off;
-    Serial.print("MICEQ ");
-    Serial.println(yaesuFt857QueryMicEq(micEq, 300) ? ft8x7MicEqName(micEq) : "--");
-    uint16_t cwSpeed = 0;
-    Serial.print("CWSPEED ");
-    if (yaesuFt8x7QueryCwLevel(Ft8x7CwLevel::Speed, cwSpeed, 300) == YaesuEepromRead::Ok) Serial.println(cwSpeed);
+    Serial.print(f.name);
+    Serial.println(yaesuFt8x7QueryFlag(f.flag, on, 300) ? (on ? " ON" : " OFF") : " --");
+  }
+  if (!currentIsFt857Family()) return true;
+  bool on = false;
+  Serial.print("FILTER ");
+  Serial.println(yaesuFt8x7QueryFlag(Ft8x7Flag::Filter2, on, 300) ? (on ? "2" : "BUILTIN") : "--");
+  Serial.print("KNOB ");
+  Serial.println(yaesuFt8x7QueryFlag(Ft8x7Flag::KnobIsSquelch, on, 300) ? (on ? "SQL" : "RFGAIN") : "--");
+  YaesuFt857MicEq micEq = YaesuFt857MicEq::Off;
+  Serial.print("MICEQ ");
+  Serial.println(yaesuFt857QueryMicEq(micEq, 300) ? ft8x7MicEqName(micEq) : "--");
+  uint16_t cwSpeed = 0;
+  Serial.print("CWSPEED ");
+  if (yaesuFt8x7QueryCwLevel(Ft8x7CwLevel::Speed, cwSpeed, 300) == YaesuEepromRead::Ok) Serial.println(cwSpeed);
+  else Serial.println("--");
+  struct NamedLevel { const char* name; YaesuFt857Level level; };
+  static const NamedLevel levels[] = {
+    {"AMMIC", YaesuFt857Level::AmMicGain},
+    {"DIGGAIN", YaesuFt857Level::DigGain},     {"DIGVOX", YaesuFt857Level::DigVox},
+    {"BPF", YaesuFt857Level::BpfWidth},        {"HPF", YaesuFt857Level::HpfCutoff},
+    {"LPF", YaesuFt857Level::LpfCutoff},       {"NRLEVEL", YaesuFt857Level::NrLevel},
+    {"FMMIC", YaesuFt857Level::FmMicGain},     {"NBLEVEL", YaesuFt857Level::NbLevel},
+    {"PKT1200", YaesuFt857Level::Pkt1200},     {"PKT9600", YaesuFt857Level::Pkt9600},
+    {"PROCLEVEL", YaesuFt857Level::ProcLevel}, {"SSBMIC", YaesuFt857Level::SsbMicGain},
+    {"VOXDELAY", YaesuFt857Level::VoxDelay},   {"VOXGAIN", YaesuFt857Level::VoxGain},
+  };
+  for (const NamedLevel& l : levels) {
+    uint16_t value = 0;
+    Serial.print(l.name);
+    Serial.print(' ');
+    if (yaesuFt857QueryLevel(l.level, value, 300)) Serial.println(value);
     else Serial.println("--");
-    struct NamedLevel { const char* name; YaesuFt857Level level; };
-    static const NamedLevel levels[] = {
-      {"AMMIC", YaesuFt857Level::AmMicGain},
-      {"DIGGAIN", YaesuFt857Level::DigGain},     {"DIGVOX", YaesuFt857Level::DigVox},
-      {"BPF", YaesuFt857Level::BpfWidth},        {"HPF", YaesuFt857Level::HpfCutoff},
-      {"LPF", YaesuFt857Level::LpfCutoff},       {"NRLEVEL", YaesuFt857Level::NrLevel},
-      {"FMMIC", YaesuFt857Level::FmMicGain},     {"NBLEVEL", YaesuFt857Level::NbLevel},
-      {"PKT1200", YaesuFt857Level::Pkt1200},     {"PKT9600", YaesuFt857Level::Pkt9600},
-      {"PROCLEVEL", YaesuFt857Level::ProcLevel}, {"SSBMIC", YaesuFt857Level::SsbMicGain},
-      {"VOXDELAY", YaesuFt857Level::VoxDelay},   {"VOXGAIN", YaesuFt857Level::VoxGain},
-    };
-    for (const NamedLevel& l : levels) {
-      uint16_t value = 0;
-      Serial.print(l.name);
-      Serial.print(' ');
-      if (yaesuFt857QueryLevel(l.level, value, 300)) Serial.println(value);
-      else Serial.println("--");
-    }
-    int32_t offset = 0;
-    Serial.print("RITOFFSET ");
-    if (yaesuFt857QueryRitOffsetHz(offset, 300)) Serial.println(offset);
-    else Serial.println("--");
+  }
+  int32_t offset = 0;
+  Serial.print("RITOFFSET ");
+  if (yaesuFt857QueryRitOffsetHz(offset, 300)) Serial.println(offset);
+  else Serial.println("--");
+  return true;
+}
+
+// Few bytes at a time: an FT-897 hung when a logger read 192 bytes every 5 s while the dial
+// was being turned (the radio writes its EEPROM as it tunes).
+static bool cmdFt8x7YeepromQueryArg(const ConsoleInput& in) {
+  const String& line = in.line;
+  String args = line.substring(9);
+  args.trim();
+  const int space = args.indexOf(' ');
+  const String addrArg = space < 0 ? args : args.substring(0, space);
+  char* endPtr = nullptr;
+  const long start = strtol(addrArg.c_str(), &endPtr, 16);
+  const long count = space < 0 ? 16 : args.substring(space + 1).toInt();
+  if (!addrArg.length() || *endPtr != '\0' || start < 0 || start > 0xFFFF || count < 1 || count > 32) {
+    Serial.println("YEEPROM? -> use <start hex> [count 1..32], e.g. YEEPROM? 0068 16");
     return true;
   }
-  // Few bytes at a time: an FT-897 hung when a logger read 192 bytes every 5 s while the dial
-  // was being turned (the radio writes its EEPROM as it tunes).
-  if (upper.startsWith("YEEPROM? ")) {
-    String args = line.substring(9);
+  uint8_t word[2] = {0};
+  long wordAddr = -1;
+  for (long addr = start; addr < start + count && addr <= 0xFFFF; ++addr) {
+    if ((addr - start) % 16 == 0) {
+      if (addr != start) Serial.println();
+      char buf[8];
+      snprintf(buf, sizeof(buf), "%04lX:", addr);
+      Serial.print(buf);
+    }
+    if ((addr & ~1L) != wordAddr) {
+      wordAddr = addr & ~1L;
+      if (!yaesuCatReadEepromWord((uint16_t)wordAddr, word, 300)) {
+        Serial.println(" --");
+        reportCommandFailure("YEEPROM?", "no reply");
+        return true;
+      }
+    }
+    Serial.print(' ');
+    Serial.print(byteToUpperHex(word[addr & 1]));
+  }
+  Serial.println();
+  return true;
+}
+
+// CAUTION: writes two EEPROM bytes, at addr and addr + 1. A bad write can wipe the radio's
+// memories and calibration, so below FT8X7_EEPROM_PROTECTED_END it needs FORCE.
+static bool cmdFt8x7YeepromWriteArg(const ConsoleInput& in) {
+  const String& line = in.line;
+  String args = line.substring(9);
+  args.trim();
+  const bool force = upperCopy(args).endsWith(" FORCE");
+  if (force) {
+    args.remove(args.length() - 6);
     args.trim();
-    const int space = args.indexOf(' ');
-    const String addrArg = space < 0 ? args : args.substring(0, space);
-    char* endPtr = nullptr;
-    const long start = strtol(addrArg.c_str(), &endPtr, 16);
-    const long count = space < 0 ? 16 : args.substring(space + 1).toInt();
-    if (!addrArg.length() || *endPtr != '\0' || start < 0 || start > 0xFFFF || count < 1 || count > 32) {
-      Serial.println("YEEPROM? -> use <start hex> [count 1..32], e.g. YEEPROM? 0068 16");
-      return true;
-    }
-    uint8_t word[2] = {0};
-    long wordAddr = -1;
-    for (long addr = start; addr < start + count && addr <= 0xFFFF; ++addr) {
-      if ((addr - start) % 16 == 0) {
-        if (addr != start) Serial.println();
-        char buf[8];
-        snprintf(buf, sizeof(buf), "%04lX:", addr);
-        Serial.print(buf);
-      }
-      if ((addr & ~1L) != wordAddr) {
-        wordAddr = addr & ~1L;
-        if (!yaesuCatReadEepromWord((uint16_t)wordAddr, word, 300)) {
-          Serial.println(" --");
-          reportCommandFailure("YEEPROM?", "no reply");
-          return true;
-        }
-      }
-      Serial.print(' ');
-      Serial.print(byteToUpperHex(word[addr & 1]));
-    }
-    Serial.println();
+  }
+  const int space = args.indexOf(' ');
+  const String addrArg = space < 0 ? args : args.substring(0, space);
+  char* endPtr = nullptr;
+  const long addr = strtol(addrArg.c_str(), &endPtr, 16);
+  uint8_t data[2] = {0};
+  if (!addrArg.length() || *endPtr != '\0' || addr < 0 || addr > 0xFFFE || space < 0 ||
+      !parseTwoHexByteArgs(args.substring(space + 1), data[0], data[1])) {
+    Serial.println("YEEPROM! -> use <addr hex> <byte hex> <byte hex> [FORCE], e.g. YEEPROM! 0068 1F 00");
     return true;
   }
-  // CAUTION: writes two EEPROM bytes, at addr and addr + 1. A bad write can wipe the radio's
-  // memories and calibration, so below FT8X7_EEPROM_PROTECTED_END it needs FORCE.
-  if (upper.startsWith("YEEPROM! ")) {
-    String args = line.substring(9);
-    args.trim();
-    const bool force = upperCopy(args).endsWith(" FORCE");
-    if (force) {
-      args.remove(args.length() - 6);
-      args.trim();
-    }
-    const int space = args.indexOf(' ');
-    const String addrArg = space < 0 ? args : args.substring(0, space);
-    char* endPtr = nullptr;
-    const long addr = strtol(addrArg.c_str(), &endPtr, 16);
-    uint8_t data[2] = {0};
-    if (!addrArg.length() || *endPtr != '\0' || addr < 0 || addr > 0xFFFE || space < 0 ||
-        !parseTwoHexByteArgs(args.substring(space + 1), data[0], data[1])) {
-      Serial.println("YEEPROM! -> use <addr hex> <byte hex> <byte hex> [FORCE], e.g. YEEPROM! 0068 1F 00");
-      return true;
-    }
-    if (addr < FT8X7_EEPROM_PROTECTED_END && !force) {
-      char buf[96];
-      snprintf(buf, sizeof(buf),
-               "YEEPROM! -> 0000..%04X is most likely the calibration; add FORCE to write there",
-               (unsigned)(FT8X7_EEPROM_PROTECTED_END - 1));
-      Serial.println(buf);
-      return true;
-    }
-    uint8_t txStatus = 0;
-    if (!yaesuCatQueryTxStatusRaw(txStatus, 300)) {
-      reportCommandFailure("YEEPROM!", "no reply");
-      return true;
-    }
-    if (yaesuCatTxStatusTransmitting(txStatus)) {
-      Serial.println("YEEPROM! -> not while transmitting");
-      return true;
-    }
-    yaesuCatWriteEeprom2((uint16_t)addr, data);
-    char buf[32];
-    snprintf(buf, sizeof(buf), "YEEPROM! %04X: %02X %02X", (unsigned)addr, data[0], data[1]);
+  if (addr < FT8X7_EEPROM_PROTECTED_END && !force) {
+    char buf[96];
+    snprintf(buf, sizeof(buf),
+             "YEEPROM! -> 0000..%04X is most likely the calibration; add FORCE to write there",
+             (unsigned)(FT8X7_EEPROM_PROTECTED_END - 1));
     Serial.println(buf);
     return true;
   }
-  if (upper.startsWith("YSCAN1 ")) {
-    uint8_t first = 0;
-    uint8_t last = 0;
-    if (!parseTwoHexByteArgs(line.substring(7), first, last)) {
-      Serial.println("YSCAN1 -> use two hex bytes, e.g. E0 EF or 00 1F");
-      return true;
-    }
-    if (first > last) {
-      uint8_t tmp = first;
-      first = last;
-      last = tmp;
-    }
-    Serial.print("YSCAN1 0x");
-    if (first < 0x10) Serial.print('0');
-    Serial.print(first, HEX);
-    Serial.print("..0x");
-    if (last < 0x10) Serial.print('0');
-    Serial.println(last, HEX);
-    for (uint16_t op = first; op <= last; ++op) {
-      const uint8_t cmd[5] = {0x00, 0x00, 0x00, 0x00, (uint8_t)op};
-      uint8_t rsp = 0;
-      Serial.print("  0x");
-      if (op < 0x10) Serial.print('0');
-      Serial.print(op, HEX);
-      Serial.print(" -> ");
-      // 0xBC writes the EEPROM and 0xBE is a factory reset.
-      if (op == 0xBC || op == 0xBE) {
-        Serial.println("skipped");
-        continue;
-      }
-      if (!yaesuCatTransact1(cmd, rsp, 160)) {
-        Serial.println("--");
-      } else {
-        Serial.print("0x");
-        if (rsp < 0x10) Serial.print('0');
-        Serial.println(rsp, HEX);
-      }
-      delay(10);
-    }
+  uint8_t txStatus = 0;
+  if (!yaesuCatQueryTxStatusRaw(txStatus, 300)) {
+    reportCommandFailure("YEEPROM!", "no reply");
     return true;
   }
-  return false;
+  if (yaesuCatTxStatusTransmitting(txStatus)) {
+    Serial.println("YEEPROM! -> not while transmitting");
+    return true;
+  }
+  yaesuCatWriteEeprom2((uint16_t)addr, data);
+  char buf[32];
+  snprintf(buf, sizeof(buf), "YEEPROM! %04X: %02X %02X", (unsigned)addr, data[0], data[1]);
+  Serial.println(buf);
+  return true;
 }
+
+static bool cmdFt8x7Yscan1Arg(const ConsoleInput& in) {
+  const String& line = in.line;
+  uint8_t first = 0;
+  uint8_t last = 0;
+  if (!parseTwoHexByteArgs(line.substring(7), first, last)) {
+    Serial.println("YSCAN1 -> use two hex bytes, e.g. E0 EF or 00 1F");
+    return true;
+  }
+  if (first > last) {
+    uint8_t tmp = first;
+    first = last;
+    last = tmp;
+  }
+  Serial.print("YSCAN1 0x");
+  if (first < 0x10) Serial.print('0');
+  Serial.print(first, HEX);
+  Serial.print("..0x");
+  if (last < 0x10) Serial.print('0');
+  Serial.println(last, HEX);
+  for (uint16_t op = first; op <= last; ++op) {
+    const uint8_t cmd[5] = {0x00, 0x00, 0x00, 0x00, (uint8_t)op};
+    uint8_t rsp = 0;
+    Serial.print("  0x");
+    if (op < 0x10) Serial.print('0');
+    Serial.print(op, HEX);
+    Serial.print(" -> ");
+    // 0xBC writes the EEPROM and 0xBE is a factory reset.
+    if (op == 0xBC || op == 0xBE) {
+      Serial.println("skipped");
+      continue;
+    }
+    if (!yaesuCatTransact1(cmd, rsp, 160)) {
+      Serial.println("--");
+    } else {
+      Serial.print("0x");
+      if (rsp < 0x10) Serial.print('0');
+      Serial.println(rsp, HEX);
+    }
+    delay(10);
+  }
+  return true;
+}
+
 
 // Relative and toggle forms of radio settings: what a keypad key does with a
 // fixed step, here with the step as an argument.
-static bool handleConsoleAdjustCommands(const String& line, const String& upper) {
+
+static bool cmdRound(const ConsoleInput& in) {
+  const String& line = in.line;
+  const String& upper = in.upper;
   int32_t step = 0;
-  if (upper == "ROUND" || upper.startsWith("ROUND ")) {
-    uint32_t stepHz = 500;
-    if (upper != "ROUND") {
-      if (!parseStepArg(line, upper, "ROUND ", step) || step < 1 || step > 1000000) {
-        Serial.println("ROUND -> invalid (use 1..1000000 Hz)");
-        return true;
-      }
-      stepHz = (uint32_t)step;
-    }
-    uint64_t hz = 0;
-    if (!queryFrequency(hz, kCatReplyTimeoutMs)) { reportCommandFailure("ROUND", "no reply"); return true; }
-    const uint64_t rounded = RadioFrequency::fromHz(hz).roundedTo(stepHz).hz();
-    if (rounded != hz && !applyFrequencyAndTrack(rounded, true)) { reportCommandFailure("ROUND", "failed"); return true; }
-    Serial.print("ROUND: ");
-    Serial.print(hzToMHzString3(hz));
-    Serial.print(" -> ");
-    Serial.print(hzToMHzString3(rounded));
-    Serial.println(" MHz");
-    if (g_speechEnabled) speakDigitsAndPoint(hzToMHzString3(rounded));
-    rememberAnnouncedFrequency(rounded);
-    return true;
-  }
-  if (upper.startsWith("NRLEVEL STEP")) {
-    if (!parseStepArg(line, upper, "NRLEVEL STEP ", step)) { Serial.println("NRLEVEL STEP -> use a signed percent, e.g. NRLEVEL STEP 10"); return true; }
-    uint16_t raw = 0;
-    if (!queryNrLevel(raw, kCatReplyTimeoutMs)) { reportCommandFailure("NRLEVEL STEP", "no reply"); return true; }
-    const int percent = (int)clampInt32((int32_t)levelRawToPercent(raw) + step, 0, 100);
-    bool wrote = setNrLevel(levelPercentToRaw(percent));
-    if (!wrote) {
-      // Some radios take the level only while NR is on.
-      bool nrOn = false;
-      if (queryNr(nrOn, kCatReplyTimeoutMs) && !nrOn && setNr(true)) wrote = setNrLevel(levelPercentToRaw(percent));
-    }
-    if (!wrote) { reportCommandFailure("NRLEVEL STEP", "failed"); return true; }
-    Serial.print("NRLEVEL ");
-    Serial.print(percent);
-    Serial.println("%");
-    speakFeatureValue("noisereduction", (uint8_t)percent);
-    return true;
-  }
-  if (upper.startsWith("NBLEVEL STEP")) {
-    if (!parseStepArg(line, upper, "NBLEVEL STEP ", step)) { Serial.println("NBLEVEL STEP -> use a signed percent, e.g. NBLEVEL STEP 10"); return true; }
-    uint16_t raw = 0;
-    if (!queryNbLevel(raw, kCatReplyTimeoutMs)) { reportCommandFailure("NBLEVEL STEP", "no reply"); return true; }
-    const int percent = (int)clampInt32((int32_t)levelRawToPercent(raw) + step, 0, 100);
-    if (!setNbLevel(levelPercentToRaw(percent))) { reportCommandFailure("NBLEVEL STEP", "failed"); return true; }
-    Serial.print("NBLEVEL ");
-    Serial.print(percent);
-    Serial.println("%");
-    speakTokenPercent("noiseblanker", (uint8_t)percent);
-    return true;
-  }
-  if (upper.startsWith("MONLEVEL STEP")) {
-    if (!parseStepArg(line, upper, "MONLEVEL STEP ", step)) { Serial.println("MONLEVEL STEP -> use a signed percent, e.g. MONLEVEL STEP 10"); return true; }
-    uint16_t raw = 0;
-    if (!queryMonitorLevel(raw, kCatReplyTimeoutMs)) { reportCommandFailure("MONLEVEL STEP", "no reply"); return true; }
-    const int percent = (int)clampInt32((int32_t)levelRawToPercent(raw) + step, 0, 100);
-    if (!setMonitorLevel(levelPercentToRaw(percent))) { reportCommandFailure("MONLEVEL STEP", "failed"); return true; }
-    Serial.print("MONLEVEL ");
-    Serial.print(percent);
-    Serial.println("%");
-    speakFeatureValue("monitor", (uint8_t)percent);
-    return true;
-  }
-  const bool pbt1Step = upper.startsWith("PBT1 STEP");
-  if (pbt1Step || upper.startsWith("PBT2 STEP")) {
-    const char* label = pbt1Step ? "PBT1" : "PBT2";
-    if (!parseStepArg(line, upper, pbt1Step ? "PBT1 STEP " : "PBT2 STEP ", step)) {
-      Serial.print(label);
-      Serial.println(" STEP -> use a signed step, e.g. STEP -10");
+  uint32_t stepHz = 500;
+  if (upper != "ROUND") {
+    if (!parseStepArg(line, upper, "ROUND ", step) || step < 1 || step > 1000000) {
+      Serial.println("ROUND -> invalid (use 1..1000000 Hz)");
       return true;
     }
-    uint16_t raw = 0;
-    if (!(pbt1Step ? queryPbtInner(raw, kCatReplyTimeoutMs) : queryPbtOuter(raw, kCatReplyTimeoutMs))) { reportCommandFailure(label, "no reply"); return true; }
-    const int value = (int)clampInt32((int32_t)pbtRawToOffset(raw) + step, -128, 127);
-    if (!(pbt1Step ? setPbtInner(pbtOffsetToRaw(value)) : setPbtOuter(pbtOffsetToRaw(value)))) { reportCommandFailure(label, "failed"); return true; }
+    stepHz = (uint32_t)step;
+  }
+  uint64_t hz = 0;
+  if (!queryFrequency(hz, kCatReplyTimeoutMs)) { reportCommandFailure("ROUND", "no reply"); return true; }
+  const uint64_t rounded = RadioFrequency::fromHz(hz).roundedTo(stepHz).hz();
+  if (rounded != hz && !applyFrequencyAndTrack(rounded, true)) { reportCommandFailure("ROUND", "failed"); return true; }
+  Serial.print("ROUND: ");
+  Serial.print(hzToMHzString3(hz));
+  Serial.print(" -> ");
+  Serial.print(hzToMHzString3(rounded));
+  Serial.println(" MHz");
+  if (g_speechEnabled) speakDigitsAndPoint(hzToMHzString3(rounded));
+  rememberAnnouncedFrequency(rounded);
+  return true;
+}
+
+static bool cmdNrlevelStep(const ConsoleInput& in) {
+  const String& line = in.line;
+  const String& upper = in.upper;
+  int32_t step = 0;
+  if (!parseStepArg(line, upper, "NRLEVEL STEP ", step)) { Serial.println("NRLEVEL STEP -> use a signed percent, e.g. NRLEVEL STEP 10"); return true; }
+  uint16_t raw = 0;
+  if (!queryNrLevel(raw, kCatReplyTimeoutMs)) { reportCommandFailure("NRLEVEL STEP", "no reply"); return true; }
+  const int percent = (int)clampInt32((int32_t)levelRawToPercent(raw) + step, 0, 100);
+  bool wrote = setNrLevel(levelPercentToRaw(percent));
+  if (!wrote) {
+    // Some radios take the level only while NR is on.
+    bool nrOn = false;
+    if (queryNr(nrOn, kCatReplyTimeoutMs) && !nrOn && setNr(true)) wrote = setNrLevel(levelPercentToRaw(percent));
+  }
+  if (!wrote) { reportCommandFailure("NRLEVEL STEP", "failed"); return true; }
+  Serial.print("NRLEVEL ");
+  Serial.print(percent);
+  Serial.println("%");
+  speakFeatureValue("noisereduction", (uint8_t)percent);
+  return true;
+}
+
+static bool cmdNblevelStep(const ConsoleInput& in) {
+  const String& line = in.line;
+  const String& upper = in.upper;
+  int32_t step = 0;
+  if (!parseStepArg(line, upper, "NBLEVEL STEP ", step)) { Serial.println("NBLEVEL STEP -> use a signed percent, e.g. NBLEVEL STEP 10"); return true; }
+  uint16_t raw = 0;
+  if (!queryNbLevel(raw, kCatReplyTimeoutMs)) { reportCommandFailure("NBLEVEL STEP", "no reply"); return true; }
+  const int percent = (int)clampInt32((int32_t)levelRawToPercent(raw) + step, 0, 100);
+  if (!setNbLevel(levelPercentToRaw(percent))) { reportCommandFailure("NBLEVEL STEP", "failed"); return true; }
+  Serial.print("NBLEVEL ");
+  Serial.print(percent);
+  Serial.println("%");
+  speakTokenPercent("noiseblanker", (uint8_t)percent);
+  return true;
+}
+
+static bool cmdMonlevelStep(const ConsoleInput& in) {
+  const String& line = in.line;
+  const String& upper = in.upper;
+  int32_t step = 0;
+  if (!parseStepArg(line, upper, "MONLEVEL STEP ", step)) { Serial.println("MONLEVEL STEP -> use a signed percent, e.g. MONLEVEL STEP 10"); return true; }
+  uint16_t raw = 0;
+  if (!queryMonitorLevel(raw, kCatReplyTimeoutMs)) { reportCommandFailure("MONLEVEL STEP", "no reply"); return true; }
+  const int percent = (int)clampInt32((int32_t)levelRawToPercent(raw) + step, 0, 100);
+  if (!setMonitorLevel(levelPercentToRaw(percent))) { reportCommandFailure("MONLEVEL STEP", "failed"); return true; }
+  Serial.print("MONLEVEL ");
+  Serial.print(percent);
+  Serial.println("%");
+  speakFeatureValue("monitor", (uint8_t)percent);
+  return true;
+}
+
+static bool cmdPbtStep(const ConsoleInput& in) {
+  const String& line = in.line;
+  const String& upper = in.upper;
+  int32_t step = 0;
+  const bool pbt1Step = upper.startsWith("PBT1 STEP");
+  const char* label = pbt1Step ? "PBT1" : "PBT2";
+  if (!parseStepArg(line, upper, pbt1Step ? "PBT1 STEP " : "PBT2 STEP ", step)) {
     Serial.print(label);
-    Serial.print(' ');
-    Serial.print(value);
-    Serial.println(" step");
-    speakSignedStepValue("pbt", value);
+    Serial.println(" STEP -> use a signed step, e.g. STEP -10");
     return true;
   }
-  if (upper.startsWith("RIT STEP")) {
-    if (!parseStepArg(line, upper, "RIT STEP ", step)) { Serial.println("RIT STEP -> use signed Hz, e.g. RIT STEP -100"); return true; }
-    int32_t offset = 0;
-    if (!queryRitOffsetHz(offset, kCatReplyTimeoutMs)) { reportCommandFailure("RIT STEP", "no reply"); return true; }
-    const int32_t hz = clampInt32(offset + step, -9999, 9999);
-    if (!setRitOffsetHz(hz)) { reportCommandFailure("RIT STEP", "failed"); return true; }
-    Serial.print("RIT ");
-    Serial.print(hz);
-    Serial.println(" Hz");
-    speakRitStateAndOffset(true, hz);
-    return true;
-  }
-  if (upper == "RIT TOGGLE") {
-    bool on = false;
-    if (!toggleRitEnabled(on, kCatReplyTimeoutMs)) { reportCommandFailure("RIT TOGGLE", "failed"); return true; }
-    Serial.println(on ? "RIT ON" : "RIT OFF");
-    speakTokenState("rit", on);
-    return true;
-  }
-  if (upper == "MONITOR TOGGLE") {
-    bool on = false;
-    if (!queryMonitorEnabled(on, kCatReplyTimeoutMs)) { reportCommandFailure("MONITOR TOGGLE", "no reply"); return true; }
-    if (!setMonitorEnabled(!on)) { reportCommandFailure("MONITOR TOGGLE", "failed"); return true; }
-    Serial.println(!on ? "MONITOR ON" : "MONITOR OFF");
-    if (g_speechEnabled) speakTokenState("monitor", !on);
-    return true;
-  }
-  if (upper == "TRANSCEIVE TOGGLE") {
-    bool on = false;
-    if (!queryTransceiveEnabled(on, kCatReplyTimeoutMs)) { reportCommandFailure("TRANSCEIVE TOGGLE", "no reply"); return true; }
-    if (!setTransceiveEnabled(!on)) { reportCommandFailure("TRANSCEIVE TOGGLE", "failed"); return true; }
-    Serial.println(!on ? "TRANSCEIVE ON" : "TRANSCEIVE OFF");
-    if (g_speechEnabled) speakTokenState("transceiver", !on);
-    return true;
-  }
-  if (upper == "FILSHAPE TOGGLE") {
-    bool soft = false;
-    if (!queryFilterShape(soft, kCatReplyTimeoutMs)) { reportCommandFailure("FILSHAPE TOGGLE", "no reply"); return true; }
-    if (!setFilterShape(!soft)) { reportCommandFailure("FILSHAPE TOGGLE", "failed"); return true; }
-    Serial.println(!soft ? "FILSHAPE SOFT" : "FILSHAPE SHARP");
-    if (g_speechEnabled) {
-      speakLabel("filtershape");
-      speakToken(!soft ? "soft" : "sharp");
-    }
-    return true;
-  }
-  if (upper == "FILWIDTH NEXT" || upper == "FILWIDTH PREV") {
-    uint8_t mode = 0xFF;
-    uint8_t filter = 0xFF;
-    if (!queryCurrentFilterSlot(filter) || !queryCurrentModeValue(mode)) { reportCommandFailure("FILWIDTH", "no reply"); return true; }
-    int next = (int)filter + (upper == "FILWIDTH NEXT" ? 1 : -1);
-    if (next < 1) next = 3;
-    if (next > 3) next = 1;
-    if (!setMode(mode, (uint8_t)next)) { reportCommandFailure("FILWIDTH", "failed"); return true; }
-    Serial.print("FILWIDTH ");
-    Serial.println(next);
-    if (g_speechEnabled) {
-      speakLabel("filterwidth");
-      playDigit((uint8_t)next);
-    }
-    return true;
-  }
-  return false;
+  uint16_t raw = 0;
+  if (!(pbt1Step ? queryPbtInner(raw, kCatReplyTimeoutMs) : queryPbtOuter(raw, kCatReplyTimeoutMs))) { reportCommandFailure(label, "no reply"); return true; }
+  const int value = (int)clampInt32((int32_t)pbtRawToOffset(raw) + step, -128, 127);
+  if (!(pbt1Step ? setPbtInner(pbtOffsetToRaw(value)) : setPbtOuter(pbtOffsetToRaw(value)))) { reportCommandFailure(label, "failed"); return true; }
+  Serial.print(label);
+  Serial.print(' ');
+  Serial.print(value);
+  Serial.println(" step");
+  speakSignedStepValue("pbt", value);
+  return true;
 }
 
-// Raw Kenwood/Elecraft/Yaesu ASCII commands. Sent to a CI-V or FT-8x7 radio, their bytes would
-// be read as frames of that protocol, so only ASCII profiles take them.
-static bool isRawAsciiConsoleCommand(const String& upper) {
-  static const char* const kExact[] = {"FB?", "IF?", "ID?", "OM?", "FR?", "FR0", "FT?", "FT A", "FT B",
-                                       "RX", "TX", "AK?"};
-  static const char* const kPrefix[] = {"FBMHZ ", "FB ", "SWT ", "SWH "};
-  for (const char* c : kExact) {
-    if (upper == c) return true;
-  }
-  for (const char* c : kPrefix) {
-    if (upper.startsWith(c)) return true;
-  }
-  return false;
+static bool cmdRitStep(const ConsoleInput& in) {
+  const String& line = in.line;
+  const String& upper = in.upper;
+  int32_t step = 0;
+  if (!parseStepArg(line, upper, "RIT STEP ", step)) { Serial.println("RIT STEP -> use signed Hz, e.g. RIT STEP -100"); return true; }
+  int32_t offset = 0;
+  if (!queryRitOffsetHz(offset, kCatReplyTimeoutMs)) { reportCommandFailure("RIT STEP", "no reply"); return true; }
+  const int32_t hz = clampInt32(offset + step, -9999, 9999);
+  if (!setRitOffsetHz(hz)) { reportCommandFailure("RIT STEP", "failed"); return true; }
+  Serial.print("RIT ");
+  Serial.print(hz);
+  Serial.println(" Hz");
+  speakRitStateAndOffset(true, hz);
+  return true;
 }
 
-static bool currentProtocolIsAscii() {
-  return isAsciiProtocol(currentProtocolType());
+static bool cmdRitToggle(const ConsoleInput&) {
+  bool on = false;
+  if (!toggleRitEnabled(on, kCatReplyTimeoutMs)) { reportCommandFailure("RIT TOGGLE", "failed"); return true; }
+  Serial.println(on ? "RIT ON" : "RIT OFF");
+  speakTokenState("rit", on);
+  return true;
 }
+
+static bool cmdMonitorToggle(const ConsoleInput&) {
+  bool on = false;
+  if (!queryMonitorEnabled(on, kCatReplyTimeoutMs)) { reportCommandFailure("MONITOR TOGGLE", "no reply"); return true; }
+  if (!setMonitorEnabled(!on)) { reportCommandFailure("MONITOR TOGGLE", "failed"); return true; }
+  Serial.println(!on ? "MONITOR ON" : "MONITOR OFF");
+  if (g_speechEnabled) speakTokenState("monitor", !on);
+  return true;
+}
+
+static bool cmdTransceiveToggle(const ConsoleInput&) {
+  bool on = false;
+  if (!queryTransceiveEnabled(on, kCatReplyTimeoutMs)) { reportCommandFailure("TRANSCEIVE TOGGLE", "no reply"); return true; }
+  if (!setTransceiveEnabled(!on)) { reportCommandFailure("TRANSCEIVE TOGGLE", "failed"); return true; }
+  Serial.println(!on ? "TRANSCEIVE ON" : "TRANSCEIVE OFF");
+  if (g_speechEnabled) speakTokenState("transceiver", !on);
+  return true;
+}
+
+static bool cmdFilshapeToggle(const ConsoleInput&) {
+  bool soft = false;
+  if (!queryFilterShape(soft, kCatReplyTimeoutMs)) { reportCommandFailure("FILSHAPE TOGGLE", "no reply"); return true; }
+  if (!setFilterShape(!soft)) { reportCommandFailure("FILSHAPE TOGGLE", "failed"); return true; }
+  Serial.println(!soft ? "FILSHAPE SOFT" : "FILSHAPE SHARP");
+  if (g_speechEnabled) {
+    speakLabel("filtershape");
+    speakToken(!soft ? "soft" : "sharp");
+  }
+  return true;
+}
+
+static bool cmdFilwidthStep(const ConsoleInput& in) {
+  const String& upper = in.upper;
+  uint8_t mode = 0xFF;
+  uint8_t filter = 0xFF;
+  if (!queryCurrentFilterSlot(filter) || !queryCurrentModeValue(mode)) { reportCommandFailure("FILWIDTH", "no reply"); return true; }
+  int next = (int)filter + (upper == "FILWIDTH NEXT" ? 1 : -1);
+  if (next < 1) next = 3;
+  if (next > 3) next = 1;
+  if (!setMode(mode, (uint8_t)next)) { reportCommandFailure("FILWIDTH", "failed"); return true; }
+  Serial.print("FILWIDTH ");
+  Serial.println(next);
+  if (g_speechEnabled) {
+    speakLabel("filterwidth");
+    playDigit((uint8_t)next);
+  }
+  return true;
+}
+
 
 // VFO B as FB with the profile's digit count (11 on Kenwood/Elecraft, 9 on Yaesu).
 static bool sendAsciiVfoBFrequency(uint64_t hz) {
@@ -3146,766 +3328,883 @@ static bool sendAsciiVfoBFrequency(uint64_t hz) {
   return asciiPacketSendCommand(cmd);
 }
 
-static bool handleConsoleRadioCommands(const String& line, const String& upper) {
-  const RadioProfile& sp = currentProfile();
-  if (upper == "LFREQ") {
-    if (!live.freqValid) { Serial.println("No live frequency yet."); return true; }
-    Serial.print("Last live: ");
-    Serial.print(hzToMHzString3(live.freqHz));
-    Serial.println(" MHz");
-    return true;
-  }
-  if (upper == "FREQ?") {
-    if (!refreshLiveFrequency()) { reportCommandFailure("FREQ?", "no reply"); return true; }
-    Serial.print("Query FREQ: ");
-    Serial.print(hzToMHzString3(live.freqHz));
-    Serial.println(" MHz");
-    if (g_speechEnabled) speakDigitsAndPoint(hzToMHzString3(live.freqHz));
-    return true;
-  }
-  if (upper.startsWith("FREQMHZ ")) {
-    double mhz = line.substring(8).toDouble();
-    if (mhz <= 0.0) { Serial.println("FREQMHZ -> invalid value"); return true; }
-    uint64_t hzSet = (uint64_t)(mhz * 1000000.0 + 0.5);
-    if (!applyFrequencyAndTrack(hzSet, true)) { reportCommandFailure("SET FREQ", "no reply"); return true; }
-    if (g_speechEnabled) speakDigitsAndPoint(hzToMHzString3(hzSet));
-    return true;
-  }
-  if (upper.startsWith("FREQHZ ")) {
-    uint64_t hzSet = strtoull(line.substring(7).c_str(), nullptr, 10);
-    if (hzSet == 0) { Serial.println("FREQHZ -> invalid value"); return true; }
-    if (!applyFrequencyAndTrack(hzSet, true)) { reportCommandFailure("SET FREQ", "no reply"); return true; }
-    if (g_speechEnabled) speakDigitsAndPoint(hzToMHzString3(hzSet));
-    return true;
-  }
-  if (upper.startsWith("FREQ ")) {
-    uint64_t khz = strtoull(line.substring(5).c_str(), nullptr, 10);
-    uint64_t hzSet = khz * 1000ULL;
-    if (!applyFrequencyAndTrack(hzSet, true)) { reportCommandFailure("SET FREQ", "no reply"); return true; }
-    if (g_speechEnabled) speakDigitsAndPoint(hzToMHzString3(hzSet));
-    return true;
-  }
-  if (upper == "MODE?") {
-    if (!refreshLiveMode()) { reportCommandFailure("MODE?", "no reply"); return true; }
-    Serial.println(modeToString(live.mode));
-    speakMode(live.mode);
-    return true;
-  }
-  if (upper.startsWith("MODE ")) {
-    uint8_t mode = 0xFF;
-    if (!parseConsoleModeToken(line.substring(5), mode) || !applyModeAndTrack(mode, 1)) {
-      reportCommandFailure("SET MODE", "failed");
-      return true;
-    }
-    Serial.println("SET MODE -> command sent");
-    speakMode(mode);
-    return true;
-  }
-  if (isRawAsciiConsoleCommand(upper) && !currentProtocolIsAscii()) {
-    reportNotAvailable((upper + " -> ASCII CAT radios only").c_str());
-    return true;
-  }
-  if (upper == "FB?") {
-    AsciiReply rsp;
-    uint64_t hz = 0;
-    if (!transactAsciiCommand("FB;", rsp, "FB", kCatReplyTimeoutMs) || !parseAsciiUnsignedResponse(rsp, "FB", hz)) {
-      reportCommandFailure("FB?", "no reply");
-      return true;
-    }
-    Serial.print("FB: ");
-    Serial.print(hzToMHzString3(hz));
-    Serial.println(" MHz");
-    return true;
-  }
-  if (upper.startsWith("FBMHZ ")) {
-    double mhz = line.substring(6).toDouble();
-    if (mhz <= 0.0) { Serial.println("FBMHZ -> invalid value"); return true; }
-    uint64_t hzSet = (uint64_t)(mhz * 1000000.0 + 0.5);
-    if (!sendAsciiVfoBFrequency(hzSet)) { reportCommandFailure("SET FB", "failed"); return true; }
-    Serial.println("SET FB -> command sent");
-    return true;
-  }
-  if (upper.startsWith("FB ")) {
-    uint64_t khz = strtoull(line.substring(3).c_str(), nullptr, 10);
-    uint64_t hzSet = khz * 1000ULL;
-    if (!sendAsciiVfoBFrequency(hzSet)) { reportCommandFailure("SET FB", "failed"); return true; }
-    Serial.println("SET FB -> command sent");
-    return true;
-  }
-  if (upper == "IF?") {
-    AsciiReply rsp;
-    if (!asciiQueryStatusLine(sp, rsp, kCatReplyTimeoutMs)) { reportCommandFailure("IF?", "no reply"); return true; }
-    Serial.print("IF: ");
-    Serial.println(rsp.c_str());
-    speakDone("if");
-    return true;
-  }
-  if (upper == "ID?") {
-    AsciiReply rsp;
-    if (!asciiQueryIdLine(sp, rsp, kCatReplyTimeoutMs)) { reportCommandFailure("ID?", "no reply"); return true; }
-    Serial.print("ID: ");
-    printAsciiReplyPayload(rsp, sp.commands->idReplyPrefix);
-    speakDone("id");
-    return true;
-  }
-  if (upper == "OM?") {
-    AsciiReply rsp;
-    if (!asciiQueryOmLine(sp, rsp, kCatReplyTimeoutMs)) { reportCommandFailure("OM?", "no reply"); return true; }
-    Serial.print("OM: ");
-    printAsciiReplyPayload(rsp, sp.commands->omReplyPrefix);
-    return true;
-  }
-  if (upper == "FR?") {
-    AsciiReply rsp;
-    if (!transactAsciiCommand("FR;", rsp, "FR", kCatReplyTimeoutMs)) { reportCommandFailure("FR?", "no reply"); return true; }
-    Serial.print("FR: ");
-    printAsciiReplyPayload(rsp, "FR");
-    return true;
-  }
-  if (upper == "FR0") {
-    if (!asciiPacketSendCommand("FR0;")) { reportCommandFailure("FR0", "failed"); return true; }
-    Serial.println("FR0");
-    return true;
-  }
-  if (upper == "FT?") {
-    AsciiReply rsp;
-    if (!transactAsciiCommand("FT;", rsp, "FT", kCatReplyTimeoutMs)) { reportCommandFailure("FT?", "no reply"); return true; }
-    Serial.print("FT: ");
-    printAsciiReplyPayload(rsp, "FT");
-    return true;
-  }
-  if (upper == "FT A") {
-    if (!asciiPacketSendCommand("FT0;")) { reportCommandFailure("FT A", "failed"); return true; }
-    Serial.println("FT A");
-    return true;
-  }
-  if (upper == "FT B") {
-    if (!asciiPacketSendCommand("FT1;")) { reportCommandFailure("FT B", "failed"); return true; }
-    Serial.println("FT B");
-    return true;
-  }
-  if (upper == "RX") {
-    if (!asciiPacketSendCommand("RX;")) { reportCommandFailure("RX", "failed"); return true; }
-    Serial.println("RX");
-    return true;
-  }
-  if (upper == "TX") {
-    if (!asciiPacketSendCommand("TX;")) { reportCommandFailure("TX", "failed"); return true; }
-    Serial.println("TX");
-    return true;
-  }
-  if (upper == "AK?") {
-    AsciiReply rsp;
-    if (!transactAsciiCommand("AK;", rsp, "AK", kCatReplyTimeoutMs)) { reportCommandFailure("AK?", "no reply"); return true; }
-    Serial.print("AK: ");
-    printAsciiReplyPayload(rsp, "AK");
-    return true;
-  }
-  if (upper.startsWith("SWT ")) {
-    int nn = line.substring(4).toInt();
-    if (nn < 0 || nn > 99) { Serial.println("SWT -> invalid (use 00..99)"); return true; }
-    char cmd[12];
-    snprintf(cmd, sizeof(cmd), "SWT%02d;", nn);
-    if (!asciiPacketSendCommand(cmd)) { reportCommandFailure("SWT", "failed"); return true; }
-    Serial.print("SENT ");
-    Serial.println(cmd);
-    return true;
-  }
-  if (upper.startsWith("SWH ")) {
-    int nn = line.substring(4).toInt();
-    if (nn < 0 || nn > 99) { Serial.println("SWH -> invalid (use 00..99)"); return true; }
-    char cmd[12];
-    snprintf(cmd, sizeof(cmd), "SWH%02d;", nn);
-    if (!asciiPacketSendCommand(cmd)) { reportCommandFailure("SWH", "failed"); return true; }
-    Serial.print("SENT ");
-    Serial.println(cmd);
-    return true;
-  }
-  if (upper == "SM?") {
-    if (!refreshLiveSmeter()) { reportCommandFailure("SM?", "no reply"); return true; }
-    Serial.print("SM: raw=");
-    Serial.print(live.smRaw);
-    Serial.print("  ");
-    Serial.println(live.sm.toString());
-    if (g_speechEnabled) speakSValue(live.sm);
-    return true;
-  }
-  if (upper == "SWR?") {
-    if (currentProfile().caps.getRxTx) {
-      bool tx = false;
-      if (queryRxTxStatus(tx) && !tx) { reportMeterInReceive("SWR", "swr"); return true; }
-    }
-    if (!refreshLiveSwr()) { reportCommandFailure("SWR?", "no reply"); return true; }
-    const String swr = printSwr(live.swrRaw, false);
-    if (g_speechEnabled) {
-      speakLabel("swr");
-      speakDigitsAndPoint(swr);
-    }
-    return true;
-  }
-  if (upper == "PO?") {
-    if (!refreshLivePower()) { reportCommandFailure("PO?", "no reply"); return true; }
-    Serial.println(live.powerRaw);
-    if (g_speechEnabled) {
-      speakLabel("power");
-      speakDigitsAndPoint(String(live.powerRaw));
-    }
-    return true;
-  }
-  if (upper == "RFPOWER?") {
-    uint16_t tenths = 0;
-    if (reportFeatureFailure(rfPowerQuery(tenths), "RFPOWER?")) return true;
-    Serial.println(rfPowerText(tenths));
-    speakRfPower(tenths);
-    return true;
-  }
-  if (upper.startsWith("RFPOWER ")) {
-    uint16_t min = 0;
-    uint16_t max = 0;
-    long watts = 0;
-    if (rfPowerRange(min, max) && !parseRangedIntArg(upper, "RFPOWER ", min, max, watts)) {
-      Serial.print("RFPOWER -> invalid (use ");
-      Serial.print((int)min);
-      Serial.print("..");
-      Serial.print((int)max);
-      Serial.println(" W)");
-      return true;
-    }
-    uint16_t tenths = 0;
-    if (reportFeatureFailure(rfPowerSet((uint16_t)watts, tenths), "RFPOWER")) return true;
-    Serial.println(rfPowerText(tenths));
-    speakRfPower(tenths);
-    return true;
-  }
-  if (upper == "TUNER?") {
-    bool on = false;
-    if (!queryTuner(on, kCatReplyTimeoutMs)) { reportCommandFailure("TUNER?", "no reply"); return true; }
-    Serial.println(on ? "TUNER ON" : "TUNER OFF");
-    speakTokenState("tuner", on);
-    return true;
-  }
-  if (upper == "TUNER ON") {
-    if (!setTuner(true)) { reportCommandFailure("TUNER ON", "failed"); return true; }
-    Serial.println("TUNER ON");
-    speakTokenState("tuner", true);
-    return true;
-  }
-  if (upper == "TUNER OFF") {
-    if (!setTuner(false)) { reportCommandFailure("TUNER OFF", "failed"); return true; }
-    Serial.println("TUNER OFF");
-    speakTokenState("tuner", false);
-    return true;
-  }
-  if (upper == "TUNER TOGGLE") {
-    bool on = false;
-    if (!queryTuner(on, kCatReplyTimeoutMs)) { reportCommandFailure("TUNER TOGGLE", "no reply"); return true; }
-    if (!setTuner(!on)) { reportCommandFailure("TUNER TOGGLE", "failed"); return true; }
-    Serial.println(!on ? "TUNER ON" : "TUNER OFF");
-    speakTokenState("tuner", !on);
-    return true;
-  }
-  if (upper == "TUNE") {
-    if (!startTune()) { reportCommandFailure("TUNE", "failed"); return true; }
-    Serial.println("TUNE");
-    speakDone("tune");
-    return true;
-  }
-  if (upper == "RXTX?") {
-    bool tx = false;
-    if (!queryRxTxStatus(tx, kCatReplyTimeoutMs)) { reportCommandFailure("RXTX?", "no reply"); return true; }
-    Serial.println(tx ? "TX" : "RX");
-    if (g_speechEnabled) speakToken(tx ? "tx" : "rx");
-    return true;
-  }
-  if (upper == "TXFREQ?") {
-    uint64_t hz = 0;
-    if (!queryTxFrequency(hz, kCatReplyTimeoutMs)) { reportCommandFailure("TXFREQ?", "no reply"); return true; }
-    Serial.print("TXFREQ: ");
-    Serial.print(hzToMHzString3(hz));
-    Serial.println(" MHz");
-    if (g_speechEnabled) speakDigitsAndPoint(hzToMHzString3(hz));
-    return true;
-  }
-  if (upper == "VFO A") {
-    if (!selectVfoA()) { reportCommandFailure("VFO A", "failed"); return true; }
-    Serial.println("VFO A");
-    speakDone("vfo a");
-    return true;
-  }
-  if (upper == "VFO B") {
-    if (!selectVfoB()) { reportCommandFailure("VFO B", "failed"); return true; }
-    Serial.println("VFO B");
-    speakDone("vfo b");
-    return true;
-  }
-  if (upper == "MAIN?") {
-    uint64_t hz = 0;
-    if (!queryVfoFrequency(true, hz, kCatReplyTimeoutMs)) { reportCommandFailure("MAIN?", "no reply"); return true; }
-    Serial.print("MAIN: ");
-    Serial.print(hzToMHzString3(hz));
-    Serial.println(" MHz");
-    if (g_speechEnabled) speakDigitsAndPoint(hzToMHzString3(hz));
-    return true;
-  }
-  if (upper == "SUB?") {
-    uint64_t hz = 0;
-    if (!queryVfoFrequency(false, hz, kCatReplyTimeoutMs)) { reportCommandFailure("SUB?", "no reply"); return true; }
-    Serial.print("SUB: ");
-    Serial.print(hzToMHzString3(hz));
-    Serial.println(" MHz");
-    if (g_speechEnabled) speakDigitsAndPoint(hzToMHzString3(hz));
-    return true;
-  }
-  if (upper.startsWith("MAIN MODE?")) {
-    uint8_t mode = 0xFF;
-    uint8_t filter = 0xFF;
-    if (!queryVfoMode(true, mode, filter, kCatReplyTimeoutMs)) { reportCommandFailure("MAIN MODE?", "no reply"); return true; }
-    Serial.print("MAIN MODE: ");
-    Serial.println(modeToString(mode));
-    speakMode(mode);
-    return true;
-  }
-  if (upper.startsWith("SUB MODE?")) {
-    uint8_t mode = 0xFF;
-    uint8_t filter = 0xFF;
-    if (!queryVfoMode(false, mode, filter, kCatReplyTimeoutMs)) { reportCommandFailure("SUB MODE?", "no reply"); return true; }
-    Serial.print("SUB MODE: ");
-    Serial.println(modeToString(mode));
-    speakMode(mode);
-    return true;
-  }
-  if (upper.startsWith("MAIN MODE ")) {
-    uint8_t mode = 0xFF;
-    if (!parseConsoleModeToken(line.substring(10), mode) || !setVfoMode(true, mode, 1)) { reportCommandFailure("MAIN MODE", "failed"); return true; }
-    Serial.println("MAIN MODE -> command sent");
-    return true;
-  }
-  if (upper.startsWith("SUB MODE ")) {
-    uint8_t mode = 0xFF;
-    if (!parseConsoleModeToken(line.substring(9), mode) || !setVfoMode(false, mode, 1)) { reportCommandFailure("SUB MODE", "failed"); return true; }
-    Serial.println("SUB MODE -> command sent");
-    return true;
-  }
-  if (upper.startsWith("MAIN ")) {
-    uint64_t khz = strtoull(line.substring(5).c_str(), nullptr, 10);
-    if (!setVfoFrequency(true, khz * 1000ULL)) { reportCommandFailure("MAIN", "failed"); return true; }
-    return true;
-  }
-  if (upper.startsWith("SUB ")) {
-    uint64_t khz = strtoull(line.substring(4).c_str(), nullptr, 10);
-    if (!setVfoFrequency(false, khz * 1000ULL)) { reportCommandFailure("SUB", "failed"); return true; }
-    return true;
-  }
-  if (upper == "VFOA?") {
-    uint64_t hz = 0;
-    if (!queryVfoFrequency(true, hz, kCatReplyTimeoutMs)) { reportCommandFailure("VFOA?", "no reply"); return true; }
-    Serial.print("VFOA: ");
-    Serial.print(hzToMHzString3(hz));
-    Serial.println(" MHz");
-    speakVfoFrequency('A', hz);
-    return true;
-  }
-  if (upper == "VFOB?") {
-    uint64_t hz = 0;
-    if (!queryVfoFrequency(false, hz, kCatReplyTimeoutMs)) { reportCommandFailure("VFOB?", "no reply"); return true; }
-    Serial.print("VFOB: ");
-    Serial.print(hzToMHzString3(hz));
-    Serial.println(" MHz");
-    speakVfoFrequency('B', hz);
-    return true;
-  }
-  if (upper.startsWith("VFOA MODE?")) {
-    uint8_t mode = 0xFF;
-    uint8_t filter = 0xFF;
-    if (!queryVfoMode(true, mode, filter, kCatReplyTimeoutMs)) { reportCommandFailure("VFOA MODE?", "no reply"); return true; }
-    Serial.print("VFOA MODE: ");
-    Serial.println(modeToString(mode));
-    speakMode(mode);
-    return true;
-  }
-  if (upper.startsWith("VFOB MODE?")) {
-    uint8_t mode = 0xFF;
-    uint8_t filter = 0xFF;
-    if (!queryVfoMode(false, mode, filter, kCatReplyTimeoutMs)) { reportCommandFailure("VFOB MODE?", "no reply"); return true; }
-    Serial.print("VFOB MODE: ");
-    Serial.println(modeToString(mode));
-    speakMode(mode);
-    return true;
-  }
-  if (upper.startsWith("VFOA MODE ")) {
-    uint8_t mode = 0xFF;
-    if (!parseConsoleModeToken(line.substring(10), mode) || !setVfoMode(true, mode, 1)) { reportCommandFailure("VFOA MODE", "failed"); return true; }
-    Serial.println("VFOA MODE -> command sent");
-    return true;
-  }
-  if (upper.startsWith("VFOB MODE ")) {
-    uint8_t mode = 0xFF;
-    if (!parseConsoleModeToken(line.substring(10), mode) || !setVfoMode(false, mode, 1)) { reportCommandFailure("VFOB MODE", "failed"); return true; }
-    Serial.println("VFOB MODE -> command sent");
-    return true;
-  }
-  if (upper.startsWith("VFOAHZ ")) {
-    uint64_t hzSet = strtoull(line.substring(7).c_str(), nullptr, 10);
-    if (!setVfoFrequency(true, hzSet)) { reportCommandFailure("VFOA", "failed"); return true; }
-    return true;
-  }
-  if (upper.startsWith("VFOBHZ ")) {
-    uint64_t hzSet = strtoull(line.substring(7).c_str(), nullptr, 10);
-    if (!setVfoFrequency(false, hzSet)) { reportCommandFailure("VFOB", "failed"); return true; }
-    return true;
-  }
-  if (upper.startsWith("VFOA ")) {
-    uint64_t khz = strtoull(line.substring(5).c_str(), nullptr, 10);
-    uint64_t hzSet = khz * 1000ULL;
-    if (!setVfoFrequency(true, hzSet)) { reportCommandFailure("VFOA", "failed"); return true; }
-    return true;
-  }
-  if (upper.startsWith("VFOB ")) {
-    uint64_t khz = strtoull(line.substring(5).c_str(), nullptr, 10);
-    uint64_t hzSet = khz * 1000ULL;
-    if (!setVfoFrequency(false, hzSet)) { reportCommandFailure("VFOB", "failed"); return true; }
-    return true;
-  }
-  if (upper == "SPLIT?") {
-    bool on = false;
-    if (!querySplit(on, kCatReplyTimeoutMs)) { reportCommandFailure("SPLIT?", "no reply"); return true; }
-    Serial.println(on ? "SPLIT ON" : "SPLIT OFF");
-    speakTokenState("split", on);
-    return true;
-  }
-  if (upper == "SPLIT ON") {
-    if (!setSplit(true)) { reportCommandFailure("SPLIT ON", "failed"); return true; }
-    Serial.println("SPLIT ON");
-    speakTokenState("split", true);
-    return true;
-  }
-  if (upper == "SPLIT OFF") {
-    if (!setSplit(false)) { reportCommandFailure("SPLIT OFF", "failed"); return true; }
-    Serial.println("SPLIT OFF");
-    speakTokenState("split", false);
-    return true;
-  }
-  if (upper == "RIT?") {
-    bool on = false;
-    int32_t offset = 0;
-    if (!queryRitEnabled(on, kCatReplyTimeoutMs)) { reportCommandFailure("RIT?", "no reply"); return true; }
-    if (!queryRitOffsetHz(offset, kCatReplyTimeoutMs)) {
-      Serial.println(on ? "RIT ON" : "RIT OFF");
-      speakTokenState("rit", on);
-      return true;
-    }
-    Serial.print(on ? "RIT ON " : "RIT OFF ");
-    Serial.print(offset);
-    Serial.println(" Hz");
-    speakRitStateAndOffset(on, offset);
-    return true;
-  }
-  if (upper == "RIT ON") {
-    if (!setRitEnabled(true)) { reportCommandFailure("RIT ON", "failed"); return true; }
-    Serial.println("RIT ON");
-    speakTokenState("rit", true);
-    return true;
-  }
-  if (upper == "RIT OFF") {
-    if (!setRitEnabled(false)) { reportCommandFailure("RIT OFF", "failed"); return true; }
-    Serial.println("RIT OFF");
-    speakTokenState("rit", false);
-    return true;
-  }
-  if (upper.startsWith("RIT ")) {
-    int32_t hz = line.substring(4).toInt();
-    if (hz < -9999 || hz > 9999) { Serial.println("RIT -> invalid (use -9999..9999 Hz)"); return true; }
-    if (!setRitOffsetHz(hz)) { reportCommandFailure("RIT", "failed"); return true; }
-    Serial.print("RIT ");
-    Serial.print(hz);
-    Serial.println(" Hz");
-    speakRitStateAndOffset(true, hz);
-    return true;
-  }
-  if (handleConsoleFeatureCommand(upper)) return true;
-  if (upper == "PBT1?") {
-    uint16_t raw = 0;
-    if (!queryPbtInner(raw, kCatReplyTimeoutMs)) { reportCommandFailure("PBT1?", "no reply"); return true; }
-    Serial.print("PBT1 ");
-    Serial.print(pbtRawToOffset(raw));
-    Serial.println(" step");
-    speakSignedStepValue("pbt", pbtRawToOffset(raw));
-    return true;
-  }
-  if (upper == "PBT2?") {
-    uint16_t raw = 0;
-    if (!queryPbtOuter(raw, kCatReplyTimeoutMs)) { reportCommandFailure("PBT2?", "no reply"); return true; }
-    Serial.print("PBT2 ");
-    Serial.print(pbtRawToOffset(raw));
-    Serial.println(" step");
-    speakSignedStepValue("pbt", pbtRawToOffset(raw));
-    return true;
-  }
-  if (upper == "LOCK?") {
-    bool on = false;
-    if (!queryDialLock(on, kCatReplyTimeoutMs)) { reportCommandFailure("LOCK?", "no reply"); return true; }
-    Serial.println(on ? "LOCK ON" : "LOCK OFF");
-    speakTokenState("lock", on);
-    return true;
-  }
-  if (upper == "LOCK ON") {
-    if (!setDialLock(true)) { reportCommandFailure("LOCK ON", "failed"); return true; }
-    Serial.println("LOCK ON");
-    speakTokenState("lock", true);
-    return true;
-  }
-  if (upper == "LOCK OFF") {
-    if (!setDialLock(false)) { reportCommandFailure("LOCK OFF", "failed"); return true; }
-    Serial.println("LOCK OFF");
-    speakTokenState("lock", false);
-    return true;
-  }
-  if (upper == "LOCK TOGGLE") {
-    bool on = false;
-    if (!queryDialLock(on, kCatReplyTimeoutMs)) { reportCommandFailure("LOCK TOGGLE", "no reply"); return true; }
-    if (!setDialLock(!on)) { reportCommandFailure("LOCK TOGGLE", "failed"); return true; }
-    Serial.println(!on ? "LOCK ON" : "LOCK OFF");
-    speakTokenState("lock", !on);
-    return true;
-  }
-  if (upper == "FILSHAPE?") {
-    bool soft = false;
-    if (!queryFilterShape(soft, kCatReplyTimeoutMs)) { reportCommandFailure("FILSHAPE?", "no reply"); return true; }
-    Serial.println(soft ? "FILSHAPE SOFT" : "FILSHAPE SHARP");
-    if (g_speechEnabled) {
-      speakLabel("filtershape");
-      speakToken(soft ? "soft" : "sharp");
-    }
-    return true;
-  }
-  if (upper == "FILSHAPE SHARP") {
-    if (!setFilterShape(false)) { reportCommandFailure("FILSHAPE SHARP", "failed"); return true; }
-    Serial.println("FILSHAPE SHARP");
-    if (g_speechEnabled) {
-      speakLabel("filtershape");
-      speakToken("sharp");
-    }
-    return true;
-  }
-  if (upper == "FILSHAPE SOFT") {
-    if (!setFilterShape(true)) { reportCommandFailure("FILSHAPE SOFT", "failed"); return true; }
-    Serial.println("FILSHAPE SOFT");
-    if (g_speechEnabled) {
-      speakLabel("filtershape");
-      speakToken("soft");
-    }
-    return true;
-  }
-  if (upper == "FILWIDTH?") {
-    uint8_t filter = 0xFF;
-    if (!queryCurrentFilterSlot(filter)) { reportCommandFailure("FILWIDTH?", "no reply"); return true; }
-    Serial.print("FILWIDTH ");
-    Serial.println((int)filter);
-    if (g_speechEnabled) {
-      speakLabel("filterwidth");
-      playDigit(filter);
-    }
-    return true;
-  }
-  if (upper == "MONITOR?") {
-    bool on = false;
-    if (!queryMonitorEnabled(on, kCatReplyTimeoutMs)) { reportCommandFailure("MONITOR?", "no reply"); return true; }
-    Serial.println(on ? "MONITOR ON" : "MONITOR OFF");
-    if (g_speechEnabled) speakTokenState("monitor", on);
-    return true;
-  }
-  if (upper == "MONITOR ON") {
-    if (!setMonitorEnabled(true)) { reportCommandFailure("MONITOR ON", "failed"); return true; }
-    Serial.println("MONITOR ON");
-    if (g_speechEnabled) speakTokenState("monitor", true);
-    return true;
-  }
-  if (upper == "MONITOR OFF") {
-    if (!setMonitorEnabled(false)) { reportCommandFailure("MONITOR OFF", "failed"); return true; }
-    Serial.println("MONITOR OFF");
-    if (g_speechEnabled) speakTokenState("monitor", false);
-    return true;
-  }
-  if (upper == "MONLEVEL?") {
-    uint16_t raw = 0;
-    if (!queryMonitorLevel(raw, kCatReplyTimeoutMs)) { reportCommandFailure("MONLEVEL?", "no reply"); return true; }
-    Serial.print("MONLEVEL ");
-    Serial.print((int)levelRawToPercent(raw));
-    Serial.println("%");
-    speakFeatureValue("monitor", levelRawToPercent(raw));
-    return true;
-  }
-  if (upper == "TRANSCEIVE?") {
-    bool on = false;
-    if (!queryTransceiveEnabled(on, kCatReplyTimeoutMs)) { reportCommandFailure("TRANSCEIVE?", "no reply"); return true; }
-    Serial.println(on ? "TRANSCEIVE ON" : "TRANSCEIVE OFF");
-    if (g_speechEnabled) speakTokenState("transceiver", on);
-    return true;
-  }
-  if (upper == "NRLEVEL?") {
-    uint16_t raw = 0;
-    if (!queryNrLevel(raw, kCatReplyTimeoutMs)) { reportCommandFailure("NRLEVEL?", "no reply"); return true; }
-    Serial.print("NRLEVEL ");
-    Serial.print((int)levelRawToPercent(raw));
-    Serial.println("%");
-    speakFeatureValue("noisereduction", levelRawToPercent(raw));
-    return true;
-  }
-  if (upper.startsWith("NRLEVEL ")) {
-    int percent = line.substring(8).toInt();
-    if (percent < 0 || percent > 100) { Serial.println("NRLEVEL -> invalid (use 0..100)"); return true; }
-    if (!setNrLevel(levelPercentToRaw(percent))) { reportCommandFailure("NRLEVEL", "failed"); return true; }
-    Serial.print("NRLEVEL ");
-    Serial.print(percent);
-    Serial.println("%");
-    speakFeatureValue("noisereduction", (uint8_t)percent);
-    return true;
-  }
-  if (upper == "NBLEVEL?") {
-    uint16_t raw = 0;
-    if (!queryNbLevel(raw, kCatReplyTimeoutMs)) { reportCommandFailure("NBLEVEL?", "no reply"); return true; }
-    Serial.print("NBLEVEL ");
-    Serial.print((int)levelRawToPercent(raw));
-    Serial.println("%");
-    if (g_speechEnabled) {
-      speakLabel("noiseblanker");
-      speakNumber(String((int)levelRawToPercent(raw)));
-      playSilenceMs(60);
-      speakToken("percent");
-    }
-    return true;
-  }
-  if (upper.startsWith("NBLEVEL ")) {
-    int percent = line.substring(8).toInt();
-    if (percent < 0 || percent > 100) { Serial.println("NBLEVEL -> invalid (use 0..100)"); return true; }
-    if (!setNbLevel(levelPercentToRaw(percent))) { reportCommandFailure("NBLEVEL", "failed"); return true; }
-    Serial.print("NBLEVEL ");
-    Serial.print(percent);
-    Serial.println("%");
-    if (g_speechEnabled) {
-      speakLabel("noiseblanker");
-      speakNumber(String(percent));
-      playSilenceMs(60);
-      speakToken("percent");
-    }
-    return true;
-  }
-  if (upper.startsWith("PBT1 ")) {
-    String arg = upper.substring(5);
-    int value = (arg == "CENTER") ? 0 : line.substring(5).toInt();
-    if (arg != "CENTER" && (value < -128 || value > 127)) { Serial.println("PBT1 -> invalid (use CENTER or -128..127)"); return true; }
-    if (!setPbtInner(pbtOffsetToRaw(value))) { reportCommandFailure("PBT1", "failed"); return true; }
-    Serial.print("PBT1 ");
-    Serial.print(value);
-    Serial.println(" step");
-    speakSignedStepValue("pbt", value);
-    return true;
-  }
-  if (upper.startsWith("PBT2 ")) {
-    String arg = upper.substring(5);
-    int value = (arg == "CENTER") ? 0 : line.substring(5).toInt();
-    if (arg != "CENTER" && (value < -128 || value > 127)) { Serial.println("PBT2 -> invalid (use CENTER or -128..127)"); return true; }
-    if (!setPbtOuter(pbtOffsetToRaw(value))) { reportCommandFailure("PBT2", "failed"); return true; }
-    Serial.print("PBT2 ");
-    Serial.print(value);
-    Serial.println(" step");
-    speakSignedStepValue("pbt", value);
-    return true;
-  }
-  if (upper.startsWith("FILWIDTH ")) {
-    int filter = line.substring(9).toInt();
-    uint8_t mode = 0xFF;
-    if (filter < 1 || filter > 3) { Serial.println("FILWIDTH -> invalid (use 1..3)"); return true; }
-    if (!queryCurrentModeValue(mode)) { Serial.println("FILWIDTH -> no mode"); return true; }
-    if (!setMode(mode, (uint8_t)filter)) { reportCommandFailure("FILWIDTH", "failed"); return true; }
-    Serial.print("FILWIDTH ");
-    Serial.println(filter);
-    if (g_speechEnabled) {
-      speakLabel("filterwidth");
-      playDigit((uint8_t)filter);
-    }
-    return true;
-  }
-  if (upper.startsWith("MONLEVEL ")) {
-    int percent = line.substring(9).toInt();
-    if (percent < 0 || percent > 100) { Serial.println("MONLEVEL -> invalid (use 0..100)"); return true; }
-    if (!setMonitorLevel(levelPercentToRaw(percent))) { reportCommandFailure("MONLEVEL", "failed"); return true; }
-    Serial.print("MONLEVEL ");
-    Serial.print(percent);
-    Serial.println("%");
-    speakFeatureValue("monitor", (uint8_t)percent);
-    return true;
-  }
-  if (upper == "TRANSCEIVE ON") {
-    if (!setTransceiveEnabled(true)) { reportCommandFailure("TRANSCEIVE ON", "failed"); return true; }
-    Serial.println("TRANSCEIVE ON");
-    if (g_speechEnabled) speakTokenState("transceiver", true);
-    return true;
-  }
-  if (upper == "TRANSCEIVE OFF") {
-    if (!setTransceiveEnabled(false)) { reportCommandFailure("TRANSCEIVE OFF", "failed"); return true; }
-    Serial.println("TRANSCEIVE OFF");
-    if (g_speechEnabled) speakTokenState("transceiver", false);
-    return true;
-  }
-  if (upper == "PS?") {
-    bool on = false;
-    if (!asciiQueryPowerState(sp, on, kCatReplyTimeoutMs)) { reportCommandFailure("PS?", "no reply"); return true; }
-    Serial.println(on ? "PS ON" : "PS OFF");
-    if (g_speechEnabled) speakTokenState("ps", on);
-    return true;
-  }
-  if (upper == "PS ON") {
-    if (!asciiSetPowerState(sp, true)) { reportCommandFailure("PS ON", "failed"); return true; }
-    Serial.println("PS ON");
-    if (g_speechEnabled) speakTokenState("ps", true);
-    return true;
-  }
-  if (upper == "PS OFF") {
-    if (!asciiSetPowerState(sp, false)) { reportCommandFailure("PS OFF", "failed"); return true; }
-    Serial.println("PS OFF");
-    if (g_speechEnabled) speakTokenState("ps", false);
-    return true;
-  }
-  if (upper == "SPLIT TOGGLE") {
-    bool on = false;
-    if (!querySplit(on, kCatReplyTimeoutMs)) { reportCommandFailure("SPLIT TOGGLE", "no reply"); return true; }
-    if (!setSplit(!on)) { reportCommandFailure("SPLIT TOGGLE", "failed"); return true; }
-    Serial.println(!on ? "SPLIT ON" : "SPLIT OFF");
-    speakTokenState("split", !on);
-    return true;
-  }
-  return false;
+static bool cmdLfreq(const ConsoleInput&) {
+  if (!live.freqValid) { Serial.println("No live frequency yet."); return true; }
+  Serial.print("Last live: ");
+  Serial.print(hzToMHzString3(live.freqHz));
+  Serial.println(" MHz");
+  return true;
 }
 
-static bool handleConsoleBankCommands(const String& line, const String& upper) {
-  if (upper == "BANK NEXT") {
-    uint8_t nextBank = (uiGetBank() >= 9) ? 1 : (uint8_t)(uiGetBank() + 1);
-    uiSetBank(nextBank);
-    Serial.print("OK BANK ");
-    Serial.println((int)nextBank);
-    speakBankNumber();
-    return true;
-  }
-  if (upper == "BANK PREV") {
-    uint8_t prevBank = (uiGetBank() <= 1) ? 9 : (uint8_t)(uiGetBank() - 1);
-    uiSetBank(prevBank);
-    Serial.print("OK BANK ");
-    Serial.println((int)prevBank);
-    speakBankNumber();
-    return true;
-  }
-  if (upper.startsWith("BANK ")) {
-    int b = line.substring(5).toInt();
-    if (b < 1 || b > 9) { Serial.println("BANK -> invalid (use 1..9)"); speakError(); return true; }
-    uiSetBank((uint8_t)b);
-    Serial.print("OK BANK ");
-    Serial.println((int)b);
-    speakBankNumber();
-    return true;
-  }
-  return false;
+static bool cmdFreqQuery(const ConsoleInput&) {
+  if (!refreshLiveFrequency()) { reportCommandFailure("FREQ?", "no reply"); return true; }
+  Serial.print("Query FREQ: ");
+  Serial.print(hzToMHzString3(live.freqHz));
+  Serial.println(" MHz");
+  if (g_speechEnabled) speakDigitsAndPoint(hzToMHzString3(live.freqHz));
+  return true;
 }
+
+static bool cmdFreqmhzArg(const ConsoleInput& in) {
+  const String& line = in.line;
+  double mhz = line.substring(8).toDouble();
+  if (mhz <= 0.0) { Serial.println("FREQMHZ -> invalid value"); return true; }
+  uint64_t hzSet = (uint64_t)(mhz * 1000000.0 + 0.5);
+  if (!applyFrequencyAndTrack(hzSet, true)) { reportCommandFailure("SET FREQ", "no reply"); return true; }
+  if (g_speechEnabled) speakDigitsAndPoint(hzToMHzString3(hzSet));
+  return true;
+}
+
+static bool cmdFreqhzArg(const ConsoleInput& in) {
+  const String& line = in.line;
+  uint64_t hzSet = strtoull(line.substring(7).c_str(), nullptr, 10);
+  if (hzSet == 0) { Serial.println("FREQHZ -> invalid value"); return true; }
+  if (!applyFrequencyAndTrack(hzSet, true)) { reportCommandFailure("SET FREQ", "no reply"); return true; }
+  if (g_speechEnabled) speakDigitsAndPoint(hzToMHzString3(hzSet));
+  return true;
+}
+
+static bool cmdFreqArg(const ConsoleInput& in) {
+  const String& line = in.line;
+  uint64_t khz = strtoull(line.substring(5).c_str(), nullptr, 10);
+  uint64_t hzSet = khz * 1000ULL;
+  if (!applyFrequencyAndTrack(hzSet, true)) { reportCommandFailure("SET FREQ", "no reply"); return true; }
+  if (g_speechEnabled) speakDigitsAndPoint(hzToMHzString3(hzSet));
+  return true;
+}
+
+static bool cmdModeQuery(const ConsoleInput&) {
+  if (!refreshLiveMode()) { reportCommandFailure("MODE?", "no reply"); return true; }
+  Serial.println(modeToString(live.mode));
+  speakMode(live.mode);
+  return true;
+}
+
+static bool cmdModeArg(const ConsoleInput& in) {
+  const String& line = in.line;
+  uint8_t mode = 0xFF;
+  if (!parseConsoleModeToken(line.substring(5), mode) || !applyModeAndTrack(mode, 1)) {
+    reportCommandFailure("SET MODE", "failed");
+    return true;
+  }
+  Serial.println("SET MODE -> command sent");
+  speakMode(mode);
+  return true;
+}
+
+static bool cmdFbQuery(const ConsoleInput&) {
+  AsciiReply rsp;
+  uint64_t hz = 0;
+  if (!transactAsciiCommand("FB;", rsp, "FB", kCatReplyTimeoutMs) || !parseAsciiUnsignedResponse(rsp, "FB", hz)) {
+    reportCommandFailure("FB?", "no reply");
+    return true;
+  }
+  Serial.print("FB: ");
+  Serial.print(hzToMHzString3(hz));
+  Serial.println(" MHz");
+  return true;
+}
+
+static bool cmdFbmhzArg(const ConsoleInput& in) {
+  const String& line = in.line;
+  double mhz = line.substring(6).toDouble();
+  if (mhz <= 0.0) { Serial.println("FBMHZ -> invalid value"); return true; }
+  uint64_t hzSet = (uint64_t)(mhz * 1000000.0 + 0.5);
+  if (!sendAsciiVfoBFrequency(hzSet)) { reportCommandFailure("SET FB", "failed"); return true; }
+  Serial.println("SET FB -> command sent");
+  return true;
+}
+
+static bool cmdFbArg(const ConsoleInput& in) {
+  const String& line = in.line;
+  uint64_t khz = strtoull(line.substring(3).c_str(), nullptr, 10);
+  uint64_t hzSet = khz * 1000ULL;
+  if (!sendAsciiVfoBFrequency(hzSet)) { reportCommandFailure("SET FB", "failed"); return true; }
+  Serial.println("SET FB -> command sent");
+  return true;
+}
+
+static bool cmdIfQuery(const ConsoleInput&) {
+  const RadioProfile& sp = currentProfile();
+  AsciiReply rsp;
+  if (!asciiQueryStatusLine(sp, rsp, kCatReplyTimeoutMs)) { reportCommandFailure("IF?", "no reply"); return true; }
+  Serial.print("IF: ");
+  Serial.println(rsp.c_str());
+  speakDone("if");
+  return true;
+}
+
+static bool cmdIdQuery(const ConsoleInput&) {
+  const RadioProfile& sp = currentProfile();
+  AsciiReply rsp;
+  if (!asciiQueryIdLine(sp, rsp, kCatReplyTimeoutMs)) { reportCommandFailure("ID?", "no reply"); return true; }
+  Serial.print("ID: ");
+  printAsciiReplyPayload(rsp, sp.commands->idReplyPrefix);
+  speakDone("id");
+  return true;
+}
+
+static bool cmdOmQuery(const ConsoleInput&) {
+  const RadioProfile& sp = currentProfile();
+  AsciiReply rsp;
+  if (!asciiQueryOmLine(sp, rsp, kCatReplyTimeoutMs)) { reportCommandFailure("OM?", "no reply"); return true; }
+  Serial.print("OM: ");
+  printAsciiReplyPayload(rsp, sp.commands->omReplyPrefix);
+  return true;
+}
+
+static bool cmdFrQuery(const ConsoleInput&) {
+  AsciiReply rsp;
+  if (!transactAsciiCommand("FR;", rsp, "FR", kCatReplyTimeoutMs)) { reportCommandFailure("FR?", "no reply"); return true; }
+  Serial.print("FR: ");
+  printAsciiReplyPayload(rsp, "FR");
+  return true;
+}
+
+static bool cmdFr0(const ConsoleInput&) {
+  if (!asciiPacketSendCommand("FR0;")) { reportCommandFailure("FR0", "failed"); return true; }
+  Serial.println("FR0");
+  return true;
+}
+
+static bool cmdFtQuery(const ConsoleInput&) {
+  AsciiReply rsp;
+  if (!transactAsciiCommand("FT;", rsp, "FT", kCatReplyTimeoutMs)) { reportCommandFailure("FT?", "no reply"); return true; }
+  Serial.print("FT: ");
+  printAsciiReplyPayload(rsp, "FT");
+  return true;
+}
+
+static bool cmdFtA(const ConsoleInput&) {
+  if (!asciiPacketSendCommand("FT0;")) { reportCommandFailure("FT A", "failed"); return true; }
+  Serial.println("FT A");
+  return true;
+}
+
+static bool cmdFtB(const ConsoleInput&) {
+  if (!asciiPacketSendCommand("FT1;")) { reportCommandFailure("FT B", "failed"); return true; }
+  Serial.println("FT B");
+  return true;
+}
+
+static bool cmdRx(const ConsoleInput&) {
+  if (!asciiPacketSendCommand("RX;")) { reportCommandFailure("RX", "failed"); return true; }
+  Serial.println("RX");
+  return true;
+}
+
+static bool cmdTx(const ConsoleInput&) {
+  if (!asciiPacketSendCommand("TX;")) { reportCommandFailure("TX", "failed"); return true; }
+  Serial.println("TX");
+  return true;
+}
+
+static bool cmdAkQuery(const ConsoleInput&) {
+  AsciiReply rsp;
+  if (!transactAsciiCommand("AK;", rsp, "AK", kCatReplyTimeoutMs)) { reportCommandFailure("AK?", "no reply"); return true; }
+  Serial.print("AK: ");
+  printAsciiReplyPayload(rsp, "AK");
+  return true;
+}
+
+static bool cmdSwtArg(const ConsoleInput& in) {
+  const String& line = in.line;
+  int nn = line.substring(4).toInt();
+  if (nn < 0 || nn > 99) { Serial.println("SWT -> invalid (use 00..99)"); return true; }
+  char cmd[12];
+  snprintf(cmd, sizeof(cmd), "SWT%02d;", nn);
+  if (!asciiPacketSendCommand(cmd)) { reportCommandFailure("SWT", "failed"); return true; }
+  Serial.print("SENT ");
+  Serial.println(cmd);
+  return true;
+}
+
+static bool cmdSwhArg(const ConsoleInput& in) {
+  const String& line = in.line;
+  int nn = line.substring(4).toInt();
+  if (nn < 0 || nn > 99) { Serial.println("SWH -> invalid (use 00..99)"); return true; }
+  char cmd[12];
+  snprintf(cmd, sizeof(cmd), "SWH%02d;", nn);
+  if (!asciiPacketSendCommand(cmd)) { reportCommandFailure("SWH", "failed"); return true; }
+  Serial.print("SENT ");
+  Serial.println(cmd);
+  return true;
+}
+
+static bool cmdSmQuery(const ConsoleInput&) {
+  if (!refreshLiveSmeter()) { reportCommandFailure("SM?", "no reply"); return true; }
+  Serial.print("SM: raw=");
+  Serial.print(live.smRaw);
+  Serial.print("  ");
+  Serial.println(live.sm.toString());
+  if (g_speechEnabled) speakSValue(live.sm);
+  return true;
+}
+
+static bool cmdSwrQuery(const ConsoleInput&) {
+  if (currentProfile().caps.getRxTx) {
+    bool tx = false;
+    if (queryRxTxStatus(tx) && !tx) { reportMeterInReceive("SWR", "swr"); return true; }
+  }
+  if (!refreshLiveSwr()) { reportCommandFailure("SWR?", "no reply"); return true; }
+  const String swr = printSwr(live.swrRaw, false);
+  if (g_speechEnabled) {
+    speakLabel("swr");
+    speakDigitsAndPoint(swr);
+  }
+  return true;
+}
+
+static bool cmdPoQuery(const ConsoleInput&) {
+  if (!refreshLivePower()) { reportCommandFailure("PO?", "no reply"); return true; }
+  Serial.println(live.powerRaw);
+  if (g_speechEnabled) {
+    speakLabel("power");
+    speakDigitsAndPoint(String(live.powerRaw));
+  }
+  return true;
+}
+
+static bool cmdRfpowerQuery(const ConsoleInput&) {
+  uint16_t tenths = 0;
+  if (reportFeatureFailure(rfPowerQuery(tenths), "RFPOWER?")) return true;
+  Serial.println(rfPowerText(tenths));
+  speakRfPower(tenths);
+  return true;
+}
+
+static bool cmdRfpowerArg(const ConsoleInput& in) {
+  const String& upper = in.upper;
+  uint16_t min = 0;
+  uint16_t max = 0;
+  long watts = 0;
+  if (rfPowerRange(min, max) && !parseRangedIntArg(upper, "RFPOWER ", min, max, watts)) {
+    Serial.print("RFPOWER -> invalid (use ");
+    Serial.print((int)min);
+    Serial.print("..");
+    Serial.print((int)max);
+    Serial.println(" W)");
+    return true;
+  }
+  uint16_t tenths = 0;
+  if (reportFeatureFailure(rfPowerSet((uint16_t)watts, tenths), "RFPOWER")) return true;
+  Serial.println(rfPowerText(tenths));
+  speakRfPower(tenths);
+  return true;
+}
+
+static bool cmdTunerQuery(const ConsoleInput&) {
+  bool on = false;
+  if (!queryTuner(on, kCatReplyTimeoutMs)) { reportCommandFailure("TUNER?", "no reply"); return true; }
+  Serial.println(on ? "TUNER ON" : "TUNER OFF");
+  speakTokenState("tuner", on);
+  return true;
+}
+
+static bool cmdTunerOn(const ConsoleInput&) {
+  if (!setTuner(true)) { reportCommandFailure("TUNER ON", "failed"); return true; }
+  Serial.println("TUNER ON");
+  speakTokenState("tuner", true);
+  return true;
+}
+
+static bool cmdTunerOff(const ConsoleInput&) {
+  if (!setTuner(false)) { reportCommandFailure("TUNER OFF", "failed"); return true; }
+  Serial.println("TUNER OFF");
+  speakTokenState("tuner", false);
+  return true;
+}
+
+static bool cmdTunerToggle(const ConsoleInput&) {
+  bool on = false;
+  if (!queryTuner(on, kCatReplyTimeoutMs)) { reportCommandFailure("TUNER TOGGLE", "no reply"); return true; }
+  if (!setTuner(!on)) { reportCommandFailure("TUNER TOGGLE", "failed"); return true; }
+  Serial.println(!on ? "TUNER ON" : "TUNER OFF");
+  speakTokenState("tuner", !on);
+  return true;
+}
+
+static bool cmdTune(const ConsoleInput&) {
+  if (!startTune()) { reportCommandFailure("TUNE", "failed"); return true; }
+  Serial.println("TUNE");
+  speakDone("tune");
+  return true;
+}
+
+static bool cmdRxtxQuery(const ConsoleInput&) {
+  bool tx = false;
+  if (!queryRxTxStatus(tx, kCatReplyTimeoutMs)) { reportCommandFailure("RXTX?", "no reply"); return true; }
+  Serial.println(tx ? "TX" : "RX");
+  if (g_speechEnabled) speakToken(tx ? "tx" : "rx");
+  return true;
+}
+
+static bool cmdTxfreqQuery(const ConsoleInput&) {
+  uint64_t hz = 0;
+  if (!queryTxFrequency(hz, kCatReplyTimeoutMs)) { reportCommandFailure("TXFREQ?", "no reply"); return true; }
+  Serial.print("TXFREQ: ");
+  Serial.print(hzToMHzString3(hz));
+  Serial.println(" MHz");
+  if (g_speechEnabled) speakDigitsAndPoint(hzToMHzString3(hz));
+  return true;
+}
+
+static bool cmdVfoA(const ConsoleInput&) {
+  if (!selectVfoA()) { reportCommandFailure("VFO A", "failed"); return true; }
+  Serial.println("VFO A");
+  speakDone("vfo a");
+  return true;
+}
+
+static bool cmdVfoB(const ConsoleInput&) {
+  if (!selectVfoB()) { reportCommandFailure("VFO B", "failed"); return true; }
+  Serial.println("VFO B");
+  speakDone("vfo b");
+  return true;
+}
+
+static bool cmdMainQuery(const ConsoleInput&) {
+  uint64_t hz = 0;
+  if (!queryVfoFrequency(true, hz, kCatReplyTimeoutMs)) { reportCommandFailure("MAIN?", "no reply"); return true; }
+  Serial.print("MAIN: ");
+  Serial.print(hzToMHzString3(hz));
+  Serial.println(" MHz");
+  if (g_speechEnabled) speakDigitsAndPoint(hzToMHzString3(hz));
+  return true;
+}
+
+static bool cmdSubQuery(const ConsoleInput&) {
+  uint64_t hz = 0;
+  if (!queryVfoFrequency(false, hz, kCatReplyTimeoutMs)) { reportCommandFailure("SUB?", "no reply"); return true; }
+  Serial.print("SUB: ");
+  Serial.print(hzToMHzString3(hz));
+  Serial.println(" MHz");
+  if (g_speechEnabled) speakDigitsAndPoint(hzToMHzString3(hz));
+  return true;
+}
+
+static bool cmdMainModeQuery(const ConsoleInput&) {
+  uint8_t mode = 0xFF;
+  uint8_t filter = 0xFF;
+  if (!queryVfoMode(true, mode, filter, kCatReplyTimeoutMs)) { reportCommandFailure("MAIN MODE?", "no reply"); return true; }
+  Serial.print("MAIN MODE: ");
+  Serial.println(modeToString(mode));
+  speakMode(mode);
+  return true;
+}
+
+static bool cmdSubModeQuery(const ConsoleInput&) {
+  uint8_t mode = 0xFF;
+  uint8_t filter = 0xFF;
+  if (!queryVfoMode(false, mode, filter, kCatReplyTimeoutMs)) { reportCommandFailure("SUB MODE?", "no reply"); return true; }
+  Serial.print("SUB MODE: ");
+  Serial.println(modeToString(mode));
+  speakMode(mode);
+  return true;
+}
+
+static bool cmdMainModeArg(const ConsoleInput& in) {
+  const String& line = in.line;
+  uint8_t mode = 0xFF;
+  if (!parseConsoleModeToken(line.substring(10), mode) || !setVfoMode(true, mode, 1)) { reportCommandFailure("MAIN MODE", "failed"); return true; }
+  Serial.println("MAIN MODE -> command sent");
+  return true;
+}
+
+static bool cmdSubModeArg(const ConsoleInput& in) {
+  const String& line = in.line;
+  uint8_t mode = 0xFF;
+  if (!parseConsoleModeToken(line.substring(9), mode) || !setVfoMode(false, mode, 1)) { reportCommandFailure("SUB MODE", "failed"); return true; }
+  Serial.println("SUB MODE -> command sent");
+  return true;
+}
+
+static bool cmdMainArg(const ConsoleInput& in) {
+  const String& line = in.line;
+  uint64_t khz = strtoull(line.substring(5).c_str(), nullptr, 10);
+  if (!setVfoFrequency(true, khz * 1000ULL)) { reportCommandFailure("MAIN", "failed"); return true; }
+  return true;
+}
+
+static bool cmdSubArg(const ConsoleInput& in) {
+  const String& line = in.line;
+  uint64_t khz = strtoull(line.substring(4).c_str(), nullptr, 10);
+  if (!setVfoFrequency(false, khz * 1000ULL)) { reportCommandFailure("SUB", "failed"); return true; }
+  return true;
+}
+
+static bool cmdVfoaQuery(const ConsoleInput&) {
+  uint64_t hz = 0;
+  if (!queryVfoFrequency(true, hz, kCatReplyTimeoutMs)) { reportCommandFailure("VFOA?", "no reply"); return true; }
+  Serial.print("VFOA: ");
+  Serial.print(hzToMHzString3(hz));
+  Serial.println(" MHz");
+  speakVfoFrequency('A', hz);
+  return true;
+}
+
+static bool cmdVfobQuery(const ConsoleInput&) {
+  uint64_t hz = 0;
+  if (!queryVfoFrequency(false, hz, kCatReplyTimeoutMs)) { reportCommandFailure("VFOB?", "no reply"); return true; }
+  Serial.print("VFOB: ");
+  Serial.print(hzToMHzString3(hz));
+  Serial.println(" MHz");
+  speakVfoFrequency('B', hz);
+  return true;
+}
+
+static bool cmdVfoaModeQuery(const ConsoleInput&) {
+  uint8_t mode = 0xFF;
+  uint8_t filter = 0xFF;
+  if (!queryVfoMode(true, mode, filter, kCatReplyTimeoutMs)) { reportCommandFailure("VFOA MODE?", "no reply"); return true; }
+  Serial.print("VFOA MODE: ");
+  Serial.println(modeToString(mode));
+  speakMode(mode);
+  return true;
+}
+
+static bool cmdVfobModeQuery(const ConsoleInput&) {
+  uint8_t mode = 0xFF;
+  uint8_t filter = 0xFF;
+  if (!queryVfoMode(false, mode, filter, kCatReplyTimeoutMs)) { reportCommandFailure("VFOB MODE?", "no reply"); return true; }
+  Serial.print("VFOB MODE: ");
+  Serial.println(modeToString(mode));
+  speakMode(mode);
+  return true;
+}
+
+static bool cmdVfoaModeArg(const ConsoleInput& in) {
+  const String& line = in.line;
+  uint8_t mode = 0xFF;
+  if (!parseConsoleModeToken(line.substring(10), mode) || !setVfoMode(true, mode, 1)) { reportCommandFailure("VFOA MODE", "failed"); return true; }
+  Serial.println("VFOA MODE -> command sent");
+  return true;
+}
+
+static bool cmdVfobModeArg(const ConsoleInput& in) {
+  const String& line = in.line;
+  uint8_t mode = 0xFF;
+  if (!parseConsoleModeToken(line.substring(10), mode) || !setVfoMode(false, mode, 1)) { reportCommandFailure("VFOB MODE", "failed"); return true; }
+  Serial.println("VFOB MODE -> command sent");
+  return true;
+}
+
+static bool cmdVfoahzArg(const ConsoleInput& in) {
+  const String& line = in.line;
+  uint64_t hzSet = strtoull(line.substring(7).c_str(), nullptr, 10);
+  if (!setVfoFrequency(true, hzSet)) { reportCommandFailure("VFOA", "failed"); return true; }
+  return true;
+}
+
+static bool cmdVfobhzArg(const ConsoleInput& in) {
+  const String& line = in.line;
+  uint64_t hzSet = strtoull(line.substring(7).c_str(), nullptr, 10);
+  if (!setVfoFrequency(false, hzSet)) { reportCommandFailure("VFOB", "failed"); return true; }
+  return true;
+}
+
+static bool cmdVfoaArg(const ConsoleInput& in) {
+  const String& line = in.line;
+  uint64_t khz = strtoull(line.substring(5).c_str(), nullptr, 10);
+  uint64_t hzSet = khz * 1000ULL;
+  if (!setVfoFrequency(true, hzSet)) { reportCommandFailure("VFOA", "failed"); return true; }
+  return true;
+}
+
+static bool cmdVfobArg(const ConsoleInput& in) {
+  const String& line = in.line;
+  uint64_t khz = strtoull(line.substring(5).c_str(), nullptr, 10);
+  uint64_t hzSet = khz * 1000ULL;
+  if (!setVfoFrequency(false, hzSet)) { reportCommandFailure("VFOB", "failed"); return true; }
+  return true;
+}
+
+static bool cmdSplitQuery(const ConsoleInput&) {
+  bool on = false;
+  if (!querySplit(on, kCatReplyTimeoutMs)) { reportCommandFailure("SPLIT?", "no reply"); return true; }
+  Serial.println(on ? "SPLIT ON" : "SPLIT OFF");
+  speakTokenState("split", on);
+  return true;
+}
+
+static bool cmdSplitOn(const ConsoleInput&) {
+  if (!setSplit(true)) { reportCommandFailure("SPLIT ON", "failed"); return true; }
+  Serial.println("SPLIT ON");
+  speakTokenState("split", true);
+  return true;
+}
+
+static bool cmdSplitOff(const ConsoleInput&) {
+  if (!setSplit(false)) { reportCommandFailure("SPLIT OFF", "failed"); return true; }
+  Serial.println("SPLIT OFF");
+  speakTokenState("split", false);
+  return true;
+}
+
+static bool cmdRitQuery(const ConsoleInput&) {
+  bool on = false;
+  int32_t offset = 0;
+  if (!queryRitEnabled(on, kCatReplyTimeoutMs)) { reportCommandFailure("RIT?", "no reply"); return true; }
+  if (!queryRitOffsetHz(offset, kCatReplyTimeoutMs)) {
+    Serial.println(on ? "RIT ON" : "RIT OFF");
+    speakTokenState("rit", on);
+    return true;
+  }
+  Serial.print(on ? "RIT ON " : "RIT OFF ");
+  Serial.print(offset);
+  Serial.println(" Hz");
+  speakRitStateAndOffset(on, offset);
+  return true;
+}
+
+static bool cmdRitOn(const ConsoleInput&) {
+  if (!setRitEnabled(true)) { reportCommandFailure("RIT ON", "failed"); return true; }
+  Serial.println("RIT ON");
+  speakTokenState("rit", true);
+  return true;
+}
+
+static bool cmdRitOff(const ConsoleInput&) {
+  if (!setRitEnabled(false)) { reportCommandFailure("RIT OFF", "failed"); return true; }
+  Serial.println("RIT OFF");
+  speakTokenState("rit", false);
+  return true;
+}
+
+static bool cmdRitArg(const ConsoleInput& in) {
+  const String& line = in.line;
+  int32_t hz = line.substring(4).toInt();
+  if (hz < -9999 || hz > 9999) { Serial.println("RIT -> invalid (use -9999..9999 Hz)"); return true; }
+  if (!setRitOffsetHz(hz)) { reportCommandFailure("RIT", "failed"); return true; }
+  Serial.print("RIT ");
+  Serial.print(hz);
+  Serial.println(" Hz");
+  speakRitStateAndOffset(true, hz);
+  return true;
+}
+
+static bool cmdPbt1Query(const ConsoleInput&) {
+  uint16_t raw = 0;
+  if (!queryPbtInner(raw, kCatReplyTimeoutMs)) { reportCommandFailure("PBT1?", "no reply"); return true; }
+  Serial.print("PBT1 ");
+  Serial.print(pbtRawToOffset(raw));
+  Serial.println(" step");
+  speakSignedStepValue("pbt", pbtRawToOffset(raw));
+  return true;
+}
+
+static bool cmdPbt2Query(const ConsoleInput&) {
+  uint16_t raw = 0;
+  if (!queryPbtOuter(raw, kCatReplyTimeoutMs)) { reportCommandFailure("PBT2?", "no reply"); return true; }
+  Serial.print("PBT2 ");
+  Serial.print(pbtRawToOffset(raw));
+  Serial.println(" step");
+  speakSignedStepValue("pbt", pbtRawToOffset(raw));
+  return true;
+}
+
+static bool cmdLockQuery(const ConsoleInput&) {
+  bool on = false;
+  if (!queryDialLock(on, kCatReplyTimeoutMs)) { reportCommandFailure("LOCK?", "no reply"); return true; }
+  Serial.println(on ? "LOCK ON" : "LOCK OFF");
+  speakTokenState("lock", on);
+  return true;
+}
+
+static bool cmdLockOn(const ConsoleInput&) {
+  if (!setDialLock(true)) { reportCommandFailure("LOCK ON", "failed"); return true; }
+  Serial.println("LOCK ON");
+  speakTokenState("lock", true);
+  return true;
+}
+
+static bool cmdLockOff(const ConsoleInput&) {
+  if (!setDialLock(false)) { reportCommandFailure("LOCK OFF", "failed"); return true; }
+  Serial.println("LOCK OFF");
+  speakTokenState("lock", false);
+  return true;
+}
+
+static bool cmdLockToggle(const ConsoleInput&) {
+  bool on = false;
+  if (!queryDialLock(on, kCatReplyTimeoutMs)) { reportCommandFailure("LOCK TOGGLE", "no reply"); return true; }
+  if (!setDialLock(!on)) { reportCommandFailure("LOCK TOGGLE", "failed"); return true; }
+  Serial.println(!on ? "LOCK ON" : "LOCK OFF");
+  speakTokenState("lock", !on);
+  return true;
+}
+
+static bool cmdFilshapeQuery(const ConsoleInput&) {
+  bool soft = false;
+  if (!queryFilterShape(soft, kCatReplyTimeoutMs)) { reportCommandFailure("FILSHAPE?", "no reply"); return true; }
+  Serial.println(soft ? "FILSHAPE SOFT" : "FILSHAPE SHARP");
+  if (g_speechEnabled) {
+    speakLabel("filtershape");
+    speakToken(soft ? "soft" : "sharp");
+  }
+  return true;
+}
+
+static bool cmdFilshapeSharp(const ConsoleInput&) {
+  if (!setFilterShape(false)) { reportCommandFailure("FILSHAPE SHARP", "failed"); return true; }
+  Serial.println("FILSHAPE SHARP");
+  if (g_speechEnabled) {
+    speakLabel("filtershape");
+    speakToken("sharp");
+  }
+  return true;
+}
+
+static bool cmdFilshapeSoft(const ConsoleInput&) {
+  if (!setFilterShape(true)) { reportCommandFailure("FILSHAPE SOFT", "failed"); return true; }
+  Serial.println("FILSHAPE SOFT");
+  if (g_speechEnabled) {
+    speakLabel("filtershape");
+    speakToken("soft");
+  }
+  return true;
+}
+
+static bool cmdFilwidthQuery(const ConsoleInput&) {
+  uint8_t filter = 0xFF;
+  if (!queryCurrentFilterSlot(filter)) { reportCommandFailure("FILWIDTH?", "no reply"); return true; }
+  Serial.print("FILWIDTH ");
+  Serial.println((int)filter);
+  if (g_speechEnabled) {
+    speakLabel("filterwidth");
+    playDigit(filter);
+  }
+  return true;
+}
+
+static bool cmdMonitorQuery(const ConsoleInput&) {
+  bool on = false;
+  if (!queryMonitorEnabled(on, kCatReplyTimeoutMs)) { reportCommandFailure("MONITOR?", "no reply"); return true; }
+  Serial.println(on ? "MONITOR ON" : "MONITOR OFF");
+  if (g_speechEnabled) speakTokenState("monitor", on);
+  return true;
+}
+
+static bool cmdMonitorOn(const ConsoleInput&) {
+  if (!setMonitorEnabled(true)) { reportCommandFailure("MONITOR ON", "failed"); return true; }
+  Serial.println("MONITOR ON");
+  if (g_speechEnabled) speakTokenState("monitor", true);
+  return true;
+}
+
+static bool cmdMonitorOff(const ConsoleInput&) {
+  if (!setMonitorEnabled(false)) { reportCommandFailure("MONITOR OFF", "failed"); return true; }
+  Serial.println("MONITOR OFF");
+  if (g_speechEnabled) speakTokenState("monitor", false);
+  return true;
+}
+
+static bool cmdMonlevelQuery(const ConsoleInput&) {
+  uint16_t raw = 0;
+  if (!queryMonitorLevel(raw, kCatReplyTimeoutMs)) { reportCommandFailure("MONLEVEL?", "no reply"); return true; }
+  Serial.print("MONLEVEL ");
+  Serial.print((int)levelRawToPercent(raw));
+  Serial.println("%");
+  speakFeatureValue("monitor", levelRawToPercent(raw));
+  return true;
+}
+
+static bool cmdTransceiveQuery(const ConsoleInput&) {
+  bool on = false;
+  if (!queryTransceiveEnabled(on, kCatReplyTimeoutMs)) { reportCommandFailure("TRANSCEIVE?", "no reply"); return true; }
+  Serial.println(on ? "TRANSCEIVE ON" : "TRANSCEIVE OFF");
+  if (g_speechEnabled) speakTokenState("transceiver", on);
+  return true;
+}
+
+static bool cmdNrlevelQuery(const ConsoleInput&) {
+  uint16_t raw = 0;
+  if (!queryNrLevel(raw, kCatReplyTimeoutMs)) { reportCommandFailure("NRLEVEL?", "no reply"); return true; }
+  Serial.print("NRLEVEL ");
+  Serial.print((int)levelRawToPercent(raw));
+  Serial.println("%");
+  speakFeatureValue("noisereduction", levelRawToPercent(raw));
+  return true;
+}
+
+static bool cmdNrlevelArg(const ConsoleInput& in) {
+  const String& line = in.line;
+  int percent = line.substring(8).toInt();
+  if (percent < 0 || percent > 100) { Serial.println("NRLEVEL -> invalid (use 0..100)"); return true; }
+  if (!setNrLevel(levelPercentToRaw(percent))) { reportCommandFailure("NRLEVEL", "failed"); return true; }
+  Serial.print("NRLEVEL ");
+  Serial.print(percent);
+  Serial.println("%");
+  speakFeatureValue("noisereduction", (uint8_t)percent);
+  return true;
+}
+
+static bool cmdNblevelQuery(const ConsoleInput&) {
+  uint16_t raw = 0;
+  if (!queryNbLevel(raw, kCatReplyTimeoutMs)) { reportCommandFailure("NBLEVEL?", "no reply"); return true; }
+  Serial.print("NBLEVEL ");
+  Serial.print((int)levelRawToPercent(raw));
+  Serial.println("%");
+  if (g_speechEnabled) {
+    speakLabel("noiseblanker");
+    speakNumber(String((int)levelRawToPercent(raw)));
+    playSilenceMs(60);
+    speakToken("percent");
+  }
+  return true;
+}
+
+static bool cmdNblevelArg(const ConsoleInput& in) {
+  const String& line = in.line;
+  int percent = line.substring(8).toInt();
+  if (percent < 0 || percent > 100) { Serial.println("NBLEVEL -> invalid (use 0..100)"); return true; }
+  if (!setNbLevel(levelPercentToRaw(percent))) { reportCommandFailure("NBLEVEL", "failed"); return true; }
+  Serial.print("NBLEVEL ");
+  Serial.print(percent);
+  Serial.println("%");
+  if (g_speechEnabled) {
+    speakLabel("noiseblanker");
+    speakNumber(String(percent));
+    playSilenceMs(60);
+    speakToken("percent");
+  }
+  return true;
+}
+
+static bool cmdPbt1Arg(const ConsoleInput& in) {
+  const String& line = in.line;
+  const String& upper = in.upper;
+  String arg = upper.substring(5);
+  int value = (arg == "CENTER") ? 0 : line.substring(5).toInt();
+  if (arg != "CENTER" && (value < -128 || value > 127)) { Serial.println("PBT1 -> invalid (use CENTER or -128..127)"); return true; }
+  if (!setPbtInner(pbtOffsetToRaw(value))) { reportCommandFailure("PBT1", "failed"); return true; }
+  Serial.print("PBT1 ");
+  Serial.print(value);
+  Serial.println(" step");
+  speakSignedStepValue("pbt", value);
+  return true;
+}
+
+static bool cmdPbt2Arg(const ConsoleInput& in) {
+  const String& line = in.line;
+  const String& upper = in.upper;
+  String arg = upper.substring(5);
+  int value = (arg == "CENTER") ? 0 : line.substring(5).toInt();
+  if (arg != "CENTER" && (value < -128 || value > 127)) { Serial.println("PBT2 -> invalid (use CENTER or -128..127)"); return true; }
+  if (!setPbtOuter(pbtOffsetToRaw(value))) { reportCommandFailure("PBT2", "failed"); return true; }
+  Serial.print("PBT2 ");
+  Serial.print(value);
+  Serial.println(" step");
+  speakSignedStepValue("pbt", value);
+  return true;
+}
+
+static bool cmdFilwidthArg(const ConsoleInput& in) {
+  const String& line = in.line;
+  int filter = line.substring(9).toInt();
+  uint8_t mode = 0xFF;
+  if (filter < 1 || filter > 3) { Serial.println("FILWIDTH -> invalid (use 1..3)"); return true; }
+  if (!queryCurrentModeValue(mode)) { Serial.println("FILWIDTH -> no mode"); return true; }
+  if (!setMode(mode, (uint8_t)filter)) { reportCommandFailure("FILWIDTH", "failed"); return true; }
+  Serial.print("FILWIDTH ");
+  Serial.println(filter);
+  if (g_speechEnabled) {
+    speakLabel("filterwidth");
+    playDigit((uint8_t)filter);
+  }
+  return true;
+}
+
+static bool cmdMonlevelArg(const ConsoleInput& in) {
+  const String& line = in.line;
+  int percent = line.substring(9).toInt();
+  if (percent < 0 || percent > 100) { Serial.println("MONLEVEL -> invalid (use 0..100)"); return true; }
+  if (!setMonitorLevel(levelPercentToRaw(percent))) { reportCommandFailure("MONLEVEL", "failed"); return true; }
+  Serial.print("MONLEVEL ");
+  Serial.print(percent);
+  Serial.println("%");
+  speakFeatureValue("monitor", (uint8_t)percent);
+  return true;
+}
+
+static bool cmdTransceiveOn(const ConsoleInput&) {
+  if (!setTransceiveEnabled(true)) { reportCommandFailure("TRANSCEIVE ON", "failed"); return true; }
+  Serial.println("TRANSCEIVE ON");
+  if (g_speechEnabled) speakTokenState("transceiver", true);
+  return true;
+}
+
+static bool cmdTransceiveOff(const ConsoleInput&) {
+  if (!setTransceiveEnabled(false)) { reportCommandFailure("TRANSCEIVE OFF", "failed"); return true; }
+  Serial.println("TRANSCEIVE OFF");
+  if (g_speechEnabled) speakTokenState("transceiver", false);
+  return true;
+}
+
+static bool cmdPsQuery(const ConsoleInput&) {
+  const RadioProfile& sp = currentProfile();
+  bool on = false;
+  if (!asciiQueryPowerState(sp, on, kCatReplyTimeoutMs)) { reportCommandFailure("PS?", "no reply"); return true; }
+  Serial.println(on ? "PS ON" : "PS OFF");
+  if (g_speechEnabled) speakTokenState("ps", on);
+  return true;
+}
+
+static bool cmdPsOn(const ConsoleInput&) {
+  const RadioProfile& sp = currentProfile();
+  if (!asciiSetPowerState(sp, true)) { reportCommandFailure("PS ON", "failed"); return true; }
+  Serial.println("PS ON");
+  if (g_speechEnabled) speakTokenState("ps", true);
+  return true;
+}
+
+static bool cmdPsOff(const ConsoleInput&) {
+  const RadioProfile& sp = currentProfile();
+  if (!asciiSetPowerState(sp, false)) { reportCommandFailure("PS OFF", "failed"); return true; }
+  Serial.println("PS OFF");
+  if (g_speechEnabled) speakTokenState("ps", false);
+  return true;
+}
+
+static bool cmdSplitToggle(const ConsoleInput&) {
+  bool on = false;
+  if (!querySplit(on, kCatReplyTimeoutMs)) { reportCommandFailure("SPLIT TOGGLE", "no reply"); return true; }
+  if (!setSplit(!on)) { reportCommandFailure("SPLIT TOGGLE", "failed"); return true; }
+  Serial.println(!on ? "SPLIT ON" : "SPLIT OFF");
+  speakTokenState("split", !on);
+  return true;
+}
+
+
+static bool cmdBankNext(const ConsoleInput&) {
+  uint8_t nextBank = (uiGetBank() >= 9) ? 1 : (uint8_t)(uiGetBank() + 1);
+  uiSetBank(nextBank);
+  Serial.print("OK BANK ");
+  Serial.println((int)nextBank);
+  speakBankNumber();
+  return true;
+}
+
+static bool cmdBankPrev(const ConsoleInput&) {
+  uint8_t prevBank = (uiGetBank() <= 1) ? 9 : (uint8_t)(uiGetBank() - 1);
+  uiSetBank(prevBank);
+  Serial.print("OK BANK ");
+  Serial.println((int)prevBank);
+  speakBankNumber();
+  return true;
+}
+
+static bool cmdBankArg(const ConsoleInput& in) {
+  const String& line = in.line;
+  int b = line.substring(5).toInt();
+  if (b < 1 || b > 9) { Serial.println("BANK -> invalid (use 1..9)"); speakError(); return true; }
+  uiSetBank((uint8_t)b);
+  Serial.print("OK BANK ");
+  Serial.println((int)b);
+  speakBankNumber();
+  return true;
+}
+
 
 // Keeps polling off the radio line while the device restarts into the bootloader.
 static constexpr uint32_t BOOTLOADER_POLL_HOLD_MS = 5000;
@@ -3932,6 +4231,38 @@ static bool handleHamtrcServiceCommand(const String& upper) {
   return false;
 }
 
+// ---- The command table ----
+
+// A command handler: true when it took the line, false when it declined it (a bad argument).
+using ConsoleHandler = bool (*)(const ConsoleInput&);
+
+struct ConsoleCommand {
+  const char* pattern;  // nullptr for a family
+  ConsoleMatch match;
+  ConsoleScope scope;
+  ConsoleHandler handler;
+};
+
+// The family handlers take the line, the upper-case line, or both.
+template <bool (*Handler)(const String&)>
+static bool runFamily(const ConsoleInput& in) {
+  return Handler(in.upper);
+}
+
+template <bool (*Handler)(const String&, const String&)>
+static bool runFamily(const ConsoleInput& in) {
+  return Handler(in.line, in.upper);
+}
+
+// In the order the commands are tried (ui_console_commands.inc).
+static constexpr ConsoleCommand kConsoleCommands[] = {
+#define CONSOLE_WORD(handler, pattern, match, scope) {pattern, ConsoleMatch::match, ConsoleScope::scope, handler},
+#define CONSOLE_FAMILY(handler, scope) {nullptr, ConsoleMatch::Family, ConsoleScope::scope, runFamily<handler>},
+#include "ui_console_commands.inc"
+#undef CONSOLE_WORD
+#undef CONSOLE_FAMILY
+};
+
 void processCommand(String line) {
   line.trim();
   if (!line.length()) return;
@@ -3949,26 +4280,26 @@ void processCommand(String line) {
   Serial.print("> ");
   Serial.println(line);
 
-  if (handleConsoleInfoCommands(upper)) return;
-  if (handleConsoleProfileCommands(line, upper)) return;
-  if (handleConsoleConnectionCommands(line, upper)) return;
-  if (handleYaesuAsciiFilterWidth(upper)) return;
-  if (handleFtdx10BlockedConsoleCommand(upper)) return;
-  if (handleConsoleToggleCommands(line, upper)) return;
-  if (handleConsoleAgc(upper)) return;
-  if (handleConsoleFrontEnd(upper)) return;
-  if (handleConsoleCwSwitches(upper)) return;
-  if (handleConsoleYaesuFt8x7Commands(line, upper)) return;
-  if (handleConsoleCwLevels(line, upper)) return;
-  if (handleConsoleYaesuRxLevels(line, upper)) return;
-  if (handleConsoleCatTone(line, upper)) return;
-  if (handleConsoleFt847Commands(upper)) return;
-  // After the FT-847 handler, which has its own NAR.
-  if (handleConsoleRxFilter(line, upper)) return;
-  if (handleConsoleRfGain(line, upper)) return;
-  if (handleConsoleTxAudioSet(line, upper)) return;
-  if (handleConsoleAdjustCommands(line, upper)) return;
-  if (handleConsoleRadioCommands(line, upper)) return;
-  if (handleConsoleBankCommands(line, upper)) return;
+  const ConsoleInput in{line, upper};
+  const RadioProfile& profile = currentProfile();
+  // The first command for this radio that takes the line runs. A word command only for other
+  // radios is kept for the answer below; one for this radio that declined (a bad argument) means
+  // the line is unknown here rather than not available.
+  const ConsoleCommand* elsewhere = nullptr;
+  bool declinedHere = false;
+  for (const ConsoleCommand& command : kConsoleCommands) {
+    const bool family = command.match == ConsoleMatch::Family;
+    if (!family && !consolePatternMatches(command.pattern, command.match, upper.c_str())) continue;
+    if (!consoleScopeIncludes(command.scope, profile)) {
+      if (!family && !elsewhere) elsewhere = &command;
+      continue;
+    }
+    if (command.handler(in)) return;
+    if (!family) declinedHere = true;
+  }
+  if (elsewhere && !declinedHere) {
+    reportNotAvailable((upper + " -> " + consoleScopeRadios(elsewhere->scope) + " only").c_str());
+    return;
+  }
   Serial.println("Unknown. Type HELP");
 }

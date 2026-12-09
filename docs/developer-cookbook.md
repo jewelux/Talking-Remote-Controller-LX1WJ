@@ -701,9 +701,13 @@ FeatureStatus preampToggle(bool& on) {
 (`radioReplyTimedOut()`). Put the text and speech (`preampStateText`,
 `speakPreampState`) in `ui_features.*`.
 
-**7. Console.** In `ui_console.cpp`, add `PREAMP?`, `PREAMP ON`, `PREAMP OFF`
-and `PREAMP TOGGLE` next to `handleConsoleFeatureCommand()`, calling the same
-functions, and list them in `printHelp()` as one line,
+**7. Console.** In `ui_console.cpp`, add a handler for `PREAMP?` and one for
+`PREAMP ON`, `PREAMP OFF` and `PREAMP TOGGLE`, calling the same functions. Give each
+pattern a line in `ui_console_commands.inc`, next to `NR?`:
+`CONSOLE_WORD(cmdPreampQuery, "PREAMP?", Exact, Any)`. The scope says which radios the
+command is for; on the others it answers "not available" by itself, so the handler needs
+no protocol check. `make -C tests/console_table` checks that no command hides another.
+List the commands in `printHelp()` as one line,
 `helpLine("PREAMP? | PREAMP ON | OFF | TOGGLE")`, under the radio's
 `HELP_RADIO` heading (raw protocol tools go under `HELP_DIAG`). Existing console commands for
 the same setting (as the raw FTDX `PA?` was) should move onto the shared operation rather than
@@ -1007,7 +1011,7 @@ pattern):
 | Change what A, B and C do on the focus | `ui_keypad_settings.cpp` |
 | Change what Enter does for an entry | `ui_keypad_entry.cpp` |
 | Change gestures, timing, Enter/Clear rules | `keypad_input.cpp`, then `test_keypad_input.cpp` |
-| Add a console command | `ui_console.cpp` (plus `printHelp`) |
+| Add a console command | `ui_console.cpp`, `ui_console_commands.inc` (plus `printHelp`) |
 | Share an operation between key and console | `radio_features.*` + `ui_features.*` |
 | Talk to the radio in a new way | `protocol_ops_*` + `radio_protocol.*` |
 | Add a capability flag | `radio_profile_types.h`, `radio_profile_table.cpp`, `radio_profile.cpp` |
