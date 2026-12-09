@@ -1,5 +1,6 @@
 #include "radio_profile.h"
 
+#include "civ_frame.h"
 #include "radio_catalog.h"
 #include "radio_prefs.h"
 #include "radio_state.h"
@@ -198,11 +199,12 @@ void applyProfile(uint8_t slot, bool report) {
   g_profileId = profile->slot;
 
   // The baud and CI-V address saved for this slot, if any; a baud the radio
-  // does not offer falls back to its default.
+  // does not offer, or an address no radio can have, falls back to its default.
   uint8_t civAddr = profile->link.civAddr;
   uint32_t baud = profile->link.baud;
   (void)loadConnectionOverrideFromNvs(g_profileId, civAddr, baud);
   if (!profile->link.bauds.contains(baud)) baud = profile->link.baud;
+  if (!civIsRadioAddress(civAddr)) civAddr = profile->link.civAddr;
   selectActiveProfile(*profile, baud, civAddr);
 
   const ConnectionProfile& p = currentConnectionProfile();
@@ -258,7 +260,7 @@ bool setCurrentBaud(uint32_t baud) {
 }
 
 bool setCurrentCivAddress(uint8_t civAddr) {
-  if (currentProtocolType() != PROTO_CIV) return false;
+  if (currentProtocolType() != PROTO_CIV || !civIsRadioAddress(civAddr)) return false;
   saveConnectionAndReapply(civAddr, currentConnectionProfile().baud);
   return true;
 }

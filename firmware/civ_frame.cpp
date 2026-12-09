@@ -11,7 +11,9 @@ bool CivFrame::dropPayloadPrefix(size_t n) {
 
 std::optional<CivFrame> civDecodeFrame(const uint8_t* buf, size_t n) {
   if (!buf || n < kCivFrameOverhead) return std::nullopt;
-  if (buf[0] != 0xFE || buf[1] != 0xFE || buf[n - 1] != 0xFD) return std::nullopt;
+  if (buf[0] != kCivPreamble || buf[1] != kCivPreamble || buf[n - 1] != kCivEndOfFrame) {
+    return std::nullopt;
+  }
   const size_t payloadLen = n - kCivFrameOverhead;
   if (payloadLen > kCivMaxPayload) return std::nullopt;
   CivFrame f;

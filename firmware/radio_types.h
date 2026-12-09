@@ -10,7 +10,7 @@
 #include "ft8x7_codec.h"
 #include "radio_profile_types.h"
 
-static constexpr uint8_t CIV_MY_ADDR = 0xE0;
+static constexpr uint8_t CIV_MY_ADDR = kCivControllerAddr;
 static constexpr uint8_t CIV_CTRL_ADDR = CIV_MY_ADDR;
 // Command byte of the radio's "NG" (command rejected) reply.
 static constexpr uint8_t CIV_REPLY_NG = 0xFA;

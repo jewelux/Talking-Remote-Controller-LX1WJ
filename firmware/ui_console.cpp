@@ -1505,7 +1505,10 @@ static bool handleConsoleConnectionCommands(const String& line, const String& up
       Serial.println("CIVADDR -> use a hex byte, e.g. CIVADDR 94");
       return true;
     }
-    setCurrentCivAddress(addr);
+    if (!setCurrentCivAddress(addr)) {
+      Serial.println("CIVADDR -> 00, E0 and FC..FF are reserved");
+      return true;
+    }
     printCivAddress("OK CIVADDR ", addr);
     speakCivAddressValue(addr, true);
     return true;

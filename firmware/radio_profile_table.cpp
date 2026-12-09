@@ -4,9 +4,12 @@
 //
 // To add a radio: copy the entry of the closest radio in kProfiles, give it a
 // free slot, and change what differs. The checks at the end of this file stop
-// the build on a duplicate slot or a default baud the radio does not offer.
+// the build on a duplicate slot, a default baud the radio does not offer or a
+// reserved CI-V address.
 
 #include "radio_profile_table.h"
+
+#include "civ_frame.h"
 
 namespace {
 
@@ -575,9 +578,9 @@ constexpr bool defaultBaudsAreOffered() {
   return true;
 }
 
-constexpr bool civRadiosHaveAnAddress() {
+constexpr bool civRadiosHaveARadioAddress() {
   for (const RadioProfile& p : kProfiles) {
-    if (p.protocol == PROTO_CIV && p.link.civAddr == 0) return false;
+    if (p.protocol == PROTO_CIV && !civIsRadioAddress(p.link.civAddr)) return false;
   }
   return true;
 }
@@ -631,7 +634,7 @@ constexpr bool rfGainCapsHaveAnEncoding() {
 static_assert(kProfileCount > 0, "no profiles");
 static_assert(slotsAscendAndAreUnique(), "kProfiles: slots must be unique, above 0 and in ascending order");
 static_assert(defaultBaudsAreOffered(), "kProfiles: a default baud is missing from that radio's bauds");
-static_assert(civRadiosHaveAnAddress(), "kProfiles: a CI-V radio has no CI-V address");
+static_assert(civRadiosHaveARadioAddress(), "kProfiles: a CI-V radio's address is missing or reserved");
 static_assert(asciiRadiosHaveFreqAndModeCommands(), "kProfiles: an ASCII radio lacks freq or mode commands");
 static_assert(codedRadiosHaveModeCodes(), "kProfiles: an ASCII or FT-8x7 radio lacks mode codes");
 static_assert(meterScalesAscend(), "kProfiles: a meter scale is not in ascending order");

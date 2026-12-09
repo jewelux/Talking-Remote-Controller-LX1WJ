@@ -1,4 +1,4 @@
-# Host unit tests for the CAT setting value encodings. See ../common/host_tests.mk.
+# Host unit tests for the CAT setting value encodings and the CI-V address rule. See ../common/host_tests.mk.
 
 NAME := cat_tests
 # Pure firmware sources under test. They must not include Arduino.h.

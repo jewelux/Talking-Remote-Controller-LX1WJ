@@ -6,6 +6,23 @@
 #include <array>
 #include <optional>
 
+// Frame delimiters.
+static constexpr uint8_t kCivPreamble = 0xFE;
+static constexpr uint8_t kCivEndOfFrame = 0xFD;
+// Sent by a station that detected a collision on the bus.
+static constexpr uint8_t kCivCollisionCode = 0xFC;
+
+// Addresses with a fixed role: 00 reaches every radio (transceive broadcasts are sent to it),
+// E0 is HamTRC's own controller address.
+static constexpr uint8_t kCivBroadcastAddr = 0x00;
+static constexpr uint8_t kCivControllerAddr = 0xE0;
+
+// True when addr can be a radio's own address. The broadcast and controller addresses are
+// taken, and FC and up are the collision and frame codes (FF goes with them; no radio uses it).
+constexpr bool civIsRadioAddress(uint8_t addr) {
+  return addr != kCivBroadcastAddr && addr != kCivControllerAddr && addr < kCivCollisionCode;
+}
+
 // Longest CI-V frame we read: FE FE to from cmd <payload> FD.
 static constexpr size_t kCivMaxFrame = 96;
 static constexpr size_t kCivFrameOverhead = 6;

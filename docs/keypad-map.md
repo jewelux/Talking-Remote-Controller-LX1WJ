@@ -371,6 +371,8 @@ the step below the shortest delay is FULL. The weight is typed with `*` as its p
 | `8` long | free | free | free | menu item entry (experimental) | menu item entry (experimental) |
 | `A` `B` `C` | focus: baud rate | focus: baud rate | focus: baud rate | focus: baud rate, row or menu item | focus: baud rate, row or menu item |
 
+`1` long takes the CI-V address in decimal: `148` for 94 hex.
+
 `2` long opens a pick of the rates the radio offers (see the
 [radio support matrix](radio-support-matrix.md)): `1` the slowest, `2` the next and so on, `D` sets
 it. `B` and `C` step through the same rates at once. Either way the choice is kept for the profile. Set the same
