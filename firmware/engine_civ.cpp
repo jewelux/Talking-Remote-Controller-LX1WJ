@@ -4,14 +4,13 @@
 #include "radio_monitor.h"
 #include "radio_mode.h"
 #include "radio_state.h"
-#include "radio_utils.h"
 #include "transport_serial.h"
 
 void handleIncomingFrame(const CivFrame& d) {
   if (currentProtocolType() != PROTO_CIV || d.from != g_civRadioAddr) return;
   if (d.cmd == 0x00 && d.payloadLen >= 5) {
-    uint64_t hz = decodeBcdFrequencyHz(d.payload.data(), 5);
-    handleObservedFrequency(hz, true);
+    uint64_t hz = 0;
+    if (civDecodeFrequency(d.payload.data(), hz)) handleObservedFrequency(hz, true);
     return;
   }
   if ((d.cmd == 0x01 || d.cmd == 0x04) && d.payloadLen >= 1) {

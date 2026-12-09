@@ -3,6 +3,7 @@
 #include <array>
 #include <stdio.h>
 
+#include "bcd_codec.h"
 #include "cat_setting_codec.h"
 
 namespace {
@@ -463,13 +464,11 @@ bool kenwoodCutEncode(RxFilterLevel level, uint8_t code, char* out, size_t size)
 }
 
 bool civWidthCodeDecode(uint8_t raw, uint8_t& codeOut) {
-  const uint8_t hi = raw >> 4;
-  const uint8_t lo = raw & 0x0F;
-  if (hi > 9 || lo > 9) return false;
-  codeOut = (uint8_t)(hi * 10 + lo);
+  if (!bcdByteValid(raw)) return false;
+  codeOut = bcdByteDecode(raw);
   return true;
 }
 
 uint8_t civWidthCodeEncode(uint8_t code) {
-  return (uint8_t)(((code / 10) << 4) | (code % 10));
+  return bcdByteEncode(code);
 }

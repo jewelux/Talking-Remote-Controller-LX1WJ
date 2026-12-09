@@ -1,83 +1,44 @@
 #include "protocol_ops_civ.h"
 
+#include "bcd_codec.h"
 #include "cat_setting_codec.h"
 #include "engine_civ.h"
 #include "protocol_ascii.h"
 #include "protocol_civ.h"
 #include "radio_protocol.h"
 #include "radio_state.h"
-#include "radio_utils.h"
 #include "rx_filter_codec.h"
 
 #include <string.h>
 
-static bool civQueryToggleSub(uint8_t subcmd, bool& onOut, uint32_t timeoutMs) {
+// A sub-command that answers one value byte: cmd sub -> cmd sub value (16, 1C, 21 ...).
+static bool civQuerySubByte(uint8_t cmd, uint8_t subcmd, uint8_t& valueOut, uint32_t timeoutMs) {
   civFlushInput();
   const uint8_t sub[] = {subcmd};
-  civSend(0x16, sub, 1);
-  const std::optional<CivFrame> d = waitReply(0x16, timeoutMs);
-  if (!d || d->payloadLen < 2 || d->payload[0] != subcmd) return false;
-  onOut = d->payload[1] != 0x00;
-  return true;
-}
-
-static bool civSetToggleSub(uint8_t subcmd, bool on) {
-  civFlushInput();
-  const uint8_t pl[] = {subcmd, (uint8_t)(on ? 0x01 : 0x00)};
-  civSend(0x16, pl, 2);
-  return true;
-}
-
-// A 16 function that takes a value byte (00, 01, 02 ...), not just on and off.
-static bool civQuery16Byte(uint8_t subcmd, uint8_t& valueOut, uint32_t timeoutMs) {
-  civFlushInput();
-  const uint8_t sub[] = {subcmd};
-  civSend(0x16, sub, 1);
-  const std::optional<CivFrame> d = waitReply(0x16, timeoutMs);
+  civSend(cmd, sub, 1);
+  const std::optional<CivFrame> d = waitReply(cmd, timeoutMs);
   if (!d || d->payloadLen < 2 || d->payload[0] != subcmd) return false;
   valueOut = d->payload[1];
   return true;
 }
 
-static bool civSet16Byte(uint8_t subcmd, uint8_t value) {
+static bool civSetSubByte(uint8_t cmd, uint8_t subcmd, uint8_t value) {
   civFlushInput();
   const uint8_t pl[] = {subcmd, value};
-  civSend(0x16, pl, 2);
+  civSend(cmd, pl, 2);
   return true;
 }
 
-static bool civQuery1CByte(uint8_t subcmd, uint8_t& valueOut, uint32_t timeoutMs) {
-  civFlushInput();
-  const uint8_t sub[] = {subcmd};
-  civSend(0x1C, sub, 1);
-  const std::optional<CivFrame> d = waitReply(0x1C, timeoutMs);
-  if (!d || d->payloadLen < 2 || d->payload[0] != subcmd) return false;
-  valueOut = d->payload[1];
+// An on/off sub-command: any value byte but 00 is on.
+static bool civQuerySubFlag(uint8_t cmd, uint8_t subcmd, bool& onOut, uint32_t timeoutMs) {
+  uint8_t value = 0;
+  if (!civQuerySubByte(cmd, subcmd, value, timeoutMs)) return false;
+  onOut = value != 0x00;
   return true;
 }
 
-static bool civSet1CByte(uint8_t subcmd, uint8_t value) {
-  civFlushInput();
-  const uint8_t pl[] = {subcmd, value};
-  civSend(0x1C, pl, 2);
-  return true;
-}
-
-static bool civQuery21Byte(uint8_t subcmd, uint8_t& valueOut, uint32_t timeoutMs) {
-  civFlushInput();
-  const uint8_t sub[] = {subcmd};
-  civSend(0x21, sub, 1);
-  const std::optional<CivFrame> d = waitReply(0x21, timeoutMs);
-  if (!d || d->payloadLen < 2 || d->payload[0] != subcmd) return false;
-  valueOut = d->payload[1];
-  return true;
-}
-
-static bool civSet21Byte(uint8_t subcmd, uint8_t value) {
-  civFlushInput();
-  const uint8_t pl[] = {subcmd, value};
-  civSend(0x21, pl, 2);
-  return true;
+static bool civSetSubFlag(uint8_t cmd, uint8_t subcmd, bool on) {
+  return civSetSubByte(cmd, subcmd, on ? 0x01 : 0x00);
 }
 
 static bool civWriteRitOffsetFrame(const uint8_t* payload, size_t payloadLen) {
@@ -120,23 +81,28 @@ static bool civSetMenuByte(uint8_t group, uint16_t item, uint8_t value) {
   return true;
 }
 
-static bool civQuery14Value(uint8_t subcmd, uint16_t& valueOut, uint32_t timeoutMs) {
+// A level as two BCD bytes after the sub-command, 0000..0255: cmd sub -> cmd sub hi lo (14, 15).
+static bool civQuerySubLevel(uint8_t cmd, uint8_t subcmd, uint16_t& valueOut, uint32_t timeoutMs) {
   civFlushInput();
   const uint8_t sub[] = {subcmd};
-  civSend(0x14, sub, 1);
-  const std::optional<CivFrame> d = waitReply(0x14, timeoutMs);
-  if (!d || d->payloadLen < 3 || d->payload[0] != subcmd) return false;
-  valueOut = (uint16_t)bcdDigitsToInt(d->payload.data() + 1, d->payloadLen - 1);
-  return valueOut <= 255;
+  civSend(cmd, sub, 1);
+  const std::optional<CivFrame> d = waitReply(cmd, timeoutMs);
+  if (!d || d->payloadLen < 3 || d->payload[0] != subcmd || !bcdBytesValid(d->payload.data() + 1, 2)) return false;
+  const uint64_t value = bcdDecodeMsbFirst(d->payload.data() + 1, 2);
+  if (value > 255) return false;
+  valueOut = (uint16_t)value;
+  return true;
+}
+
+static bool civQuery14Value(uint8_t subcmd, uint16_t& valueOut, uint32_t timeoutMs) {
+  return civQuerySubLevel(0x14, subcmd, valueOut, timeoutMs);
 }
 
 static bool civSet14Value(uint8_t subcmd, uint16_t value) {
   if (value > 255) return false;
-  const uint8_t hundreds = (uint8_t)((value / 100) % 10);
-  const uint8_t tens = (uint8_t)((value / 10) % 10);
-  const uint8_t ones = (uint8_t)(value % 10);
+  uint8_t pl[] = {subcmd, 0x00, 0x00};
+  bcdEncodeMsbFirst(value, pl + 1, 2);
   civFlushInput();
-  const uint8_t pl[] = {subcmd, hundreds, (uint8_t)((tens << 4) | ones)};
   civSend(0x14, pl, 3);
   return true;
 }
@@ -172,19 +138,12 @@ static bool civQueryMainSubFrequency(uint8_t mainSub, uint64_t& hzOut, uint32_t 
   civFlushInput();
   civSendMainSub(mainSub, 0x03, nullptr, 0);
   const std::optional<CivFrame> d = waitMainSubReply(mainSub, 0x03, timeoutMs);
-  if (!d || d->payloadLen < 5) return false;
-  hzOut = decodeBcdFrequencyHz(d->payload.data(), 5);
-  return true;
+  return d && d->payloadLen >= 5 && civDecodeFrequency(d->payload.data(), hzOut);
 }
 
 static bool civSetMainSubFrequency(uint8_t mainSub, uint64_t hz) {
   uint8_t bcd[5] = {0};
-  uint64_t v = hz;
-  for (int i = 0; i < 5; ++i) {
-    uint8_t d1 = v % 10; v /= 10;
-    uint8_t d2 = v % 10; v /= 10;
-    bcd[i] = (d2 << 4) | d1;
-  }
+  bcdEncodeLsbFirst(hz, bcd, 5);
   civFlushInput();
   civSendMainSub(mainSub, 0x05, bcd, 5);
   civSettleAfterWrite();
@@ -237,20 +196,13 @@ bool civQueryFrequency(const RadioProfile& sp, uint64_t& hzOut, uint32_t timeout
   civFlushInput();
   civSend(0x03, nullptr, 0);
   const std::optional<CivFrame> d = waitReply(0x03, timeoutMs);
-  if (!d || d->payloadLen < 5) return false;
-  hzOut = decodeBcdFrequencyHz(d->payload.data(), 5);
-  return true;
+  return d && d->payloadLen >= 5 && civDecodeFrequency(d->payload.data(), hzOut);
 }
 
 bool civSetFrequency(const RadioProfile& sp, uint64_t hz) {
   if (!sp.caps.setFreq) return false;
   uint8_t bcd[5] = {0};
-  uint64_t v = hz;
-  for (int i = 0; i < 5; ++i) {
-    uint8_t d1 = v % 10; v /= 10;
-    uint8_t d2 = v % 10; v /= 10;
-    bcd[i] = (d2 << 4) | d1;
-  }
+  bcdEncodeLsbFirst(hz, bcd, 5);
   civFlushInput();
   civSend(0x05, bcd, 5);
   delay(40);
@@ -278,35 +230,23 @@ bool civSetMode(const RadioProfile& sp, uint8_t mode, uint8_t filter) {
 }
 
 bool civQuerySMeterRaw(const RadioProfile& sp, int32_t& rawOut, uint32_t timeoutMs) {
-  if (!sp.caps.getSmeter) return false;
-  civFlushInput();
-  const uint8_t sub[] = {0x02};
-  civSend(0x15, sub, 1);
-  const std::optional<CivFrame> d = waitReply(0x15, timeoutMs);
-  if (!d || d->payloadLen < 2 || d->payload[0] != 0x02) return false;
-  rawOut = bcdDigitsToInt(d->payload.data() + 1, d->payloadLen - 1);
+  uint16_t raw = 0;
+  if (!sp.caps.getSmeter || !civQuerySubLevel(0x15, 0x02, raw, timeoutMs)) return false;
+  rawOut = raw;
   return true;
 }
 
 bool civQueryPoMeterRaw(const RadioProfile& sp, int32_t& rawOut, uint32_t timeoutMs) {
-  if (!sp.caps.getPower) return false;
-  civFlushInput();
-  const uint8_t sub[] = {0x11};
-  civSend(0x15, sub, 1);
-  const std::optional<CivFrame> d = waitReply(0x15, timeoutMs);
-  if (!d || d->payloadLen < 2 || d->payload[0] != 0x11) return false;
-  rawOut = bcdDigitsToInt(d->payload.data() + 1, d->payloadLen - 1);
+  uint16_t raw = 0;
+  if (!sp.caps.getPower || !civQuerySubLevel(0x15, 0x11, raw, timeoutMs)) return false;
+  rawOut = raw;
   return true;
 }
 
 bool civQuerySWRRaw(const RadioProfile& sp, int32_t& rawOut, uint32_t timeoutMs) {
-  if (!sp.caps.getSwr) return false;
-  civFlushInput();
-  const uint8_t sub[] = {0x12};
-  civSend(0x15, sub, 1);
-  const std::optional<CivFrame> d = waitReply(0x15, timeoutMs);
-  if (!d || d->payloadLen < 2 || d->payload[0] != 0x12) return false;
-  rawOut = bcdDigitsToInt(d->payload.data() + 1, d->payloadLen - 1);
+  uint16_t raw = 0;
+  if (!sp.caps.getSwr || !civQuerySubLevel(0x15, 0x12, raw, timeoutMs)) return false;
+  rawOut = raw;
   return true;
 }
 
@@ -314,15 +254,7 @@ bool civQuerySWRRaw(const RadioProfile& sp, int32_t& rawOut, uint32_t timeoutMs)
 // Hamlib's ALC table).
 bool civQueryAlcRaw(const RadioProfile& sp, uint16_t& rawOut, uint32_t timeoutMs) {
   if (sp.protocol != PROTO_CIV || !sp.caps.getAlc) return false;
-  civFlushInput();
-  const uint8_t sub[] = {0x13};
-  civSend(0x15, sub, 1);
-  const std::optional<CivFrame> d = waitReply(0x15, timeoutMs);
-  if (!d || d->payloadLen < 2 || d->payload[0] != 0x13) return false;
-  const int raw = bcdDigitsToInt(d->payload.data() + 1, d->payloadLen - 1);
-  if (raw < 0 || raw > 255) return false;
-  rawOut = (uint16_t)raw;
-  return true;
+  return civQuerySubLevel(0x15, 0x13, rawOut, timeoutMs);
 }
 
 bool civQueryRfPowerLevel(const RadioProfile& sp, uint16_t& valueOut, uint32_t timeoutMs) {
@@ -338,12 +270,12 @@ bool civSetRfPowerLevel(const RadioProfile& sp, uint16_t value) {
 
 bool civQueryNr(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs) {
   if (!sp.caps.getNr) return false;
-  return civQueryToggleSub(0x40, onOut, timeoutMs);
+  return civQuerySubFlag(0x16, 0x40, onOut, timeoutMs);
 }
 
 bool civSetNr(const RadioProfile& sp, bool on) {
   if (!sp.caps.setNr) return false;
-  if (!civSetToggleSub(0x40, on)) return false;
+  if (!civSetSubFlag(0x16, 0x40, on)) return false;
   return civSettleAndVerify(sp, civQueryNr, on);
 }
 
@@ -372,12 +304,12 @@ bool civSetNrLevel(const RadioProfile& sp, uint16_t value) {
 
 bool civQueryNb(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs) {
   if (!sp.caps.getNb) return false;
-  return civQueryToggleSub(0x22, onOut, timeoutMs);
+  return civQuerySubFlag(0x16, 0x22, onOut, timeoutMs);
 }
 
 bool civSetNb(const RadioProfile& sp, bool on) {
   if (!sp.caps.setNb) return false;
-  if (!civSetToggleSub(0x22, on)) return false;
+  if (!civSetSubFlag(0x16, 0x22, on)) return false;
   return civSettleAndVerify(sp, civQueryNb, on);
 }
 
@@ -394,7 +326,7 @@ bool civSetNbLevel(const RadioProfile& sp, uint16_t value) {
 
 bool civQueryProc(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs) {
   if (sp.protocol != PROTO_CIV || !sp.caps.getProc) return false;
-  return civQueryToggleSub(0x44, onOut, timeoutMs);
+  return civQuerySubFlag(0x16, 0x44, onOut, timeoutMs);
 }
 
 bool civQueryProcLevel(const RadioProfile& sp, uint16_t& valueOut, uint32_t timeoutMs) {
@@ -409,7 +341,7 @@ bool civQueryMicGain(const RadioProfile& sp, uint16_t& valueOut, uint32_t timeou
 
 bool civQueryVox(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs) {
   if (sp.protocol != PROTO_CIV || !sp.caps.getVox) return false;
-  return civQueryToggleSub(0x46, onOut, timeoutMs);
+  return civQuerySubFlag(0x16, 0x46, onOut, timeoutMs);
 }
 
 bool civQueryVoxGain(const RadioProfile& sp, uint16_t& valueOut, uint32_t timeoutMs) {
@@ -434,18 +366,19 @@ bool civQueryVoxDelayMs(const RadioProfile& sp, uint16_t& msOut, uint32_t timeou
   if (sp.protocol != PROTO_CIV || !sp.caps.getVox || !civVoxDelayAddr(sp.model, addr)) return false;
   uint8_t raw = 0;
   if (!civQueryMenuByte(0x05, addr, raw, timeoutMs)) return false;
-  const int32_t tenths = bcdDigitsToInt(&raw, 1);
-  if (tenths < 0 || tenths > 20) return false;
+  if (!bcdByteValid(raw)) return false;
+  const uint8_t tenths = bcdByteDecode(raw);
+  if (tenths > 20) return false;
   msOut = (uint16_t)(tenths * 100);
   return true;
 }
 
 // Sets a 16 on/off function and reads it back.
 static bool civSetToggleSubChecked(uint8_t subcmd, bool on) {
-  if (!civSetToggleSub(subcmd, on)) return false;
+  if (!civSetSubFlag(0x16, subcmd, on)) return false;
   civSettleAfterWrite();
   bool readBack = false;
-  return civQueryToggleSub(subcmd, readBack, kCatReplyTimeoutMs) && readBack == on;
+  return civQuerySubFlag(0x16, subcmd, readBack, kCatReplyTimeoutMs) && readBack == on;
 }
 
 // Sets a 14 level and reads it back.
@@ -496,18 +429,18 @@ bool civSetVoxDelayMs(const RadioProfile& sp, uint16_t ms) {
   uint16_t addr = 0;
   if (sp.protocol != PROTO_CIV || !sp.caps.setVox || !civVoxDelayAddr(sp.model, addr) || ms > 2000) return false;
   const uint8_t tenths = (uint8_t)((ms + 50) / 100);
-  if (!civSetMenuByte(0x05, addr, (uint8_t)(((tenths / 10) << 4) | (tenths % 10)))) return false;
+  if (!civSetMenuByte(0x05, addr, bcdByteEncode(tenths))) return false;
   return civSettleAndVerify(sp, civQueryVoxDelayMs, tenths * 100);
 }
 
 bool civQueryNotch(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs) {
   if (!sp.caps.getNotch) return false;
-  return civQueryToggleSub(0x48, onOut, timeoutMs);
+  return civQuerySubFlag(0x16, 0x48, onOut, timeoutMs);
 }
 
 bool civSetNotch(const RadioProfile& sp, bool on) {
   if (!sp.caps.setNotch) return false;
-  if (!civSetToggleSub(0x48, on)) return false;
+  if (!civSetSubFlag(0x16, 0x48, on)) return false;
   return civSettleAndVerify(sp, civQueryNotch, on);
 }
 
@@ -515,13 +448,13 @@ bool civSetNotch(const RadioProfile& sp, bool on) {
 bool civQueryNotchWidth(const RadioProfile& sp, NotchWidth& widthOut, uint32_t timeoutMs) {
   if (!sp.caps.getNotchWidth) return false;
   uint8_t raw = 0;
-  if (!civQuery16Byte(0x57, raw, timeoutMs)) return false;
+  if (!civQuerySubByte(0x16, 0x57, raw, timeoutMs)) return false;
   return decodeIcomNotchWidth(raw, widthOut);
 }
 
 bool civSetNotchWidth(const RadioProfile& sp, NotchWidth width) {
   if (!sp.caps.setNotchWidth || width == NOTCH_WIDTH_UNKNOWN) return false;
-  if (!civSet16Byte(0x57, encodeIcomNotchWidth(width))) return false;
+  if (!civSetSubByte(0x16, 0x57, encodeIcomNotchWidth(width))) return false;
   return civSettleAndVerify(sp, civQueryNotchWidth, width);
 }
 
@@ -560,13 +493,13 @@ bool civSetPbtOuter(const RadioProfile& sp, uint16_t value) {
 bool civQueryAgc(const RadioProfile& sp, AgcMode& out, uint32_t timeoutMs) {
   if (sp.protocol != PROTO_CIV || !sp.caps.getAgc) return false;
   uint8_t raw = 0;
-  return civQuery16Byte(0x12, raw, timeoutMs) && civAgcDecode(raw, out);
+  return civQuerySubByte(0x16, 0x12, raw, timeoutMs) && civAgcDecode(raw, out);
 }
 
 bool civSetAgc(const RadioProfile& sp, AgcMode mode) {
   uint8_t raw = 0;
   if (sp.protocol != PROTO_CIV || !sp.caps.setAgc || !civAgcEncode(mode, raw)) return false;
-  if (!civSet16Byte(0x12, raw)) return false;
+  if (!civSetSubByte(0x16, 0x12, raw)) return false;
   return civSettleAndVerify(sp, civQueryAgc, mode);
 }
 
@@ -574,12 +507,12 @@ bool civSetAgc(const RadioProfile& sp, AgcMode mode) {
 bool civQueryPreampLevel(const RadioProfile& sp, uint8_t& levelOut, uint32_t timeoutMs) {
   if (sp.protocol != PROTO_CIV || !sp.caps.getPreamp) return false;
   uint8_t raw = 0;
-  return civQuery16Byte(0x02, raw, timeoutMs) && civPreampDecode(raw, sp.settings.preampLevels, levelOut);
+  return civQuerySubByte(0x16, 0x02, raw, timeoutMs) && civPreampDecode(raw, sp.settings.preampLevels, levelOut);
 }
 
 bool civSetPreampLevel(const RadioProfile& sp, uint8_t level) {
   if (sp.protocol != PROTO_CIV || !sp.caps.setPreamp || level > sp.settings.preampLevels) return false;
-  if (!civSet16Byte(0x02, level)) return false;
+  if (!civSetSubByte(0x16, 0x02, level)) return false;
   return civSettleAndVerify(sp, civQueryPreampLevel, level);
 }
 
@@ -607,13 +540,13 @@ bool civSetAttDb(const RadioProfile& sp, uint8_t db) {
 bool civQueryBreakIn(const RadioProfile& sp, BreakInMode& out, uint32_t timeoutMs) {
   if (sp.protocol != PROTO_CIV || !sp.caps.getBreakIn) return false;
   uint8_t raw = 0;
-  return civQuery16Byte(0x47, raw, timeoutMs) && civBreakInDecode(raw, out);
+  return civQuerySubByte(0x16, 0x47, raw, timeoutMs) && civBreakInDecode(raw, out);
 }
 
 bool civSetBreakIn(const RadioProfile& sp, BreakInMode mode) {
   uint8_t raw = 0;
   if (sp.protocol != PROTO_CIV || !sp.caps.setBreakIn || !civBreakInEncode(mode, raw)) return false;
-  if (!civSet16Byte(0x47, raw)) return false;
+  if (!civSetSubByte(0x16, 0x47, raw)) return false;
   return civSettleAndVerify(sp, civQueryBreakIn, mode);
 }
 
@@ -639,7 +572,7 @@ bool civSetCwPitchHz(const RadioProfile& sp, uint16_t hz) {
 // A 16 function that is only off (00) or on (01); any other byte is not a valid reply.
 static bool civQuery16OnOff(uint8_t subcmd, bool& onOut, uint32_t timeoutMs) {
   uint8_t raw = 0;
-  if (!civQuery16Byte(subcmd, raw, timeoutMs)) return false;
+  if (!civQuerySubByte(0x16, subcmd, raw, timeoutMs)) return false;
   if (raw > 0x01) return false;
   onOut = raw == 0x01;
   return true;
@@ -654,7 +587,7 @@ bool civQueryAutoNotch(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs) 
 
 bool civSetAutoNotch(const RadioProfile& sp, bool on) {
   if (sp.protocol != PROTO_CIV || !sp.caps.setAutoNotch) return false;
-  if (!civSetToggleSub(0x41, on)) return false;
+  if (!civSetSubFlag(0x16, 0x41, on)) return false;
   return civSettleAndVerify(sp, civQueryAutoNotch, on);
 }
 
@@ -668,9 +601,9 @@ bool civSetTone(const RadioProfile& sp, bool tone, bool tsql) {
   if (sp.protocol != PROTO_CIV || !sp.caps.setTone || (tone && tsql)) return false;
   // The one turned off first, so the two are never on together.
   const uint8_t offFirst = tone ? 0x43 : 0x42;
-  if (!civSetToggleSub(offFirst, false)) return false;
+  if (!civSetSubFlag(0x16, offFirst, false)) return false;
   civSettleAfterWrite();
-  if (!civSetToggleSub(tone ? 0x42 : 0x43, tone || tsql)) return false;
+  if (!civSetSubFlag(0x16, tone ? 0x42 : 0x43, tone || tsql)) return false;
   civSettleAfterWrite();
   bool toneBack = !tone;
   bool tsqlBack = !tsql;
@@ -743,7 +676,7 @@ bool civQueryDialLock(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs) {
 
 bool civSetDialLock(const RadioProfile& sp, bool on) {
   if (sp.protocol != PROTO_CIV || !sp.caps.setDialLock) return false;
-  if (!civSetToggleSub(0x50, on)) return false;
+  if (!civSetSubFlag(0x16, 0x50, on)) return false;
   return civSettleAndVerify(sp, civQueryDialLock, on);
 }
 
@@ -755,7 +688,7 @@ bool civQueryFilterShape(const RadioProfile& sp, bool& softOut, uint32_t timeout
 
 bool civSetFilterShape(const RadioProfile& sp, bool soft) {
   if (sp.protocol != PROTO_CIV || !sp.caps.setFilterShape) return false;
-  if (!civSetToggleSub(0x56, soft)) return false;
+  if (!civSetSubFlag(0x16, 0x56, soft)) return false;
   return civSettleAndVerify(sp, civQueryFilterShape, soft);
 }
 
@@ -810,7 +743,7 @@ bool civQueryMonitorEnabled(const RadioProfile& sp, bool& onOut, uint32_t timeou
 
 bool civSetMonitorEnabled(const RadioProfile& sp, bool on) {
   if (sp.protocol != PROTO_CIV || !sp.caps.setMonitor) return false;
-  if (!civSetToggleSub(0x45, on)) return false;
+  if (!civSetSubFlag(0x16, 0x45, on)) return false;
   return civSettleAndVerify(sp, civQueryMonitorEnabled, on);
 }
 
@@ -862,9 +795,9 @@ bool civQueryBandStackEntry(const RadioProfile& sp, uint8_t bandCode, uint8_t re
   const std::optional<CivFrame> d = waitReply(0x1A, timeoutMs);
   if (!d || d->payloadLen < 10) return false;
   if (d->payload[0] != 0x01 || d->payload[1] != bandCode || d->payload[2] != registerCode) return false;
+  if (!civDecodeFrequency(d->payload.data() + 3, entryOut.freqHz)) return false;
   entryOut.bandCode = bandCode;
   entryOut.registerCode = registerCode;
-  entryOut.freqHz = decodeBcdFrequencyHz(d->payload.data() + 3, 5);
   entryOut.mode = d->payload[8];
   entryOut.filter = d->payload[9];
   return true;
@@ -873,7 +806,7 @@ bool civQueryBandStackEntry(const RadioProfile& sp, uint8_t bandCode, uint8_t re
 bool civQueryTuner(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs) {
   if (sp.protocol != PROTO_CIV || !sp.caps.getTuner) return false;
   uint8_t value = 0;
-  if (!civQuery1CByte(0x01, value, timeoutMs)) return false;
+  if (!civQuerySubByte(0x1C, 0x01, value, timeoutMs)) return false;
   if (value > 0x02) return false;
   onOut = value != 0x00;
   return true;
@@ -881,13 +814,13 @@ bool civQueryTuner(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs) {
 
 bool civSetTuner(const RadioProfile& sp, bool on) {
   if (sp.protocol != PROTO_CIV || !sp.caps.setTuner) return false;
-  if (!civSet1CByte(0x01, on ? 0x01 : 0x00)) return false;
+  if (!civSetSubByte(0x1C, 0x01, on ? 0x01 : 0x00)) return false;
   return civSettleAndVerify(sp, civQueryTuner, on);
 }
 
 bool civStartTune(const RadioProfile& sp) {
   if (sp.protocol != PROTO_CIV || !sp.caps.startTune) return false;
-  if (!civSet1CByte(0x01, 0x02)) return false;
+  if (!civSetSubByte(0x1C, 0x01, 0x02)) return false;
   civSettleAfterWrite();
   return true;
 }
@@ -895,7 +828,7 @@ bool civStartTune(const RadioProfile& sp) {
 bool civQueryRxTxStatus(const RadioProfile& sp, bool& txOut, uint32_t timeoutMs) {
   if (sp.protocol != PROTO_CIV || !sp.caps.getRxTx) return false;
   uint8_t value = 0;
-  if (!civQuery1CByte(0x00, value, timeoutMs)) return false;
+  if (!civQuerySubByte(0x1C, 0x00, value, timeoutMs)) return false;
   if (value > 0x01) return false;
   txOut = value == 0x01;
   return true;
@@ -907,9 +840,7 @@ bool civQueryTxFrequency(const RadioProfile& sp, uint64_t& hzOut, uint32_t timeo
   const uint8_t sub[] = {0x03};
   civSend(0x1C, sub, 1);
   const std::optional<CivFrame> d = waitReply(0x1C, timeoutMs);
-  if (!d || d->payloadLen < 6 || d->payload[0] != 0x03) return false;
-  hzOut = decodeBcdFrequencyHz(d->payload.data() + 1, 5);
-  return true;
+  return d && d->payloadLen >= 6 && d->payload[0] == 0x03 && civDecodeFrequency(d->payload.data() + 1, hzOut);
 }
 
 bool civSelectVfoA(const RadioProfile& sp) {
@@ -950,9 +881,7 @@ static bool civQuerySelectedOrUnselectedFrequencyRaw(uint8_t selector, uint64_t&
   civSend(0x25, &selector, 1);
   const std::optional<CivFrame> d = waitReply(0x25, timeoutMs);
   if (!d || d->payloadLen < 6) return false;
-  if (d->payload[0] != selector) return false;
-  hzOut = decodeBcdFrequencyHz(d->payload.data() + 1, 5);
-  return true;
+  return d->payload[0] == selector && civDecodeFrequency(d->payload.data() + 1, hzOut);
 }
 
 static bool civEnsureActiveVfoKnown(const RadioProfile& sp) {
@@ -999,12 +928,7 @@ bool civSetVfoFrequency(const RadioProfile& sp, bool targetVfoA, uint64_t hz) {
   if (!civEnsureActiveVfoKnown(sp)) return false;
   uint8_t pl[6] = {0};
   pl[0] = civEncodeVfoSelector(targetVfoA);
-  uint64_t v = hz;
-  for (int i = 0; i < 5; ++i) {
-    uint8_t d1 = v % 10; v /= 10;
-    uint8_t d2 = v % 10; v /= 10;
-    pl[i + 1] = (uint8_t)((d2 << 4) | d1);
-  }
+  bcdEncodeLsbFirst(hz, pl + 1, 5);
   civFlushInput();
   civSend(0x25, pl, 6);
   civSettleAfterWrite();
@@ -1064,7 +988,7 @@ bool civSetSplit(const RadioProfile& sp, bool on) {
 bool civQueryRitEnabled(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs) {
   if (sp.protocol != PROTO_CIV || !sp.caps.getRit) return false;
   uint8_t value = 0;
-  if (!civQuery21Byte(0x01, value, timeoutMs)) return false;
+  if (!civQuerySubByte(0x21, 0x01, value, timeoutMs)) return false;
   if (value > 0x01) return false;
   onOut = value == 0x01;
   return true;
@@ -1072,7 +996,7 @@ bool civQueryRitEnabled(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs)
 
 bool civSetRitEnabled(const RadioProfile& sp, bool on) {
   if (sp.protocol != PROTO_CIV || !sp.caps.setRit) return false;
-  if (!civSet21Byte(0x01, on ? 0x01 : 0x00)) return false;
+  if (!civSetSubByte(0x21, 0x01, on ? 0x01 : 0x00)) return false;
   return civSettleAndVerify(sp, civQueryRitEnabled, on);
 }
 
@@ -1082,15 +1006,9 @@ bool civQueryRitOffsetHz(const RadioProfile& sp, int32_t& hzOut, uint32_t timeou
   const uint8_t sub[] = {0x00};
   civSend(0x21, sub, 1);
   const std::optional<CivFrame> d = waitReply(0x21, timeoutMs);
-  if (!d || d->payloadLen < 4 || d->payload[0] != 0x00) return false;
-  const uint8_t low = d->payload[1];
-  const uint8_t high = d->payload[2];
-  int32_t magnitude = 0;
-  magnitude += ((high >> 4) & 0x0F) * 1000;
-  magnitude += (high & 0x0F) * 100;
-  magnitude += ((low >> 4) & 0x0F) * 10;
-  magnitude += (low & 0x0F);
-  uint8_t sign = d->payload[3];
+  if (!d || d->payloadLen < 4 || d->payload[0] != 0x00 || !bcdBytesValid(d->payload.data() + 1, 2)) return false;
+  const int32_t magnitude = (int32_t)bcdDecodeLsbFirst(d->payload.data() + 1, 2);
+  const uint8_t sign = d->payload[3];
   if (sign > 0x01) return false;
   hzOut = sign == 0x01 ? -magnitude : magnitude;
   return true;
@@ -1100,20 +1018,9 @@ bool civSetRitOffsetHz(const RadioProfile& sp, int32_t hz) {
   if (sp.protocol != PROTO_CIV || !sp.caps.setRit) return false;
   if (hz < -9999 || hz > 9999) return false;
 
-  uint16_t magnitude = (uint16_t)(hz < 0 ? -hz : hz);
-  const uint8_t sign = (uint8_t)(hz < 0 ? 0x01 : 0x00);
-
-  const uint8_t d1Hz = (uint8_t)(magnitude % 10);
-  const uint8_t d10Hz = (uint8_t)((magnitude / 10) % 10);
-  const uint8_t d100Hz = (uint8_t)((magnitude / 100) % 10);
-  const uint8_t d1kHz = (uint8_t)((magnitude / 1000) % 10);
-
-  const uint8_t pl[] = {
-    0x00,
-    (uint8_t)((d10Hz << 4) | d1Hz),
-    (uint8_t)((d1kHz << 4) | d100Hz),
-    sign
-  };
+  const uint16_t magnitude = (uint16_t)(hz < 0 ? -hz : hz);
+  uint8_t pl[] = {0x00, 0x00, 0x00, (uint8_t)(hz < 0 ? 0x01 : 0x00)};
+  bcdEncodeLsbFirst(magnitude, pl + 1, 2);
 
   (void)civWriteRitOffsetFrame(pl, sizeof(pl));
   int32_t readBack = 0;

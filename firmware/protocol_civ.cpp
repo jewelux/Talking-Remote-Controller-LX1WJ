@@ -1,5 +1,6 @@
 #include "protocol_civ.h"
 
+#include "bcd_codec.h"
 #include "packet_civ.h"
 #include "radio_globals.h"
 #include "transport_serial.h"
@@ -39,4 +40,10 @@ std::optional<CivFrame> waitReply(uint8_t expectCmd, uint32_t timeoutMs) {
   }
   g_radioReplyTimedOut = true;
   return std::nullopt;
+}
+
+bool civDecodeFrequency(const uint8_t* bcd, uint64_t& hzOut) {
+  if (!bcdBytesValid(bcd, 5)) return false;
+  hzOut = bcdDecodeLsbFirst(bcd, 5);
+  return true;
 }

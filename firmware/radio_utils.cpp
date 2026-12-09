@@ -3,35 +3,11 @@
 #include "radio_frequency.h"
 #include "radio_types.h"
 
-uint64_t decodeBcdFrequencyHz(const uint8_t* bcd, size_t len) {
-  uint64_t hz = 0, place = 1;
-  for (size_t i = 0; i < len; ++i) {
-    uint8_t lo = bcd[i] & 0x0F;
-    uint8_t hi = (bcd[i] >> 4) & 0x0F;
-    hz += (uint64_t)lo * place;
-    place *= 10;
-    hz += (uint64_t)hi * place;
-    place *= 10;
-  }
-  return hz;
-}
-
 String hzToMHzString3(uint64_t hz) {
   // Delegates to RadioFrequency so display and speech share one formatter.
   // Now renders full 10 Hz resolution with trailing zeros stripped
   // (e.g. 14123450 -> "14.12345", 14250000 -> "14.25").
   return RadioFrequency::fromHz(hz).toString();
-}
-
-int32_t bcdDigitsToInt(const uint8_t* b, size_t n) {
-  int32_t v = 0;
-  for (size_t i = 0; i < n; ++i) {
-    uint8_t hi = (b[i] >> 4) & 0x0F;
-    uint8_t lo = b[i] & 0x0F;
-    if (hi <= 9) v = v * 10 + hi;
-    if (lo <= 9) v = v * 10 + lo;
-  }
-  return v;
 }
 
 uint8_t smRawToS(int32_t raw) {

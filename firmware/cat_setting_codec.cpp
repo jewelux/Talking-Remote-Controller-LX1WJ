@@ -1,5 +1,7 @@
 #include "cat_setting_codec.h"
 
+#include "bcd_codec.h"
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -223,16 +225,13 @@ bool civPreampDecode(uint8_t raw, uint8_t levels, uint8_t& levelOut) {
 }
 
 bool civAttDecode(uint8_t raw, uint8_t& dbOut) {
-  const uint8_t tens = raw >> 4;
-  const uint8_t ones = raw & 0x0F;
-  if (tens > 9 || ones > 9) return false;
-  dbOut = (uint8_t)(tens * 10 + ones);
+  if (!bcdByteValid(raw)) return false;
+  dbOut = bcdByteDecode(raw);
   return true;
 }
 
 uint8_t civAttEncode(uint8_t db) {
-  if (db > 99) db = 99;
-  return (uint8_t)(((db / 10) << 4) | (db % 10));
+  return bcdByteEncode(db > 99 ? 99 : db);
 }
 
 const char* asciiPreampReadCommand(FrontEndEncoding encoding) {
@@ -491,21 +490,12 @@ uint8_t meterPercent(uint16_t raw, uint16_t fullScale) {
 
 void civToneEncode(uint16_t tenths, uint8_t out[3]) {
   if (tenths > 9999) tenths = 9999;
-  out[0] = 0x00;
-  out[1] = (uint8_t)(((tenths / 1000) << 4) | ((tenths / 100) % 10));
-  out[2] = (uint8_t)((((tenths / 10) % 10) << 4) | (tenths % 10));
+  bcdEncodeMsbFirst(tenths, out, 3);
 }
 
 bool civToneDecode(const uint8_t* bcd, uint16_t& tenthsOut) {
-  if (bcd[0] != 0x00) return false;
-  uint16_t value = 0;
-  for (int i = 1; i < 3; ++i) {
-    const uint8_t hi = bcd[i] >> 4;
-    const uint8_t lo = bcd[i] & 0x0F;
-    if (hi > 9 || lo > 9) return false;
-    value = (uint16_t)(value * 100 + hi * 10 + lo);
-  }
-  tenthsOut = value;
+  if (bcd[0] != 0x00 || !bcdBytesValid(bcd + 1, 2)) return false;
+  tenthsOut = (uint16_t)bcdDecodeMsbFirst(bcd + 1, 2);
   return true;
 }
 
