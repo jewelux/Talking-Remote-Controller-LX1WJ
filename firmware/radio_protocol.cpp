@@ -11,6 +11,8 @@
 #include "radio_state.h"
 #include "radio_utils.h"
 
+#include <utility>
+
 static bool isYaesuFtdxAsciiProfile(const RadioProfile& sp) {
   return sp.protocol == PROTO_YAESU_FTDX_ASCII;
 }
@@ -70,80 +72,456 @@ static bool ft8x7OnVfo(bool targetVfoA, bool retry, Op op) {
   return ft8x7OnOtherVfo(retry, op);
 }
 
-// Keep in sync with the protocol dispatch in the functions below.
-bool protocolSupportsTuner() {
-  const ProtocolType pt = currentProtocolType();
-  return pt == PROTO_CIV || isAsciiProtocol(pt);
+// ---- Adapters: protocol behaviour that is more than one call, and per-protocol checks ----
+
+// CI-V sends the mode as it is; the others need the profile's code for it.
+static bool civCanSetMode(const RadioProfile&, uint8_t) { return true; }
+static bool asciiCanSetMode(const RadioProfile& sp, uint8_t mode) {
+  String code;
+  return sp.commands->modeSetFormat[0] && profileModeCodeForInternal(sp, mode, code);
 }
-bool protocolSupportsMonitor() { return currentProtocolType() == PROTO_CIV; }
-bool protocolSupportsTransceive() { return currentProtocolType() == PROTO_CIV; }
-bool protocolSupportsBandStack() { return currentProtocolType() == PROTO_CIV; }
+static bool yaesuBinaryCanSetMode(const RadioProfile& sp, uint8_t mode) {
+  String code;
+  return profileModeCodeForInternal(sp, mode, code);
+}
+
+static SMeterReading civSMeterReading(int32_t raw) {
+  SMeterReading reading;
+  civDecodeSMeter(raw, reading.sUnits, reading.dbOverS9);
+  return reading;
+}
+static SMeterReading ft8x7SMeterReading(int32_t raw) { return yaesuCatDecodeSMeter((uint8_t)raw); }
+static SMeterReading ft847SMeterReading(int32_t raw) { return ft847SMeterFromRaw((uint8_t)raw); }
+
+static bool civCanSetVfoFrequency(const RadioProfile& sp, bool) { return sp.caps.setVfo; }
+static bool asciiCanSetVfoFrequency(const RadioProfile& sp, bool targetVfoA) {
+  return (targetVfoA ? sp.commands->vfoASetFormat : sp.commands->vfoBSetFormat)[0] != '\0';
+}
+static bool capsCanSetVfoMode(const RadioProfile& sp) { return sp.caps.setVfoMode; }
+
+static bool asciiSetModeIgnoringFilter(const RadioProfile& sp, uint8_t mode, uint8_t) { return asciiSetMode(sp, mode); }
+static bool yaesuCatSetModeIgnoringFilter(const RadioProfile& sp, uint8_t mode, uint8_t) { return yaesuCatSetMode(sp, mode); }
+static bool ft847SetModeIgnoringFilter(const RadioProfile& sp, uint8_t mode, uint8_t) { return ft847SetMode(sp, mode); }
+
+static bool ftdxSelectVfoA(const RadioProfile& sp) { return selectYaesuFtdxVfo(sp, true); }
+static bool ftdxSelectVfoB(const RadioProfile& sp) { return selectYaesuFtdxVfo(sp, false); }
+
+static bool ftdxQueryRxTxStatus(const RadioProfile& sp, bool& txOut, uint32_t timeoutMs) {
+  return sp.caps.getRxTx && asciiQueryYaesuTxState(sp, txOut, timeoutMs);
+}
+
+static bool ftdxQueryTxFrequency(const RadioProfile& sp, uint64_t& hzOut, uint32_t timeoutMs) {
+  if (!sp.caps.getTxFreq) return false;
+  bool splitOn = false;
+  if (querySplit(splitOn, timeoutMs) && splitOn) return queryVfoFrequency(false, hzOut, timeoutMs);
+  return queryVfoFrequency(true, hzOut, timeoutMs);
+}
+
+static bool ftdxQueryVfoMode(const RadioProfile& sp, bool targetVfoA, uint8_t& modeOut, uint8_t& filterOut,
+                             uint32_t timeoutMs) {
+  if (!sp.caps.getVfoMode) return false;
+  if (!ensureYaesuFtdxActiveVfoKnown(sp, timeoutMs)) return false;
+  const bool priorVfoA = live.activeVfoA;
+  if (priorVfoA != targetVfoA && !selectYaesuFtdxVfo(sp, targetVfoA)) return false;
+  delay(40);
+  bool ok = queryMode(modeOut, timeoutMs);
+  if (!ok) {
+    delay(60);
+    ok = queryMode(modeOut, timeoutMs);
+  }
+  if (priorVfoA != targetVfoA) (void)selectYaesuFtdxVfo(sp, priorVfoA);
+  if (!ok) return false;
+  filterOut = 1;
+  return true;
+}
+
+static bool ftdxSetVfoMode(const RadioProfile& sp, bool targetVfoA, uint8_t mode, uint8_t) {
+  if (!sp.caps.setVfoMode) return false;
+  if (!ensureYaesuFtdxActiveVfoKnown(sp, kCatReplyTimeoutMs)) return false;
+  const bool priorVfoA = live.activeVfoA;
+  if (priorVfoA != targetVfoA && !selectYaesuFtdxVfo(sp, targetVfoA)) return false;
+  delay(40);
+  const bool ok = setMode(mode, 1);
+  if (priorVfoA != targetVfoA) (void)selectYaesuFtdxVfo(sp, priorVfoA);
+  return ok;
+}
+
+static bool ft8x7QueryNr(const RadioProfile&, bool& onOut, uint32_t timeoutMs) {
+  return yaesuFt8x7QueryFlag(Ft8x7Flag::Dnr, onOut, timeoutMs);
+}
+static bool ft8x7SetNr(const RadioProfile&, bool on) {
+  return yaesuFt8x7SetFlag(Ft8x7Flag::Dnr, on, YAESU_CAT_REPLY_TIMEOUT_MS) == YaesuEepromWrite::Ok;
+}
+static bool ft8x7QueryNb(const RadioProfile&, bool& onOut, uint32_t timeoutMs) {
+  return yaesuFt8x7QueryFlag(Ft8x7Flag::Nb, onOut, timeoutMs);
+}
+static bool ft8x7SetNb(const RadioProfile&, bool on) {
+  return yaesuFt8x7SetFlag(Ft8x7Flag::Nb, on, YAESU_CAT_REPLY_TIMEOUT_MS) == YaesuEepromWrite::Ok;
+}
+static bool ft8x7QueryNotch(const RadioProfile&, bool& onOut, uint32_t timeoutMs) {
+  return yaesuFt8x7QueryFlag(Ft8x7Flag::Dnf, onOut, timeoutMs);
+}
+static bool ft8x7SetNotch(const RadioProfile&, bool on) {
+  return yaesuFt8x7SetFlag(Ft8x7Flag::Dnf, on, YAESU_CAT_REPLY_TIMEOUT_MS) == YaesuEepromWrite::Ok;
+}
+
+static bool ft8x7QueryActiveVfo(const RadioProfile& sp, bool& vfoAOut, uint32_t timeoutMs) {
+  if (!sp.caps.getVfo) return false;
+  bool vfoB = false;
+  if (!yaesuFt8x7QueryFlag(Ft8x7Flag::VfoB, vfoB, timeoutMs)) return false;
+  vfoAOut = !vfoB;
+  rememberActiveVfo(vfoAOut);
+  return true;
+}
+
+static bool ft8x7QueryDialLock(const RadioProfile&, bool& onOut, uint32_t timeoutMs) {
+  // The FT-817/818 and FT-857/897 keep the lock in their EEPROM, so a lock set on the front
+  // panel counts too. Other models get the state HamTRC last set.
+  if (!yaesuFt8x7HasFlag(Ft8x7Flag::Lock)) {
+    if (!live.lockKnown) return false;
+    onOut = live.lockOn;
+    return true;
+  }
+  if (!yaesuFt8x7QueryFlag(Ft8x7Flag::Lock, onOut, timeoutMs)) return false;
+  rememberDialLockState(onOut);
+  return true;
+}
+
+static bool ft8x7SetDialLock(const RadioProfile&, bool on) {
+  yaesuCatSetLockDocumentedRaw(on);
+  rememberDialLockState(on);
+  return true;
+}
+
+static bool ft8x7QueryRxTxStatus(const RadioProfile& sp, bool& txOut, uint32_t timeoutMs) {
+  if (!sp.caps.getRxTx) return false;
+  uint8_t raw = 0;
+  if (!yaesuCatQueryTxStatusRaw(raw, timeoutMs)) return false;
+  txOut = yaesuCatTxStatusTransmitting(raw);
+  return true;
+}
+
+// The FT-817/818 picks its VFO over CAT; the FT-857/897 does not.
+static bool ft8x7CanPickVfo(const RadioProfile& sp) {
+  return sp.caps.setVfo && currentIsFt817Family();
+}
+
+static bool ft8x7SelectVfoA(const RadioProfile& sp) {
+  if (!ft8x7CanPickVfo(sp)) return false;
+  yaesuCatSelectVfoA();
+  return true;
+}
+
+static bool ft8x7SelectVfoB(const RadioProfile& sp) {
+  if (!ft8x7CanPickVfo(sp)) return false;
+  yaesuCatSelectVfoB();
+  return true;
+}
+
+static bool ft8x7CanSetVfoFrequency(const RadioProfile& sp, bool) {
+  return sp.caps.setFreq && ft8x7CanPickVfo(sp);
+}
+
+static bool ft8x7CanSetVfoMode(const RadioProfile& sp) {
+  return sp.caps.setVfoMode && ft8x7CanPickVfo(sp);
+}
+
+static bool ft8x7QueryVfoFrequency(const RadioProfile& sp, bool targetVfoA, uint64_t& hzOut, uint32_t timeoutMs) {
+  if (!sp.caps.getVfo || !ft8x7CanPickVfo(sp)) return false;
+  return ft8x7OnVfo(targetVfoA, true, [&] { return queryFrequency(hzOut, timeoutMs); });
+}
+
+static bool ft8x7SetVfoFrequency(const RadioProfile& sp, bool targetVfoA, uint64_t hz) {
+  if (!ft8x7CanSetVfoFrequency(sp, targetVfoA)) return false;
+  return ft8x7OnVfo(targetVfoA, false, [&] { return setFrequency(hz); });
+}
+
+static bool ft8x7QueryVfoMode(const RadioProfile& sp, bool targetVfoA, uint8_t& modeOut, uint8_t& filterOut,
+                              uint32_t timeoutMs) {
+  if (!sp.caps.getVfoMode || !ft8x7CanPickVfo(sp)) return false;
+  filterOut = 1;
+  return ft8x7OnVfo(targetVfoA, true, [&] { return queryMode(modeOut, timeoutMs); });
+}
+
+static bool ft8x7SetVfoMode(const RadioProfile& sp, bool targetVfoA, uint8_t mode, uint8_t filter) {
+  if (!ft8x7CanSetVfoMode(sp)) return false;
+  return ft8x7OnVfo(targetVfoA, false, [&] { return setMode(mode, filter); });
+}
+
+static bool ft8x7QuerySplit(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs) {
+  return sp.caps.getSplit && yaesuCatQuerySplit(onOut, timeoutMs);
+}
+
+static bool ft8x7SetSplit(const RadioProfile&, bool on) {
+  yaesuCatSetSplit(on);
+  return true;
+}
+
+static bool ft8x7QueryRitEnabled(const RadioProfile&, bool& onOut, uint32_t timeoutMs) {
+  return yaesuFt8x7QueryRit(onOut, timeoutMs);
+}
+
+static bool ft8x7SetRitEnabled(const RadioProfile&, bool on) {
+  return yaesuFt8x7SetRit(on, 300);
+}
+
+static bool ft8x7ToggleRitEnabled(const RadioProfile&, bool& onOut, uint32_t timeoutMs) {
+  return yaesuFt8x7ToggleRit(onOut, timeoutMs);
+}
+
+// ---- The protocol tables ----
+
+// What each protocol does for the radio_protocol.h calls. A null entry is a call the protocol
+// lacks: it fails without talking to the radio, and protocolSupports*() reads it.
+struct ProtocolOps {
+  bool (*queryFrequency)(const RadioProfile&, uint64_t&, uint32_t) = nullptr;
+  bool (*setFrequency)(const RadioProfile&, uint64_t) = nullptr;
+  bool (*queryMode)(const RadioProfile&, uint8_t&, uint32_t) = nullptr;
+  bool (*setMode)(const RadioProfile&, uint8_t, uint8_t) = nullptr;
+  // Whether setMode can send this mode (caps.setMode is checked before).
+  bool (*canSetMode)(const RadioProfile&, uint8_t) = nullptr;
+  bool (*querySMeterRaw)(const RadioProfile&, int32_t&, uint32_t) = nullptr;
+  // The protocol's S-meter decoder; null: smRawToS. A profile's own scale comes first.
+  SMeterReading (*sMeterFromRaw)(int32_t) = nullptr;
+  bool (*queryPoMeterRaw)(const RadioProfile&, int32_t&, uint32_t) = nullptr;
+  bool (*querySWRRaw)(const RadioProfile&, int32_t&, uint32_t) = nullptr;
+  bool (*queryNr)(const RadioProfile&, bool&, uint32_t) = nullptr;
+  bool (*setNr)(const RadioProfile&, bool) = nullptr;
+  bool (*queryNrLevel)(const RadioProfile&, uint16_t&, uint32_t) = nullptr;
+  bool (*setNrLevel)(const RadioProfile&, uint16_t) = nullptr;
+  bool (*queryNb)(const RadioProfile&, bool&, uint32_t) = nullptr;
+  bool (*setNb)(const RadioProfile&, bool) = nullptr;
+  bool (*queryNbLevel)(const RadioProfile&, uint16_t&, uint32_t) = nullptr;
+  bool (*setNbLevel)(const RadioProfile&, uint16_t) = nullptr;
+  bool (*queryNotch)(const RadioProfile&, bool&, uint32_t) = nullptr;
+  bool (*setNotch)(const RadioProfile&, bool) = nullptr;
+  bool (*queryNotchWidth)(const RadioProfile&, NotchWidth&, uint32_t) = nullptr;
+  bool (*setNotchWidth)(const RadioProfile&, NotchWidth) = nullptr;
+  bool (*queryPbtInner)(const RadioProfile&, uint16_t&, uint32_t) = nullptr;
+  bool (*setPbtInner)(const RadioProfile&, uint16_t) = nullptr;
+  bool (*queryPbtOuter)(const RadioProfile&, uint16_t&, uint32_t) = nullptr;
+  bool (*setPbtOuter)(const RadioProfile&, uint16_t) = nullptr;
+  bool (*queryActiveVfo)(const RadioProfile&, bool&, uint32_t) = nullptr;
+  bool (*queryDialLock)(const RadioProfile&, bool&, uint32_t) = nullptr;
+  bool (*setDialLock)(const RadioProfile&, bool) = nullptr;
+  bool (*queryFilterShape)(const RadioProfile&, bool&, uint32_t) = nullptr;
+  bool (*setFilterShape)(const RadioProfile&, bool) = nullptr;
+  bool (*queryMonitorEnabled)(const RadioProfile&, bool&, uint32_t) = nullptr;
+  bool (*setMonitorEnabled)(const RadioProfile&, bool) = nullptr;
+  bool (*queryMonitorLevel)(const RadioProfile&, uint16_t&, uint32_t) = nullptr;
+  bool (*setMonitorLevel)(const RadioProfile&, uint16_t) = nullptr;
+  bool (*queryTransceiveEnabled)(const RadioProfile&, bool&, uint32_t) = nullptr;
+  bool (*setTransceiveEnabled)(const RadioProfile&, bool) = nullptr;
+  bool (*queryBandStackEntry)(const RadioProfile&, uint8_t, uint8_t, BandStackEntry&, uint32_t) = nullptr;
+  bool (*queryTuner)(const RadioProfile&, bool&, uint32_t) = nullptr;
+  bool (*setTuner)(const RadioProfile&, bool) = nullptr;
+  bool (*startTune)(const RadioProfile&) = nullptr;
+  bool (*queryRxTxStatus)(const RadioProfile&, bool&, uint32_t) = nullptr;
+  bool (*queryTxFrequency)(const RadioProfile&, uint64_t&, uint32_t) = nullptr;
+  bool (*selectVfoA)(const RadioProfile&) = nullptr;
+  bool (*selectVfoB)(const RadioProfile&) = nullptr;
+  bool (*queryVfoFrequency)(const RadioProfile&, bool, uint64_t&, uint32_t) = nullptr;
+  bool (*setVfoFrequency)(const RadioProfile&, bool, uint64_t) = nullptr;
+  bool (*canSetVfoFrequency)(const RadioProfile&, bool) = nullptr;
+  bool (*queryVfoMode)(const RadioProfile&, bool, uint8_t&, uint8_t&, uint32_t) = nullptr;
+  bool (*setVfoMode)(const RadioProfile&, bool, uint8_t, uint8_t) = nullptr;
+  bool (*canSetVfoMode)(const RadioProfile&) = nullptr;
+  bool (*querySplit)(const RadioProfile&, bool&, uint32_t) = nullptr;
+  bool (*setSplit)(const RadioProfile&, bool) = nullptr;
+  bool (*queryRitEnabled)(const RadioProfile&, bool&, uint32_t) = nullptr;
+  bool (*setRitEnabled)(const RadioProfile&, bool) = nullptr;
+  // null: queryRitEnabled, then setRitEnabled.
+  bool (*toggleRitEnabled)(const RadioProfile&, bool&, uint32_t) = nullptr;
+  bool (*queryRitOffsetHz)(const RadioProfile&, int32_t&, uint32_t) = nullptr;
+  bool (*setRitOffsetHz)(const RadioProfile&, int32_t) = nullptr;
+};
+
+static constexpr ProtocolOps kCivOps = {
+    .queryFrequency = civQueryFrequency,
+    .setFrequency = civSetFrequency,
+    .queryMode = civQueryMode,
+    .setMode = civSetMode,
+    .canSetMode = civCanSetMode,
+    .querySMeterRaw = civQuerySMeterRaw,
+    .sMeterFromRaw = civSMeterReading,
+    .queryPoMeterRaw = civQueryPoMeterRaw,
+    .querySWRRaw = civQuerySWRRaw,
+    .queryNr = civQueryNr,
+    .setNr = civSetNr,
+    .queryNrLevel = civQueryNrLevel,
+    .setNrLevel = civSetNrLevel,
+    .queryNb = civQueryNb,
+    .setNb = civSetNb,
+    .queryNbLevel = civQueryNbLevel,
+    .setNbLevel = civSetNbLevel,
+    .queryNotch = civQueryNotch,
+    .setNotch = civSetNotch,
+    .queryNotchWidth = civQueryNotchWidth,
+    .setNotchWidth = civSetNotchWidth,
+    .queryPbtInner = civQueryPbtInner,
+    .setPbtInner = civSetPbtInner,
+    .queryPbtOuter = civQueryPbtOuter,
+    .setPbtOuter = civSetPbtOuter,
+    .queryDialLock = civQueryDialLock,
+    .setDialLock = civSetDialLock,
+    .queryFilterShape = civQueryFilterShape,
+    .setFilterShape = civSetFilterShape,
+    .queryMonitorEnabled = civQueryMonitorEnabled,
+    .setMonitorEnabled = civSetMonitorEnabled,
+    .queryMonitorLevel = civQueryMonitorLevel,
+    .setMonitorLevel = civSetMonitorLevel,
+    .queryTransceiveEnabled = civQueryTransceiveEnabled,
+    .setTransceiveEnabled = civSetTransceiveEnabled,
+    .queryBandStackEntry = civQueryBandStackEntry,
+    .queryTuner = civQueryTuner,
+    .setTuner = civSetTuner,
+    .startTune = civStartTune,
+    .queryRxTxStatus = civQueryRxTxStatus,
+    .queryTxFrequency = civQueryTxFrequency,
+    .selectVfoA = civSelectVfoA,
+    .selectVfoB = civSelectVfoB,
+    .queryVfoFrequency = civQueryVfoFrequency,
+    .setVfoFrequency = civSetVfoFrequency,
+    .canSetVfoFrequency = civCanSetVfoFrequency,
+    .queryVfoMode = civQueryVfoMode,
+    .setVfoMode = civSetVfoMode,
+    .canSetVfoMode = capsCanSetVfoMode,
+    .querySplit = civQuerySplit,
+    .setSplit = civSetSplit,
+    .queryRitEnabled = civQueryRitEnabled,
+    .setRitEnabled = civSetRitEnabled,
+    .queryRitOffsetHz = civQueryRitOffsetHz,
+    .setRitOffsetHz = civSetRitOffsetHz,
+};
+
+// Kenwood and Elecraft.
+static constexpr ProtocolOps kAsciiOps = {
+    .queryFrequency = asciiQueryFrequency,
+    .setFrequency = asciiSetFrequency,
+    .queryMode = asciiQueryMode,
+    .setMode = asciiSetModeIgnoringFilter,
+    .canSetMode = asciiCanSetMode,
+    .querySMeterRaw = asciiQuerySMeterRaw,
+    .queryPoMeterRaw = asciiQueryPoMeterRaw,
+    .querySWRRaw = asciiQuerySWRRaw,
+    .queryNr = asciiQueryNr,
+    .setNr = asciiSetNr,
+    .queryNb = asciiQueryNb,
+    .setNb = asciiSetNb,
+    .queryNotch = asciiQueryNotch,
+    .setNotch = asciiSetNotch,
+    .queryDialLock = asciiQueryLock,
+    .setDialLock = asciiSetLock,
+    .queryTuner = asciiQueryTuner,
+    .setTuner = asciiSetTuner,
+    .startTune = asciiStartTune,
+    .selectVfoA = asciiSelectVfoA,
+    .selectVfoB = asciiSelectVfoB,
+    .queryVfoFrequency = asciiQueryVfoFrequency,
+    .setVfoFrequency = asciiSetVfoFrequency,
+    .canSetVfoFrequency = asciiCanSetVfoFrequency,
+    .querySplit = asciiQuerySplit,
+    .setSplit = asciiSetSplit,
+};
+
+// The Yaesu FTDX family: the ASCII calls, with its own VFO handling, TX state and TX frequency.
+static constexpr ProtocolOps kYaesuFtdxOps = [] {
+  ProtocolOps ops = kAsciiOps;
+  ops.queryRxTxStatus = ftdxQueryRxTxStatus;
+  ops.queryTxFrequency = ftdxQueryTxFrequency;
+  ops.selectVfoA = ftdxSelectVfoA;
+  ops.selectVfoB = ftdxSelectVfoB;
+  ops.queryVfoMode = ftdxQueryVfoMode;
+  ops.setVfoMode = ftdxSetVfoMode;
+  ops.canSetVfoMode = capsCanSetVfoMode;
+  return ops;
+}();
+
+static constexpr ProtocolOps kFt8x7Ops = {
+    .queryFrequency = yaesuCatQueryFrequency,
+    .setFrequency = yaesuCatSetFrequency,
+    .queryMode = yaesuCatQueryMode,
+    .setMode = yaesuCatSetModeIgnoringFilter,
+    .canSetMode = yaesuBinaryCanSetMode,
+    .querySMeterRaw = yaesuCatQuerySMeterRaw,
+    .sMeterFromRaw = ft8x7SMeterReading,
+    .queryPoMeterRaw = yaesuCatQueryPoMeterRaw,
+    .querySWRRaw = yaesuCatQuerySWRRaw,
+    .queryNr = ft8x7QueryNr,
+    .setNr = ft8x7SetNr,
+    .queryNb = ft8x7QueryNb,
+    .setNb = ft8x7SetNb,
+    .queryNotch = ft8x7QueryNotch,
+    .setNotch = ft8x7SetNotch,
+    .queryActiveVfo = ft8x7QueryActiveVfo,
+    .queryDialLock = ft8x7QueryDialLock,
+    .setDialLock = ft8x7SetDialLock,
+    .queryRxTxStatus = ft8x7QueryRxTxStatus,
+    .selectVfoA = ft8x7SelectVfoA,
+    .selectVfoB = ft8x7SelectVfoB,
+    .queryVfoFrequency = ft8x7QueryVfoFrequency,
+    .setVfoFrequency = ft8x7SetVfoFrequency,
+    .canSetVfoFrequency = ft8x7CanSetVfoFrequency,
+    .queryVfoMode = ft8x7QueryVfoMode,
+    .setVfoMode = ft8x7SetVfoMode,
+    .canSetVfoMode = ft8x7CanSetVfoMode,
+    .querySplit = ft8x7QuerySplit,
+    .setSplit = ft8x7SetSplit,
+    .queryRitEnabled = ft8x7QueryRitEnabled,
+    .setRitEnabled = ft8x7SetRitEnabled,
+    .toggleRitEnabled = ft8x7ToggleRitEnabled,
+};
+
+static constexpr ProtocolOps kFt847Ops = {
+    .queryFrequency = ft847QueryFrequency,
+    .setFrequency = ft847SetFrequency,
+    .queryMode = ft847QueryMode,
+    .setMode = ft847SetModeIgnoringFilter,
+    .canSetMode = yaesuBinaryCanSetMode,
+    .querySMeterRaw = ft847QuerySMeterRaw,
+    .sMeterFromRaw = ft847SMeterReading,
+    .queryRxTxStatus = ft847QueryRxTx,
+};
+
+static const ProtocolOps& currentOps() {
+  static constexpr ProtocolOps kNoOps = {};
+  switch (currentProtocolType()) {
+    case PROTO_CIV: return kCivOps;
+    case PROTO_KENWOOD_ASCII:
+    case PROTO_ELECRAFT_ASCII: return kAsciiOps;
+    case PROTO_YAESU_FTDX_ASCII: return kYaesuFtdxOps;
+    case PROTO_YAESU_FT8X7: return kFt8x7Ops;
+    case PROTO_YAESU_FT847: return kFt847Ops;
+  }
+  return kNoOps;
+}
+
+// Calls the current protocol's Op with the current profile; false when the protocol lacks it.
+template <auto Op, typename... Args>
+static bool callOp(Args&&... args) {
+  const auto op = currentOps().*Op;
+  return op && op(currentProfile(), std::forward<Args>(args)...);
+}
+
+bool protocolSupportsTuner() { return currentOps().queryTuner != nullptr; }
+bool protocolSupportsMonitor() { return currentOps().queryMonitorEnabled != nullptr; }
+bool protocolSupportsTransceive() { return currentOps().queryTransceiveEnabled != nullptr; }
+bool protocolSupportsBandStack() { return currentOps().queryBandStackEntry != nullptr; }
 // The RIT offset keys too. The FT-8x7 has RIT on/off only (queryRitEnabled, setRitEnabled).
-bool protocolSupportsRit() { return currentProtocolType() == PROTO_CIV; }
+bool protocolSupportsRit() { return currentOps().setRitOffsetHz != nullptr; }
 
-bool queryFrequency(uint64_t& hzOut, uint32_t timeoutMs) {
-  ProtocolType pt = currentProtocolType();
-  const RadioProfile& sp = currentProfile();
-  if (pt == PROTO_CIV) return civQueryFrequency(sp, hzOut, timeoutMs);
-  if (isAsciiProtocol(pt)) return asciiQueryFrequency(sp, hzOut, timeoutMs);
-  if (pt == PROTO_YAESU_FT8X7) return yaesuCatQueryFrequency(sp, hzOut, timeoutMs);
-  if (pt == PROTO_YAESU_FT847) return ft847QueryFrequency(sp, hzOut, timeoutMs);
-  return false;
-}
+// ---- radio_protocol.h ----
 
-bool setFrequency(uint64_t hz) {
-  ProtocolType pt = currentProtocolType();
-  const RadioProfile& sp = currentProfile();
-  if (pt == PROTO_CIV) return civSetFrequency(sp, hz);
-  if (isAsciiProtocol(pt)) return asciiSetFrequency(sp, hz);
-  if (pt == PROTO_YAESU_FT8X7) return yaesuCatSetFrequency(sp, hz);
-  if (pt == PROTO_YAESU_FT847) return ft847SetFrequency(sp, hz);
-  return false;
-}
-
-bool queryMode(uint8_t& modeOut, uint32_t timeoutMs) {
-  ProtocolType pt = currentProtocolType();
-  const RadioProfile& sp = currentProfile();
-  if (pt == PROTO_CIV) return civQueryMode(sp, modeOut, timeoutMs);
-  if (isAsciiProtocol(pt)) return asciiQueryMode(sp, modeOut, timeoutMs);
-  if (pt == PROTO_YAESU_FT8X7) return yaesuCatQueryMode(sp, modeOut, timeoutMs);
-  if (pt == PROTO_YAESU_FT847) return ft847QueryMode(sp, modeOut, timeoutMs);
-  return false;
-}
-
-bool setMode(uint8_t mode, uint8_t filter) {
-  ProtocolType pt = currentProtocolType();
-  const RadioProfile& sp = currentProfile();
-  if (pt == PROTO_CIV) return civSetMode(sp, mode, filter);
-  if (isAsciiProtocol(pt)) return asciiSetMode(sp, mode);
-  if (pt == PROTO_YAESU_FT8X7) return yaesuCatSetMode(sp, mode);
-  if (pt == PROTO_YAESU_FT847) return ft847SetMode(sp, mode);
-  return false;
-}
+bool queryFrequency(uint64_t& hzOut, uint32_t timeoutMs) { return callOp<&ProtocolOps::queryFrequency>(hzOut, timeoutMs); }
+bool setFrequency(uint64_t hz) { return callOp<&ProtocolOps::setFrequency>(hz); }
+bool queryMode(uint8_t& modeOut, uint32_t timeoutMs) { return callOp<&ProtocolOps::queryMode>(modeOut, timeoutMs); }
+bool setMode(uint8_t mode, uint8_t filter) { return callOp<&ProtocolOps::setMode>(mode, filter); }
 
 bool canSetMode(uint8_t mode) {
-  ProtocolType pt = currentProtocolType();
-  const RadioProfile& sp = currentProfile();
-  if (!sp.caps.setMode) return false;
-  // CI-V sends the mode as it is; the others need the profile's code for it.
-  if (pt == PROTO_CIV) return true;
-  String code;
-  if (isAsciiProtocol(pt)) {
-    return sp.commands->modeSetFormat[0] && profileModeCodeForInternal(sp, mode, code);
-  }
-  if (pt == PROTO_YAESU_FT8X7 || pt == PROTO_YAESU_FT847) return profileModeCodeForInternal(sp, mode, code);
-  return false;
+  return currentProfile().caps.setMode && callOp<&ProtocolOps::canSetMode>(mode);
 }
 
-bool querySMeterRaw(int32_t& rawOut, uint32_t timeoutMs) {
-  ProtocolType pt = currentProtocolType();
-  const RadioProfile& sp = currentProfile();
-  if (pt == PROTO_CIV) return civQuerySMeterRaw(sp, rawOut, timeoutMs);
-  if (isAsciiProtocol(pt)) return asciiQuerySMeterRaw(sp, rawOut, timeoutMs);
-  if (pt == PROTO_YAESU_FT8X7) return yaesuCatQuerySMeterRaw(sp, rawOut, timeoutMs);
-  if (pt == PROTO_YAESU_FT847) return ft847QuerySMeterRaw(sp, rawOut, timeoutMs);
-  return false;
-}
+bool querySMeterRaw(int32_t& rawOut, uint32_t timeoutMs) { return callOp<&ProtocolOps::querySMeterRaw>(rawOut, timeoutMs); }
 
 SMeterReading sMeterFromRaw(int32_t raw) {
   SMeterReading reading;
@@ -152,427 +530,69 @@ SMeterReading sMeterFromRaw(int32_t raw) {
     smeterScaleDecode(scale, raw, reading.sUnits, reading.dbOverS9);
     return reading;
   }
-  if (currentProtocolType() == PROTO_YAESU_FT8X7) return yaesuCatDecodeSMeter((uint8_t)raw);
-  if (currentProtocolType() == PROTO_YAESU_FT847) return ft847SMeterFromRaw((uint8_t)raw);
-  if (currentProtocolType() == PROTO_CIV) {
-    civDecodeSMeter(raw, reading.sUnits, reading.dbOverS9);
-    return reading;
-  }
+  if (const auto decode = currentOps().sMeterFromRaw) return decode(raw);
   reading.sUnits = smRawToS(raw);
   return reading;
 }
 
-bool queryPoMeterRaw(int32_t& rawOut, uint32_t timeoutMs) {
-  ProtocolType pt = currentProtocolType();
-  const RadioProfile& sp = currentProfile();
-  if (pt == PROTO_CIV) return civQueryPoMeterRaw(sp, rawOut, timeoutMs);
-  if (isAsciiProtocol(pt)) return asciiQueryPoMeterRaw(sp, rawOut, timeoutMs);
-  if (pt == PROTO_YAESU_FT8X7) return yaesuCatQueryPoMeterRaw(sp, rawOut, timeoutMs);
-  return false;
-}
-
-bool querySWRRaw(int32_t& rawOut, uint32_t timeoutMs) {
-  ProtocolType pt = currentProtocolType();
-  const RadioProfile& sp = currentProfile();
-  if (pt == PROTO_CIV) return civQuerySWRRaw(sp, rawOut, timeoutMs);
-  if (isAsciiProtocol(pt)) return asciiQuerySWRRaw(sp, rawOut, timeoutMs);
-  if (pt == PROTO_YAESU_FT8X7) return yaesuCatQuerySWRRaw(sp, rawOut, timeoutMs);
-  return false;
-}
-
-bool queryNr(bool& onOut, uint32_t timeoutMs) {
-  ProtocolType pt = currentProtocolType();
-  const RadioProfile& sp = currentProfile();
-  if (pt == PROTO_CIV) return civQueryNr(sp, onOut, timeoutMs);
-  if (isAsciiProtocol(pt)) return asciiQueryNr(sp, onOut, timeoutMs);
-  if (pt == PROTO_YAESU_FT8X7) return yaesuFt8x7QueryFlag(Ft8x7Flag::Dnr, onOut, timeoutMs);
-  return false;
-}
-
-bool setNr(bool on) {
-  ProtocolType pt = currentProtocolType();
-  const RadioProfile& sp = currentProfile();
-  if (pt == PROTO_CIV) return civSetNr(sp, on);
-  if (isAsciiProtocol(pt)) return asciiSetNr(sp, on);
-  if (pt == PROTO_YAESU_FT8X7) return yaesuFt8x7SetFlag(Ft8x7Flag::Dnr, on, YAESU_CAT_REPLY_TIMEOUT_MS) == YaesuEepromWrite::Ok;
-  return false;
-}
-
-bool queryNrLevel(uint16_t& valueOut, uint32_t timeoutMs) {
-  ProtocolType pt = currentProtocolType();
-  const RadioProfile& sp = currentProfile();
-  if (pt == PROTO_CIV) return civQueryNrLevel(sp, valueOut, timeoutMs);
-  return false;
-}
-
-bool setNrLevel(uint16_t value) {
-  ProtocolType pt = currentProtocolType();
-  const RadioProfile& sp = currentProfile();
-  if (pt == PROTO_CIV) return civSetNrLevel(sp, value);
-  return false;
-}
-
-bool queryNb(bool& onOut, uint32_t timeoutMs) {
-  ProtocolType pt = currentProtocolType();
-  const RadioProfile& sp = currentProfile();
-  if (pt == PROTO_CIV) return civQueryNb(sp, onOut, timeoutMs);
-  if (isAsciiProtocol(pt)) return asciiQueryNb(sp, onOut, timeoutMs);
-  if (pt == PROTO_YAESU_FT8X7) return yaesuFt8x7QueryFlag(Ft8x7Flag::Nb, onOut, timeoutMs);
-  return false;
-}
-
-bool setNb(bool on) {
-  ProtocolType pt = currentProtocolType();
-  const RadioProfile& sp = currentProfile();
-  if (pt == PROTO_CIV) return civSetNb(sp, on);
-  if (isAsciiProtocol(pt)) return asciiSetNb(sp, on);
-  if (pt == PROTO_YAESU_FT8X7) return yaesuFt8x7SetFlag(Ft8x7Flag::Nb, on, YAESU_CAT_REPLY_TIMEOUT_MS) == YaesuEepromWrite::Ok;
-  return false;
-}
-
-bool queryNbLevel(uint16_t& valueOut, uint32_t timeoutMs) {
-  ProtocolType pt = currentProtocolType();
-  const RadioProfile& sp = currentProfile();
-  if (pt == PROTO_CIV) return civQueryNbLevel(sp, valueOut, timeoutMs);
-  return false;
-}
-
-bool setNbLevel(uint16_t value) {
-  ProtocolType pt = currentProtocolType();
-  const RadioProfile& sp = currentProfile();
-  if (pt == PROTO_CIV) return civSetNbLevel(sp, value);
-  return false;
-}
-
-bool queryNotch(bool& onOut, uint32_t timeoutMs) {
-  ProtocolType pt = currentProtocolType();
-  const RadioProfile& sp = currentProfile();
-  if (pt == PROTO_CIV) return civQueryNotch(sp, onOut, timeoutMs);
-  if (isAsciiProtocol(pt)) return asciiQueryNotch(sp, onOut, timeoutMs);
-  if (pt == PROTO_YAESU_FT8X7) return yaesuFt8x7QueryFlag(Ft8x7Flag::Dnf, onOut, timeoutMs);
-  return false;
-}
-
-bool setNotch(bool on) {
-  ProtocolType pt = currentProtocolType();
-  const RadioProfile& sp = currentProfile();
-  if (pt == PROTO_CIV) return civSetNotch(sp, on);
-  if (isAsciiProtocol(pt)) return asciiSetNotch(sp, on);
-  if (pt == PROTO_YAESU_FT8X7) return yaesuFt8x7SetFlag(Ft8x7Flag::Dnf, on, YAESU_CAT_REPLY_TIMEOUT_MS) == YaesuEepromWrite::Ok;
-  return false;
-}
-
-bool queryNotchWidth(NotchWidth& widthOut, uint32_t timeoutMs) {
-  ProtocolType pt = currentProtocolType();
-  const RadioProfile& sp = currentProfile();
-  if (pt == PROTO_CIV) return civQueryNotchWidth(sp, widthOut, timeoutMs);
-  return false;
-}
-
-bool setNotchWidth(NotchWidth width) {
-  ProtocolType pt = currentProtocolType();
-  const RadioProfile& sp = currentProfile();
-  if (pt == PROTO_CIV) return civSetNotchWidth(sp, width);
-  return false;
-}
-
-bool queryPbtInner(uint16_t& valueOut, uint32_t timeoutMs) {
-  ProtocolType pt = currentProtocolType();
-  const RadioProfile& sp = currentProfile();
-  if (pt == PROTO_CIV) return civQueryPbtInner(sp, valueOut, timeoutMs);
-  return false;
-}
-
-bool setPbtInner(uint16_t value) {
-  ProtocolType pt = currentProtocolType();
-  const RadioProfile& sp = currentProfile();
-  if (pt == PROTO_CIV) return civSetPbtInner(sp, value);
-  return false;
-}
-
-bool queryPbtOuter(uint16_t& valueOut, uint32_t timeoutMs) {
-  ProtocolType pt = currentProtocolType();
-  const RadioProfile& sp = currentProfile();
-  if (pt == PROTO_CIV) return civQueryPbtOuter(sp, valueOut, timeoutMs);
-  return false;
-}
-
-bool setPbtOuter(uint16_t value) {
-  ProtocolType pt = currentProtocolType();
-  const RadioProfile& sp = currentProfile();
-  if (pt == PROTO_CIV) return civSetPbtOuter(sp, value);
-  return false;
-}
-
-bool queryActiveVfo(bool& vfoAOut, uint32_t timeoutMs) {
-  const RadioProfile& sp = currentProfile();
-  if (currentProtocolType() != PROTO_YAESU_FT8X7 || !sp.caps.getVfo) return false;
-  bool vfoB = false;
-  if (!yaesuFt8x7QueryFlag(Ft8x7Flag::VfoB, vfoB, timeoutMs)) return false;
-  vfoAOut = !vfoB;
-  rememberActiveVfo(vfoAOut);
-  return true;
-}
-
-bool queryDialLock(bool& onOut, uint32_t timeoutMs) {
-  ProtocolType pt = currentProtocolType();
-  const RadioProfile& sp = currentProfile();
-  if (pt == PROTO_CIV) return civQueryDialLock(sp, onOut, timeoutMs);
-  if (isAsciiProtocol(pt)) return asciiQueryLock(sp, onOut, timeoutMs);
-  if (pt == PROTO_YAESU_FT8X7) {
-    // The FT-817/818 and FT-857/897 keep the lock in their EEPROM, so a lock set on the front
-    // panel counts too. Other models get the state HamTRC last set.
-    if (!yaesuFt8x7HasFlag(Ft8x7Flag::Lock)) {
-      if (!live.lockKnown) return false;
-      onOut = live.lockOn;
-      return true;
-    }
-    if (!yaesuFt8x7QueryFlag(Ft8x7Flag::Lock, onOut, timeoutMs)) return false;
-    rememberDialLockState(onOut);
-    return true;
-  }
-  return false;
-}
-
-bool setDialLock(bool on) {
-  ProtocolType pt = currentProtocolType();
-  const RadioProfile& sp = currentProfile();
-  if (pt == PROTO_CIV) return civSetDialLock(sp, on);
-  if (isAsciiProtocol(pt)) return asciiSetLock(sp, on);
-  if (pt == PROTO_YAESU_FT8X7) {
-    yaesuCatSetLockDocumentedRaw(on);
-    rememberDialLockState(on);
-    return true;
-  }
-  return false;
-}
-
-bool queryFilterShape(bool& softOut, uint32_t timeoutMs) {
-  ProtocolType pt = currentProtocolType();
-  const RadioProfile& sp = currentProfile();
-  if (pt == PROTO_CIV) return civQueryFilterShape(sp, softOut, timeoutMs);
-  return false;
-}
-
-bool setFilterShape(bool soft) {
-  ProtocolType pt = currentProtocolType();
-  const RadioProfile& sp = currentProfile();
-  if (pt == PROTO_CIV) return civSetFilterShape(sp, soft);
-  return false;
-}
-
-bool queryMonitorEnabled(bool& onOut, uint32_t timeoutMs) {
-  ProtocolType pt = currentProtocolType();
-  const RadioProfile& sp = currentProfile();
-  if (pt == PROTO_CIV) return civQueryMonitorEnabled(sp, onOut, timeoutMs);
-  return false;
-}
-
-bool setMonitorEnabled(bool on) {
-  ProtocolType pt = currentProtocolType();
-  const RadioProfile& sp = currentProfile();
-  if (pt == PROTO_CIV) return civSetMonitorEnabled(sp, on);
-  return false;
-}
-
-bool queryMonitorLevel(uint16_t& valueOut, uint32_t timeoutMs) {
-  ProtocolType pt = currentProtocolType();
-  const RadioProfile& sp = currentProfile();
-  if (pt == PROTO_CIV) return civQueryMonitorLevel(sp, valueOut, timeoutMs);
-  return false;
-}
-
-bool setMonitorLevel(uint16_t value) {
-  ProtocolType pt = currentProtocolType();
-  const RadioProfile& sp = currentProfile();
-  if (pt == PROTO_CIV) return civSetMonitorLevel(sp, value);
-  return false;
-}
-
-bool queryTransceiveEnabled(bool& onOut, uint32_t timeoutMs) {
-  ProtocolType pt = currentProtocolType();
-  const RadioProfile& sp = currentProfile();
-  if (pt == PROTO_CIV) return civQueryTransceiveEnabled(sp, onOut, timeoutMs);
-  return false;
-}
-
-bool setTransceiveEnabled(bool on) {
-  ProtocolType pt = currentProtocolType();
-  const RadioProfile& sp = currentProfile();
-  if (pt == PROTO_CIV) return civSetTransceiveEnabled(sp, on);
-  return false;
-}
+bool queryPoMeterRaw(int32_t& rawOut, uint32_t timeoutMs) { return callOp<&ProtocolOps::queryPoMeterRaw>(rawOut, timeoutMs); }
+bool querySWRRaw(int32_t& rawOut, uint32_t timeoutMs) { return callOp<&ProtocolOps::querySWRRaw>(rawOut, timeoutMs); }
+bool queryNr(bool& onOut, uint32_t timeoutMs) { return callOp<&ProtocolOps::queryNr>(onOut, timeoutMs); }
+bool setNr(bool on) { return callOp<&ProtocolOps::setNr>(on); }
+bool queryNrLevel(uint16_t& valueOut, uint32_t timeoutMs) { return callOp<&ProtocolOps::queryNrLevel>(valueOut, timeoutMs); }
+bool setNrLevel(uint16_t value) { return callOp<&ProtocolOps::setNrLevel>(value); }
+bool queryNb(bool& onOut, uint32_t timeoutMs) { return callOp<&ProtocolOps::queryNb>(onOut, timeoutMs); }
+bool setNb(bool on) { return callOp<&ProtocolOps::setNb>(on); }
+bool queryNbLevel(uint16_t& valueOut, uint32_t timeoutMs) { return callOp<&ProtocolOps::queryNbLevel>(valueOut, timeoutMs); }
+bool setNbLevel(uint16_t value) { return callOp<&ProtocolOps::setNbLevel>(value); }
+bool queryNotch(bool& onOut, uint32_t timeoutMs) { return callOp<&ProtocolOps::queryNotch>(onOut, timeoutMs); }
+bool setNotch(bool on) { return callOp<&ProtocolOps::setNotch>(on); }
+bool queryNotchWidth(NotchWidth& widthOut, uint32_t timeoutMs) { return callOp<&ProtocolOps::queryNotchWidth>(widthOut, timeoutMs); }
+bool setNotchWidth(NotchWidth width) { return callOp<&ProtocolOps::setNotchWidth>(width); }
+bool queryPbtInner(uint16_t& valueOut, uint32_t timeoutMs) { return callOp<&ProtocolOps::queryPbtInner>(valueOut, timeoutMs); }
+bool setPbtInner(uint16_t value) { return callOp<&ProtocolOps::setPbtInner>(value); }
+bool queryPbtOuter(uint16_t& valueOut, uint32_t timeoutMs) { return callOp<&ProtocolOps::queryPbtOuter>(valueOut, timeoutMs); }
+bool setPbtOuter(uint16_t value) { return callOp<&ProtocolOps::setPbtOuter>(value); }
+bool queryActiveVfo(bool& vfoAOut, uint32_t timeoutMs) { return callOp<&ProtocolOps::queryActiveVfo>(vfoAOut, timeoutMs); }
+bool queryDialLock(bool& onOut, uint32_t timeoutMs) { return callOp<&ProtocolOps::queryDialLock>(onOut, timeoutMs); }
+bool setDialLock(bool on) { return callOp<&ProtocolOps::setDialLock>(on); }
+bool queryFilterShape(bool& softOut, uint32_t timeoutMs) { return callOp<&ProtocolOps::queryFilterShape>(softOut, timeoutMs); }
+bool setFilterShape(bool soft) { return callOp<&ProtocolOps::setFilterShape>(soft); }
+bool queryMonitorEnabled(bool& onOut, uint32_t timeoutMs) { return callOp<&ProtocolOps::queryMonitorEnabled>(onOut, timeoutMs); }
+bool setMonitorEnabled(bool on) { return callOp<&ProtocolOps::setMonitorEnabled>(on); }
+bool queryMonitorLevel(uint16_t& valueOut, uint32_t timeoutMs) { return callOp<&ProtocolOps::queryMonitorLevel>(valueOut, timeoutMs); }
+bool setMonitorLevel(uint16_t value) { return callOp<&ProtocolOps::setMonitorLevel>(value); }
+bool queryTransceiveEnabled(bool& onOut, uint32_t timeoutMs) { return callOp<&ProtocolOps::queryTransceiveEnabled>(onOut, timeoutMs); }
+bool setTransceiveEnabled(bool on) { return callOp<&ProtocolOps::setTransceiveEnabled>(on); }
 
 bool queryBandStackEntry(uint8_t bandCode, uint8_t registerCode, BandStackEntry& entryOut, uint32_t timeoutMs) {
-  ProtocolType pt = currentProtocolType();
-  const RadioProfile& sp = currentProfile();
-  if (pt == PROTO_CIV) return civQueryBandStackEntry(sp, bandCode, registerCode, entryOut, timeoutMs);
-  return false;
+  return callOp<&ProtocolOps::queryBandStackEntry>(bandCode, registerCode, entryOut, timeoutMs);
 }
 
-bool queryTuner(bool& onOut, uint32_t timeoutMs) {
-  ProtocolType pt = currentProtocolType();
-  const RadioProfile& sp = currentProfile();
-  if (pt == PROTO_CIV) return civQueryTuner(sp, onOut, timeoutMs);
-  if (isAsciiProtocol(pt)) return asciiQueryTuner(sp, onOut, timeoutMs);
-  return false;
-}
-
-bool setTuner(bool on) {
-  ProtocolType pt = currentProtocolType();
-  const RadioProfile& sp = currentProfile();
-  if (pt == PROTO_CIV) return civSetTuner(sp, on);
-  if (isAsciiProtocol(pt)) return asciiSetTuner(sp, on);
-  return false;
-}
-
-bool startTune() {
-  ProtocolType pt = currentProtocolType();
-  const RadioProfile& sp = currentProfile();
-  if (pt == PROTO_CIV) return civStartTune(sp);
-  if (isAsciiProtocol(pt)) return asciiStartTune(sp);
-  return false;
-}
-
-bool queryRxTxStatus(bool& txOut, uint32_t timeoutMs) {
-  ProtocolType pt = currentProtocolType();
-  const RadioProfile& sp = currentProfile();
-  if (pt == PROTO_CIV) return civQueryRxTxStatus(sp, txOut, timeoutMs);
-  if (pt == PROTO_YAESU_FTDX_ASCII && sp.caps.getRxTx) return asciiQueryYaesuTxState(sp, txOut, timeoutMs);
-  if (pt == PROTO_YAESU_FT847) return ft847QueryRxTx(sp, txOut, timeoutMs);
-  if (pt == PROTO_YAESU_FT8X7 && sp.caps.getRxTx) {
-    uint8_t raw = 0;
-    if (!yaesuCatQueryTxStatusRaw(raw, timeoutMs)) return false;
-    txOut = yaesuCatTxStatusTransmitting(raw);
-    return true;
-  }
-  return false;
-}
-
-bool queryTxFrequency(uint64_t& hzOut, uint32_t timeoutMs) {
-  ProtocolType pt = currentProtocolType();
-  const RadioProfile& sp = currentProfile();
-  if (pt == PROTO_CIV) return civQueryTxFrequency(sp, hzOut, timeoutMs);
-  if (pt == PROTO_YAESU_FTDX_ASCII && sp.caps.getTxFreq) {
-    bool splitOn = false;
-    if (querySplit(splitOn, timeoutMs) && splitOn) return queryVfoFrequency(false, hzOut, timeoutMs);
-    return queryVfoFrequency(true, hzOut, timeoutMs);
-  }
-  return false;
-}
-
-bool selectVfoA() {
-  ProtocolType pt = currentProtocolType();
-  const RadioProfile& sp = currentProfile();
-  if (pt == PROTO_CIV) return civSelectVfoA(sp);
-  if (pt == PROTO_YAESU_FTDX_ASCII) return selectYaesuFtdxVfo(sp, true);
-  if (pt == PROTO_KENWOOD_ASCII || pt == PROTO_ELECRAFT_ASCII) return asciiSelectVfoA(sp);
-  if (pt == PROTO_YAESU_FT8X7 && sp.caps.setVfo && currentIsFt817Family()) {
-    yaesuCatSelectVfoA();
-    return true;
-  }
-  return false;
-}
-
-bool selectVfoB() {
-  ProtocolType pt = currentProtocolType();
-  const RadioProfile& sp = currentProfile();
-  if (pt == PROTO_CIV) return civSelectVfoB(sp);
-  if (pt == PROTO_YAESU_FTDX_ASCII) return selectYaesuFtdxVfo(sp, false);
-  if (pt == PROTO_KENWOOD_ASCII || pt == PROTO_ELECRAFT_ASCII) return asciiSelectVfoB(sp);
-  if (pt == PROTO_YAESU_FT8X7 && sp.caps.setVfo && currentIsFt817Family()) {
-    yaesuCatSelectVfoB();
-    return true;
-  }
-  return false;
-}
+bool queryTuner(bool& onOut, uint32_t timeoutMs) { return callOp<&ProtocolOps::queryTuner>(onOut, timeoutMs); }
+bool setTuner(bool on) { return callOp<&ProtocolOps::setTuner>(on); }
+bool startTune() { return callOp<&ProtocolOps::startTune>(); }
+bool queryRxTxStatus(bool& txOut, uint32_t timeoutMs) { return callOp<&ProtocolOps::queryRxTxStatus>(txOut, timeoutMs); }
+bool queryTxFrequency(uint64_t& hzOut, uint32_t timeoutMs) { return callOp<&ProtocolOps::queryTxFrequency>(hzOut, timeoutMs); }
+bool selectVfoA() { return callOp<&ProtocolOps::selectVfoA>(); }
+bool selectVfoB() { return callOp<&ProtocolOps::selectVfoB>(); }
 
 bool queryVfoFrequency(bool targetVfoA, uint64_t& hzOut, uint32_t timeoutMs) {
-  ProtocolType pt = currentProtocolType();
-  const RadioProfile& sp = currentProfile();
-  if (pt == PROTO_CIV) return civQueryVfoFrequency(sp, targetVfoA, hzOut, timeoutMs);
-  if (isAsciiProtocol(pt)) return asciiQueryVfoFrequency(sp, targetVfoA, hzOut, timeoutMs);
-  if (pt == PROTO_YAESU_FT8X7 && sp.caps.getVfo && sp.caps.setVfo && currentIsFt817Family()) {
-    return ft8x7OnVfo(targetVfoA, true, [&] { return queryFrequency(hzOut, timeoutMs); });
-  }
-  return false;
+  return callOp<&ProtocolOps::queryVfoFrequency>(targetVfoA, hzOut, timeoutMs);
 }
 
-bool setVfoFrequency(bool targetVfoA, uint64_t hz) {
-  ProtocolType pt = currentProtocolType();
-  const RadioProfile& sp = currentProfile();
-  if (pt == PROTO_CIV) return civSetVfoFrequency(sp, targetVfoA, hz);
-  if (isAsciiProtocol(pt)) return asciiSetVfoFrequency(sp, targetVfoA, hz);
-  if (pt == PROTO_YAESU_FT8X7 && sp.caps.setVfo && sp.caps.setFreq && currentIsFt817Family()) {
-    return ft8x7OnVfo(targetVfoA, false, [&] { return setFrequency(hz); });
-  }
-  return false;
-}
+bool setVfoFrequency(bool targetVfoA, uint64_t hz) { return callOp<&ProtocolOps::setVfoFrequency>(targetVfoA, hz); }
 
 bool queryVfoMode(bool targetVfoA, uint8_t& modeOut, uint8_t& filterOut, uint32_t timeoutMs) {
-  ProtocolType pt = currentProtocolType();
-  const RadioProfile& sp = currentProfile();
-  if (pt == PROTO_CIV) return civQueryVfoMode(sp, targetVfoA, modeOut, filterOut, timeoutMs);
-  if (pt == PROTO_YAESU_FTDX_ASCII && sp.caps.getVfoMode) {
-    if (!ensureYaesuFtdxActiveVfoKnown(sp, timeoutMs)) return false;
-    const bool priorVfoA = live.activeVfoA;
-    if (priorVfoA != targetVfoA && !selectYaesuFtdxVfo(sp, targetVfoA)) return false;
-    delay(40);
-    bool ok = queryMode(modeOut, timeoutMs);
-    if (!ok) {
-      delay(60);
-      ok = queryMode(modeOut, timeoutMs);
-    }
-    if (priorVfoA != targetVfoA) (void)selectYaesuFtdxVfo(sp, priorVfoA);
-    if (!ok) return false;
-    filterOut = 1;
-    return true;
-  }
-  if (pt == PROTO_YAESU_FT8X7 && sp.caps.getVfoMode && sp.caps.setVfo && currentIsFt817Family()) {
-    filterOut = 1;
-    return ft8x7OnVfo(targetVfoA, true, [&] { return queryMode(modeOut, timeoutMs); });
-  }
-  return false;
+  return callOp<&ProtocolOps::queryVfoMode>(targetVfoA, modeOut, filterOut, timeoutMs);
 }
 
 bool setVfoMode(bool targetVfoA, uint8_t mode, uint8_t filter) {
-  ProtocolType pt = currentProtocolType();
-  const RadioProfile& sp = currentProfile();
-  if (pt == PROTO_CIV) return civSetVfoMode(sp, targetVfoA, mode, filter);
-  if (pt == PROTO_YAESU_FTDX_ASCII && sp.caps.setVfoMode) {
-    (void)filter;
-    if (!ensureYaesuFtdxActiveVfoKnown(sp, kCatReplyTimeoutMs)) return false;
-    const bool priorVfoA = live.activeVfoA;
-    if (priorVfoA != targetVfoA && !selectYaesuFtdxVfo(sp, targetVfoA)) return false;
-    delay(40);
-    const bool ok = setMode(mode, 1);
-    if (priorVfoA != targetVfoA) (void)selectYaesuFtdxVfo(sp, priorVfoA);
-    return ok;
-  }
-  if (pt == PROTO_YAESU_FT8X7 && sp.caps.setVfoMode && sp.caps.setVfo && currentIsFt817Family()) {
-    return ft8x7OnVfo(targetVfoA, false, [&] { return setMode(mode, filter); });
-  }
-  return false;
+  return callOp<&ProtocolOps::setVfoMode>(targetVfoA, mode, filter);
 }
 
-bool canSetVfoFrequency(bool targetVfoA) {
-  ProtocolType pt = currentProtocolType();
-  const RadioProfile& sp = currentProfile();
-  if (pt == PROTO_CIV) return sp.caps.setVfo;
-  if (isAsciiProtocol(pt)) {
-    return (targetVfoA ? sp.commands->vfoASetFormat : sp.commands->vfoBSetFormat)[0] != '\0';
-  }
-  if (pt == PROTO_YAESU_FT8X7) return sp.caps.setVfo && sp.caps.setFreq && currentIsFt817Family();
-  return false;
-}
-
-bool canSetVfoMode() {
-  ProtocolType pt = currentProtocolType();
-  const RadioProfile& sp = currentProfile();
-  if (pt == PROTO_CIV || pt == PROTO_YAESU_FTDX_ASCII) return sp.caps.setVfoMode;
-  if (pt == PROTO_YAESU_FT8X7) return sp.caps.setVfoMode && sp.caps.setVfo && currentIsFt817Family();
-  return false;
-}
+bool canSetVfoFrequency(bool targetVfoA) { return callOp<&ProtocolOps::canSetVfoFrequency>(targetVfoA); }
+bool canSetVfoMode() { return callOp<&ProtocolOps::canSetVfoMode>(); }
 
 bool ft8x7CopyActiveVfoToOther() {
   if (currentProtocolType() != PROTO_YAESU_FT8X7) return false;
@@ -597,61 +617,18 @@ bool ft8x7SetOtherVfoFrequency(uint64_t hz) {
   return ft8x7OnOtherVfo(false, [&] { return setFrequency(hz); });
 }
 
-bool querySplit(bool& onOut, uint32_t timeoutMs) {
-  ProtocolType pt = currentProtocolType();
-  const RadioProfile& sp = currentProfile();
-  if (pt == PROTO_CIV) return civQuerySplit(sp, onOut, timeoutMs);
-  if (isAsciiProtocol(pt)) return asciiQuerySplit(sp, onOut, timeoutMs);
-  if (pt == PROTO_YAESU_FT8X7 && sp.caps.getSplit) return yaesuCatQuerySplit(onOut, timeoutMs);
-  return false;
-}
-
-bool setSplit(bool on) {
-  ProtocolType pt = currentProtocolType();
-  const RadioProfile& sp = currentProfile();
-  if (pt == PROTO_CIV) return civSetSplit(sp, on);
-  if (isAsciiProtocol(pt)) return asciiSetSplit(sp, on);
-  if (pt == PROTO_YAESU_FT8X7) {
-    yaesuCatSetSplit(on);
-    return true;
-  }
-  return false;
-}
-
-bool queryRitEnabled(bool& onOut, uint32_t timeoutMs) {
-  ProtocolType pt = currentProtocolType();
-  const RadioProfile& sp = currentProfile();
-  if (pt == PROTO_CIV) return civQueryRitEnabled(sp, onOut, timeoutMs);
-  if (pt == PROTO_YAESU_FT8X7) return yaesuFt8x7QueryRit(onOut, timeoutMs);
-  return false;
-}
-
-bool setRitEnabled(bool on) {
-  ProtocolType pt = currentProtocolType();
-  const RadioProfile& sp = currentProfile();
-  if (pt == PROTO_CIV) return civSetRitEnabled(sp, on);
-  if (pt == PROTO_YAESU_FT8X7) return yaesuFt8x7SetRit(on, 300);
-  return false;
-}
+bool querySplit(bool& onOut, uint32_t timeoutMs) { return callOp<&ProtocolOps::querySplit>(onOut, timeoutMs); }
+bool setSplit(bool on) { return callOp<&ProtocolOps::setSplit>(on); }
+bool queryRitEnabled(bool& onOut, uint32_t timeoutMs) { return callOp<&ProtocolOps::queryRitEnabled>(onOut, timeoutMs); }
+bool setRitEnabled(bool on) { return callOp<&ProtocolOps::setRitEnabled>(on); }
 
 bool toggleRitEnabled(bool& onOut, uint32_t timeoutMs) {
-  if (currentProtocolType() == PROTO_YAESU_FT8X7) return yaesuFt8x7ToggleRit(onOut, timeoutMs);
+  if (currentOps().toggleRitEnabled) return callOp<&ProtocolOps::toggleRitEnabled>(onOut, timeoutMs);
   bool on = false;
   if (!queryRitEnabled(on, timeoutMs) || !setRitEnabled(!on)) return false;
   onOut = !on;
   return true;
 }
 
-bool queryRitOffsetHz(int32_t& hzOut, uint32_t timeoutMs) {
-  ProtocolType pt = currentProtocolType();
-  const RadioProfile& sp = currentProfile();
-  if (pt == PROTO_CIV) return civQueryRitOffsetHz(sp, hzOut, timeoutMs);
-  return false;
-}
-
-bool setRitOffsetHz(int32_t hz) {
-  ProtocolType pt = currentProtocolType();
-  const RadioProfile& sp = currentProfile();
-  if (pt == PROTO_CIV) return civSetRitOffsetHz(sp, hz);
-  return false;
-}
+bool queryRitOffsetHz(int32_t& hzOut, uint32_t timeoutMs) { return callOp<&ProtocolOps::queryRitOffsetHz>(hzOut, timeoutMs); }
+bool setRitOffsetHz(int32_t hz) { return callOp<&ProtocolOps::setRitOffsetHz>(hz); }
