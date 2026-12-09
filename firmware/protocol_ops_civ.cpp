@@ -282,22 +282,24 @@ bool civQueryNrLevel(const RadioProfile& sp, uint16_t& valueOut, uint32_t timeou
   return civQuery14Value(0x06, valueOut, timeoutMs);
 }
 
-bool civSetNrLevel(const RadioProfile& sp, uint16_t value) {
-  if (sp.protocol != PROTO_CIV || !sp.caps.setNrLevel) return false;
+// Writes the NR level and reads it back; within one step counts as set.
+static bool civWriteNrLevel(const RadioProfile& sp, uint16_t value) {
   if (!civSet14Value(0x06, value)) return false;
   civSettleAfterWrite();
   uint16_t readBack = 0;
-  if (civQueryNrLevel(sp, readBack, kCatReplyTimeoutMs) && readBack == value) return true;
+  return civQueryNrLevel(sp, readBack, kCatReplyTimeoutMs) && readBack + 1 >= value && readBack <= value + 1;
+}
 
+// An Icom with NR off may refuse the level: NR is then switched on for it, and back off when the
+// level is still refused, so a failed write leaves NR as it was.
+bool civSetNrLevel(const RadioProfile& sp, uint16_t value) {
+  if (sp.protocol != PROTO_CIV || !sp.caps.setNrLevel) return false;
+  if (civWriteNrLevel(sp, value)) return true;
   bool nrOn = false;
-  if (civQueryNr(sp, nrOn, kCatReplyTimeoutMs) && !nrOn) {
-    if (!civSetNr(sp, true)) return false;
-    if (!civSet14Value(0x06, value)) return false;
-    civSettleAfterWrite();
-    if (civQueryNrLevel(sp, readBack, kCatReplyTimeoutMs) && readBack == value) return true;
-  }
-
-  return civQueryNrLevel(sp, readBack, kCatReplyTimeoutMs) && (readBack >= (value > 1 ? value - 1 : 0)) && (readBack <= value + 1);
+  if (!civQueryNr(sp, nrOn, kCatReplyTimeoutMs) || nrOn) return false;
+  if (civSetNr(sp, true) && civWriteNrLevel(sp, value)) return true;
+  civSetNr(sp, false);
+  return false;
 }
 
 bool civQueryNb(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs) {

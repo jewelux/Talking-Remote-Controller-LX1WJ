@@ -142,22 +142,15 @@ FeatureStatus rxLevelRead(int32_t& value) {
   return status;
 }
 
-// An Icom with NR off may refuse its level: NR is switched on and the level sent again.
-bool civSetNrLevelPercent(int32_t percent) {
-  const uint16_t raw = levelPercentToRaw(percent);
-  if (setNrLevel(raw)) return true;
-  bool on = false;
-  if (!queryNr(on, kCatReplyTimeoutMs) || on) return false;
-  return setNr(true) && setNrLevel(raw);
-}
-
 template <RxLevel L>
 FeatureStatus rxLevelWrite(int32_t value, int32_t& readBack) {
   if (currentIsFt857Family()) {
     return ft857Write<L == RxLevel::Nr ? Ft8x7Setting::NrLevel : Ft8x7Setting::NbLevel>(value, readBack);
   }
   if (isCiv()) {
-    const bool wrote = L == RxLevel::Nr ? civSetNrLevelPercent(value) : setNbLevel(levelPercentToRaw(value));
+    // civSetNrLevel switches NR on when an Icom refuses the level with NR off.
+    const uint16_t raw = levelPercentToRaw(value);
+    const bool wrote = L == RxLevel::Nr ? setNrLevel(raw) : setNbLevel(raw);
     if (!wrote) return failure(FeatureStatus::Failed);
     if (!civQueryRxLevelPercent(L, readBack)) readBack = value;
     return FeatureStatus::Ok;
