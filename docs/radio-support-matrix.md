@@ -10,6 +10,7 @@ It is meant as a short engineering overview, not as a promise list.
 | ICOM IC-705 | CI-V | implemented | implemented | implemented | implemented | implemented | implemented | not tested | Everything the IC-7300 has, checked against the IC-705 CI-V reference guide; the tuner command drives an AH-705. |
 | ICOM IC-7760 | CI-V | implemented | implemented | implemented | implemented | implemented | implemented | not tested | As the IC-7300 (its CI-V reference guide) but no transceive and no VOX delay; main and sub through command 29. |
 | ICOM IC-7100 | CI-V | implemented | implemented | implemented | implemented | implemented | implemented | not tested | Slot 25. As the IC-7300 (CI-V table of its Advanced Instructions), but no RIT, no VFO reads (no `25`/`26`), no `TXFREQ`, no band stack yet; ATT 12 dB. See `docs/radios/icom-ic-7100.md`. |
+| ICOM IC-7110 | CI-V | implemented | implemented | implemented | implemented | implemented | implemented | not tested | Slot 27. As the IC-705 (IC-7110 CI-V Reference Guide, Dec. 2026), no band stack yet; ATT 20 dB on HF/50/70 MHz. See `docs/radios/icom-ic-7110.md`. |
 | ICOM IC-706 CI-V | CI-V | implemented | implemented | n/a | implemented | n/a | implemented | not recently verified | Frequency, mode and S-meter. No IC-706 variant has the PO or SWR meter command. |
 | ICOM IC-706 RS-232 | RS-232 | implemented | implemented | n/a | implemented | n/a | implemented | not recently verified | As the CI-V slot. |
 | Xiegu G106 | CI-V (TTL) | implemented | implemented | n/a | n/a | n/a | implemented | tested on hardware | Frequency and mode only. Read and set tested on the Mini-HamTRC TTL CAT port (J3), November 2026. |
@@ -36,6 +37,7 @@ them in its EEPROM: see the FT-8x7 pages.
 |---|---|---|---|---|---|---|---|---|---|---|
 | IC-7300, IC-705 | fast, mid, slow | off, 1, 2 | 20 dB | `14 02` 0–255 | 0–100 W, IC-705 0–10 W | COMP, 0–100 | 0–100 | 0–100 | 0–2000 ms | CI-V guide, Hamlib |
 | IC-7100 | fast, mid, slow | off, 1, 2 | 12 dB | `14 02` 0–255 | 0–100 W | COMP, 0–100 | 0–100 | 0–100 | 0–2000 ms | CI-V table (Advanced Instructions), Hamlib |
+| IC-7110 | fast, mid, slow | off, 1, 2 | 20 dB | `14 02` 0–255 | 0–100 W (100 W assumed) | COMP, 0–100 | 0–100 | 0–100 | 0–2000 ms | CI-V Reference Guide (Dec. 2026) |
 | IC-7760 | fast, mid, slow | off, 1, 2 | 6, 12, 18 dB | `14 02` 0–255 | 0–200 W | COMP, 0–100 | 0–100 | 0–100 | – | CI-V guide, Hamlib |
 | FTDX10 | off, fast, mid, slow, auto | IPO, AMP1, AMP2 | 6, 12, 18 dB | `RG0` 0–255 | 5–100 W | `PR0`, `PL` 0–100 | 0–100 | 0–100 | 30–3000 ms (VD step) | CAT manual, Hamlib |
 | FTDX101D/MP | off, fast, mid, slow, auto | IPO, AMP1, AMP2 | 6, 12, 18 dB | `RG0` 0–255 | D: 5–100 W, MP: – | – | 0–100 | 0–100 | 30–3000 ms (VD step) | CAT manual, Hamlib, flrig |
@@ -47,7 +49,8 @@ A Yaesu set to auto reads back as auto, whichever speed the radio picked. The TS
 setting in FM. The IC-7760 attenuator reads every 3 dB step Icom lists, but HamTRC sets only the
 6, 12 and 18 dB that Hamlib has too. On the IC-705 the 144 and 430 MHz bands have one preamp level
 and no attenuator. The IC-7100 attenuator is 12 dB in its CI-V table (Hamlib has 20); its 144 and
-430 MHz bands have one preamp level too. "on" means the sources do not agree on the dB. The FTDX101MP CAT manual gives
+430 MHz bands have one preamp level too. The IC-7110 has 20 dB on HF, 50 and 70 MHz and 10 dB
+(`11 10`) on 144 and 430 MHz, where HamTRC's ATT says "error" for now; one preamp level there. "on" means the sources do not agree on the dB. The FTDX101MP CAT manual gives
 `PC` 5–100 where Hamlib scales it to 200 W, so its RF power says "not available". The TS-480HX
 goes to 200 W, but HamTRC sets up to 100 W, as the TS-480SAT; in AM both stop at 25 or 50 W, and
 the KX2 at 12 W on 80–20 m, so a higher set reads back as an error.
@@ -84,7 +87,7 @@ highest; back to `OFF` only by setting it. `WIDTH NORMAL` has no place among the
 
 | Radio | `WIDTH` | `NAR` | `IFSHIFT` | `NOTCHFREQ` | `CONTOUR`, `CONTOURFREQ` | `APF`, `APFFREQ` | `HPF`, `LPF`, slopes | Sources |
 |---|---|---|---|---|---|---|---|---|
-| IC-7300, IC-705, IC-7760, IC-7100 | `1A 03`: SSB, CW 50–3600 Hz, RTTY to 2700, AM 200–10000; not FM | – | – | – | – | – | – | CI-V guides, Hamlib |
+| IC-7300, IC-705, IC-7760, IC-7100, IC-7110 | `1A 03`: SSB, CW 50–3600 Hz, RTTY to 2700, AM 200–10000; not FM | – | – | – | – | – | – | CI-V guides, Hamlib |
 | FTDX10 | `SH0`: SSB 300–4000 Hz, CW, RTTY, DATA 50–3000, `NORMAL`; not AM, FM | `NA0` | `IS0` ±1200 Hz, 20 Hz steps | `BP01` 10–3200 Hz | `CO00`, `CO01` 10–3200 Hz | `CO02`, `CO03` ±250 Hz | EX menu of the mode: 100–1000 and 700–4000 Hz, `OFF`, 6 or 18 dB/oct | CAT manual, Hamlib, flrig; cuts CAT manual |
 | FTDX101D/MP | as FTDX10, SSB 300–3200 Hz | `NA0` | as FTDX10 | as FTDX10 | as FTDX10 | as FTDX10 | as FTDX10, its own menu numbers | CAT manuals, Hamlib, flrig; cuts CAT manuals |
 | FT-891 | – | `NA0` | `IS0`, on digit | `BP01` | as FTDX10 | as FTDX10 | its EX menus, no FM | CAT manual, Hamlib, flrig; cuts CAT manual |

@@ -220,6 +220,7 @@ enum class RadioModel : uint8_t {
   Ic705,
   Ic7760,  // CI-V main/sub receiver selection
   Ic7100,  // CI-V menu addresses (VOX delay, transceive)
+  Ic7110,  // CI-V menu addresses (VOX delay, transceive)
   Ts480,   // two-level NR
   Ft817,   // FT-8x7 EEPROM map, VFO tracking and keypad layout
   Ft818,

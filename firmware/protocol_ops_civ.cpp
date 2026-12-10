@@ -350,14 +350,15 @@ bool civQueryVoxGain(const RadioProfile& sp, uint16_t& valueOut, uint32_t timeou
 }
 
 // The 1A 05 menu address of the VOX delay, where Hamlib's VOXDELAY and the model's CI-V guide
-// agree (on the IC-7100, 0165 in both). Other models keep it elsewhere (the IC-7300 MK2 at 0267,
-// the IC-9700 at 0330). The IC-7760 has none here: Hamlib says 0182, its guide 0365, and 0182 is
-// its Internet access line.
+// agree (on the IC-7100, 0165 in both; the IC-7110 at 0425, from its guide alone). Other models
+// keep it elsewhere (the IC-7300 MK2 at 0267, the IC-9700 at 0330). The IC-7760 has none here:
+// Hamlib says 0182, its guide 0365, and 0182 is its Internet access line.
 bool civVoxDelayAddr(RadioModel model, uint16_t& addrOut) {
   switch (model) {
     case RadioModel::Ic7300: addrOut = 0x0191; return true;
     case RadioModel::Ic705: addrOut = 0x0359; return true;
     case RadioModel::Ic7100: addrOut = 0x0165; return true;
+    case RadioModel::Ic7110: addrOut = 0x0425; return true;
     default: return false;
   }
 }
@@ -762,12 +763,14 @@ bool civSetMonitorLevel(const RadioProfile& sp, uint16_t value) {
 
 // The 1A 05 menu address of the CI-V transceive setting, as the model's CI-V guide and Hamlib
 // give it. The IC-7760's guide says 0150, but Hamlib has none for it. The IC-7100's is from its
-// Advanced Instructions alone (0095); Hamlib has none.
+// Advanced Instructions alone (0095), the IC-7110's from its CI-V reference guide (0136); Hamlib
+// has neither.
 static bool civTransceiveAddr(RadioModel model, uint16_t& addrOut) {
   switch (model) {
     case RadioModel::Ic7300: addrOut = 0x0071; return true;
     case RadioModel::Ic705: addrOut = 0x0131; return true;
     case RadioModel::Ic7100: addrOut = 0x0095; return true;
+    case RadioModel::Ic7110: addrOut = 0x0136; return true;
     default: return false;
   }
 }
