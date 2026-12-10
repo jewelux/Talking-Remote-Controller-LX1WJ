@@ -13,7 +13,7 @@ It is meant as a short engineering overview, not as a promise list.
 | ICOM IC-706 RS-232 | RS-232 | implemented | implemented | n/a | implemented | n/a | implemented | not recently verified | As the CI-V slot. |
 | Xiegu G106 | CI-V (TTL) | implemented | implemented | n/a | n/a | n/a | implemented | tested on hardware | Frequency and mode only. Read and set tested on the Mini-HamTRC TTL CAT port (J3), November 2026. |
 | Kenwood TS-2000 | ASCII / CAT | implemented | implemented | n/a | implemented | implemented | implemented | not tested | Slot 19. As the TS-480 (its PC control command table, Hamlib `ts2000.c`), but `RM1;RM;` for SWR, `RG` 0–255, its own high cuts; tone and CTCSS with `TO`/`TN`, `CT`/`CN`, shift `OS`; no AGC yet, no DCS set. See `docs/radios/kenwood-ts-2000.md`. |
-| Kenwood TS-480 | ASCII / CAT | implemented | implemented | n/a | implemented | implemented | implemented | not tested | SWR from `RM;` (SWR, COMP and ALC in one reply). NR and NB; PROC, mic gain and VOX (see below); tone and CTCSS (`TO`/`TN`, `CT`/`CN`), no shift. |
+| Kenwood TS-480 | ASCII / CAT | implemented | implemented | n/a | implemented | implemented | implemented | not tested | SWR from `RM;` (SWR, COMP and ALC in one reply). NR and NB; PROC, mic gain and VOX (see below); tone and CTCSS (`TO`/`TN`, `CT`/`CN`), no shift. **Untested:** no tester with a TS-480 yet; the tone commands rest on Kenwood's reference and manual alone (Hamlib has none for the TS-480). |
 | Elecraft KX2 | ASCII / CAT | implemented | implemented | implemented | implemented | implemented | implemented | not tested | NB, preamp, attenuator, AGC fast and slow, power switch. |
 | Yaesu FT-817 | CAT | implemented | implemented | implemented | implemented | implemented | implemented | tested on hardware | FT8x7 family notes are documented separately. |
 | Yaesu FT-818 | CAT | implemented | implemented | partial | implemented | partial | implemented | not recently verified | Mirrors the FT-817 family path. |
@@ -111,7 +111,8 @@ the CAT manuals). The FT-891 reads DCS too, but HamTRC sets CTCSS only. The TS-2
 `CT1` (CTCSS, tone `CN`), encode only `TO1` (tone, tone `TN`); HamTRC writes `TN` and `CN` alike, from
 its 38 EIA tones (no 69.3 Hz); a DCS on (`DQ1`) is read as DCS. The TS-480 the same with its 42
 tones numbered from 00 (its PC command reference and instruction manual, FM only), no DCS and no
-repeater shift. `RPT` sets the repeater
+repeater shift. Untested: no TS-480 tester yet, and Hamlib has no TS-480 tone functions to
+compare with. `RPT` sets the repeater
 shift on the IC-705 (`0F 10`–`12`), the FTDX10, FTDX101 and FT-891 (`OS0`, FM only) and the TS-2000 (`OS`); the
 IC-7300 and IC-7760 have no CI-V command for it. Sources: the CI-V guides and CAT manuals, Hamlib.
 The offset itself is not set over CAT.

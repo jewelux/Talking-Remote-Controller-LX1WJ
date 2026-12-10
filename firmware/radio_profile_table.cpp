@@ -154,7 +154,8 @@ constexpr uint32_t kTs480Bauds[] = {4800, 9600, 19200, 38400, 57600, 115200};
 
 // PR, PL, MG, VX, VG and VD as in the TS-480 PC command reference and Hamlib kenwood.c. TO, TN,
 // CT and CN, the tone and CTCSS, in its PC command reference, FM only (instruction manual); Hamlib
-// has none for the TS-480. No OS: the reference has no repeater shift.
+// has none for the TS-480. No OS: the reference has no repeater shift. Untested: no tester with a
+// TS-480 yet.
 constexpr RadioCapabilities kTs480Caps = {
     .getFreq = true, .setFreq = true, .getMode = true, .setMode = true,
     .getSmeter = true, .getRfPower = true, .setRfPower = true, .getSwr = true,
