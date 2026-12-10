@@ -266,6 +266,13 @@
   `slots.ini`: 1 IC-7300, 2 IC-706, 3 IC-7300 RS-232, 4 IC-706 RS-232, 5 G106, 6 KX2, 7 TS-480,
   8 FT-817, 9 FT-857, 10 FT-897, 11 FTDX10, 12 FTDX101D, 13 FTDX101MP, 14 FT-818, 15 FT-891,
   17 IC-705, 18 IC-7760
+- new profile 19: Kenwood TS-2000 on RS-232 (9600 baud; menu 56 offers 4800 to 57600). Built
+  from the TS-2000's PC control command table and Hamlib `ts2000.c`: as the TS-480, with the
+  S-meter on its 0..30 scale (S9 at 15), SWR read with `RM1;RM;` (the TS-2000 answers `RM` with
+  the selected meter only, so the radio's meter switches to SWR), `RFGAIN` on `RG` 000..255, the
+  low and high cut on its own steps (high cut 1400..5000 Hz), NR off, NR1, NR2. `AGC` says "not
+  available": the TS-2000's `GT` is a time constant 000..020, not the TS-480's fast and slow.
+  Tone, CTCSS and DCS are not yet sent on Kenwood radios. Not yet tested on a radio
 - the baud rate can be set on every radio, not only on CI-V radios. Bank 8 `2` short says it
   ("baud 4 8 0 0"), `2` long picks one, Bank 8 `B` and `C` step up and down through the rates
   the radio offers (FT-817/818/857/897: 4800, 9600, 38400; FTDX10, FTDX101 and FT-891: 4800 to

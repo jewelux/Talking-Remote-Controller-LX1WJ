@@ -12,6 +12,7 @@ It is meant as a short engineering overview, not as a promise list.
 | ICOM IC-706 CI-V | CI-V | implemented | implemented | n/a | implemented | n/a | implemented | not recently verified | Frequency, mode and S-meter. No IC-706 variant has the PO or SWR meter command. |
 | ICOM IC-706 RS-232 | RS-232 | implemented | implemented | n/a | implemented | n/a | implemented | not recently verified | As the CI-V slot. |
 | Xiegu G106 | CI-V (TTL) | implemented | implemented | n/a | n/a | n/a | implemented | tested on hardware | Frequency and mode only. Read and set tested on the Mini-HamTRC TTL CAT port (J3), November 2026. |
+| Kenwood TS-2000 | ASCII / CAT | implemented | implemented | n/a | implemented | implemented | implemented | not tested | Slot 19. As the TS-480 (its PC control command table, Hamlib `ts2000.c`), but `RM1;RM;` for SWR, `RG` 0–255, its own high cuts; no AGC yet, no tone or CTCSS yet. See `docs/radios/kenwood-ts-2000.md`. |
 | Kenwood TS-480 | ASCII / CAT | implemented | implemented | n/a | implemented | implemented | implemented | not tested | SWR from `RM;` (SWR, COMP and ALC in one reply). NR and NB; PROC, mic gain and VOX (see below). |
 | Elecraft KX2 | ASCII / CAT | implemented | implemented | implemented | implemented | implemented | implemented | not tested | NB, preamp, attenuator, AGC fast and slow, power switch. |
 | Yaesu FT-817 | CAT | implemented | implemented | implemented | implemented | implemented | implemented | tested on hardware | FT8x7 family notes are documented separately. |
@@ -38,6 +39,7 @@ them in its EEPROM: see the FT-8x7 pages.
 | FTDX10 | off, fast, mid, slow, auto | IPO, AMP1, AMP2 | 6, 12, 18 dB | `RG0` 0–255 | 5–100 W | `PR0`, `PL` 0–100 | 0–100 | 0–100 | 30–3000 ms (VD step) | CAT manual, Hamlib |
 | FTDX101D/MP | off, fast, mid, slow, auto | IPO, AMP1, AMP2 | 6, 12, 18 dB | `RG0` 0–255 | D: 5–100 W, MP: – | – | 0–100 | 0–100 | 30–3000 ms (VD step) | CAT manual, Hamlib, flrig |
 | FT-891 | off, fast, mid, slow, auto | IPO, AMP | on | `RG0` 0–30 | 5–100 W | `PR0`, `PL` 0–100 | 0–100 | 0–100 | 30–3000 ms | CAT manual, Hamlib, flrig |
+| TS-2000 | – | on | on | `RG` 0–255 | 5–100 W | `PR`, `PL` input 0–100 | 0–100 | `VG` 0–9 | 0–3000 ms, 150 ms steps | PC control command table, Hamlib |
 | TS-480 | off, fast, slow | on | on | `RG` 0–100 | 5–100 W | `PR`, `PL` input 0–100 | 0–100 | `VG` 0–9 | 0–3000 ms, 150 ms steps | PC command reference, Hamlib |
 | KX2 | fast, slow | on | 10 dB | `RG` 190–250 | 0–15 W | – | – | – | – | programmer's reference, Hamlib |
 
@@ -86,6 +88,7 @@ highest; back to `OFF` only by setting it. `WIDTH NORMAL` has no place among the
 | FTDX101D/MP | as FTDX10, SSB 300–3200 Hz | `NA0` | as FTDX10 | as FTDX10 | as FTDX10 | as FTDX10 | as FTDX10, its own menu numbers | CAT manuals, Hamlib, flrig; cuts CAT manuals |
 | FT-891 | – | `NA0` | `IS0`, on digit | `BP01` | as FTDX10 | as FTDX10 | its EX menus, no FM | CAT manual, Hamlib, flrig; cuts CAT manual |
 | TS-480 | – | – | – | – | – | – | `SL`, `SH` in SSB, FM and AM: low 0–1000 Hz, high 1000–5000 Hz | PC command reference, Hamlib |
+| TS-2000 | – | – | – | – | – | – | `SL`, `SH` in SSB, FM and AM: low 0–1000 Hz, high 1400–5000 Hz (AM 2500–5000) | PC control command table, Hamlib |
 | FT-857/897 | – | `NAR?` (read) | – | – | – | – | `HPF`, `LPF`, menus 46 and 47 (experimental) | EEPROM map |
 
 The FTDX10 SSB widths 12–14 are 2250, 2400 and 2450 Hz in its CAT manual and flrig; Hamlib uses
@@ -123,6 +126,7 @@ own 0–15 meter, from the undocumented `BD`.
 | FTDX101D/MP | on/off | on/off | 4–60 WPM | 300–1050 Hz | – | CAT manual, Hamlib, flrig |
 | FT-891 | on/off | on/off | 4–60 WPM | 300–1050 Hz | 30–3000 ms | CAT manual, Hamlib |
 | TS-480 | – | – | 10–60 WPM | – | 0–1000 ms, 50 ms steps, 0 full break-in | PC command reference, Hamlib |
+| TS-2000 | – | – | 10–60 WPM | – | 0–1000 ms, 50 ms steps | Hamlib |
 | KX2 | – | – | 8–50 WPM | – | – | programmer's reference, Hamlib |
 
 Left out where the sources disagree: the Icom keyer speed (Hamlib's table is not linear) and
@@ -157,6 +161,7 @@ speaks or sets the CI-V address. Bank 9 `1` double press (console `PROFILE RESET
 | 16 | Yaesu FT-847 | RS-232 | 4800 | 4800, 9600, 57600 |
 | 17 | Icom IC-705 | CI-V jack | 9600 | 4800, 9600, 19200, 38400, 57600, 115200 |
 | 18 | Icom IC-7760 | CI-V jack | 19200 | 4800, 9600, 19200, 38400, 57600, 115200 |
+| 19 | Kenwood TS-2000 | RS-232 | 9600 | 4800, 9600, 19200, 38400, 57600 |
 
 The Icom CI-V jack itself goes up to 19200 baud on the IC-7300, IC-705 and IC-706; HamTRC
 still offers the faster rates on every CI-V profile.

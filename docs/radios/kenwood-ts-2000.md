@@ -1,0 +1,68 @@
+# Kenwood TS-2000 (profile 19)
+
+Status: **built from the documentation, not yet tested on a radio.** First tester: Łukasz, SQ2LSP
+(TS-2000 with the VS-3 voice module).
+
+## Sources
+
+- TS-2000 instruction manual, appendix "PC control command tables" (Kenwood).
+- Hamlib `rigs/kenwood/ts2000.c` (S-meter and SWR calibration, slope tune tables, levels).
+- HamPod Kenwood Reader v1.04 / v2.04B16 manual (K6DQ): 9600 baud, which keys it offered.
+
+## Connection
+
+- RS-232 on the radio's COM connector, 9600 baud by default. Menu 56 sets the rate: 4800, 9600,
+  19200, 38400 or 57600. Pick the same in HamTRC (Bank 8 `2`).
+- 8 data bits, no parity, 1 stop bit, as on the TS-480.
+- **Handshake:** Hamlib opens the TS-2000 with RTS/CTS hardware handshake (the TS-480 without).
+  The Mini-HamTRC's MAX3232 module has only RXD, TXD and GND. If the radio does not answer,
+  bridge RTS and CTS (pins 7 and 8) in the plug at the radio end, so that the radio sees its own
+  RTS as CTS. Test point 1 below.
+- Cable: to be confirmed on the radio. The HamPod used a straight cable with two female ends.
+
+## What the profile does
+
+The TS-2000 speaks the TS-480's commands. The profile is the TS-480 entry with these differences:
+
+| | TS-480 (slot 7) | TS-2000 (slot 19) |
+|---|---|---|
+| Baud rates | 4800–115200 | 4800–57600 |
+| S-meter `SM0` | 0–20, S9 = 11 | 0–30, S9 = 15, S9+60 dB = 30 (Hamlib `TS2000_STR_CAL`) |
+| SWR | `RM;` answers all three meters | `RM1;RM;`: selects the SWR meter, then reads it (the TS-2000 answers only the selected meter); the radio's own meter switches to SWR |
+| RF gain `RG` | 000–100 | 000–255 |
+| AGC `GT` | 000 off, 001 fast, 002 slow | not offered: `GT` is a time constant 000 off, 001–020 |
+| High cut `SH` (SSB, FM) | 1000–5000 Hz, 14 steps | 1400–5000 Hz, 12 steps |
+| Low cut `SL`, AM cuts | | as the TS-480 |
+| NR | off, NR1, NR2 | as the TS-480 (`RadioModel::Ts2000`) |
+
+Also as the TS-480: frequency (`FA`), mode (`MD`, 1 LSB … 9 FSK-R, no DIGI), RF power `PC`
+5–100 W, NB, preamp `PA` and attenuator `RA` on/off, CW speed `KS` 10–60 WPM, break-in delay
+`SD`, `PR`/`PL` processor, mic gain `MG`, VOX `VX`/`VG`/`VD`.
+
+## Not yet
+
+- **Tone, CTCSS and DCS.** The TS-2000 has them over CAT (`TO`/`TN` tone, `CT`/`CN` CTCSS,
+  `DQ`/`QC` DCS, `OS`/`OF` shift and offset), but the Kenwood ASCII path does not send them yet;
+  only the Yaesu FTDX path and CI-V do. Next step, because Łukasz asked for it first. Note: the
+  TS-2000 tone list has 38 tones without 69.3 Hz, and tone 39 is 1750 Hz (Hamlib).
+- **AGC**, until there is an encoding for the 000–020 time constant.
+- **Sub receiver** (VFO C, `FC`, `SM1` 0–15) and the satellite mode.
+- **VFO B entry**, VFO select, split, RIT/XIT, lock, tuner: not in the TS-480 entry either.
+- **Menus** (`EX`): see the discussion of templates instead of a menu browser.
+
+## Test list (on the radio)
+
+1. Connect at 9600 baud. Does the radio answer (frequency key)? If not: RTS/CTS bridge, then a
+   null-modem adapter.
+2. Frequency read and entry on HF, 2 m and 70 cm.
+3. Mode read and set: LSB, USB, CW, CW-R, FM, AM, FSK.
+4. S-meter at S0, about S5, S9 and above, compared with the radio's own meter or its VS-3.
+5. SWR while transmitting into a dummy load; is the radio's meter on SWR afterwards (expected)?
+6. RF power read and set (5, 50, 100 W; AM stops at 25 W).
+7. NR: off → NR1 → NR2 → off. NB on/off.
+8. Preamp and attenuator on/off.
+9. RF gain 0, 50 and 100 % (`RG000`, `RG128`, `RG255`).
+10. Low cut and high cut in SSB, FM and AM; compare with the radio's display or VS-3.
+11. CW speed and break-in delay; processor, mic gain, VOX, VOX gain, VOX delay (check `VD`
+    0–3000 ms in 150 ms steps, taken over from the TS-480).
+12. Does HamTRC disturb the VS-3 (both speak at once)?

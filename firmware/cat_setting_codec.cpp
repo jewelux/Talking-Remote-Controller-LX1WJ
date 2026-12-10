@@ -336,7 +336,8 @@ bool asciiRfPowerEncode(uint16_t watts, char* out, size_t size) {
 bool rfGainScaleFor(RfGainEncoding encoding, LevelScale& out) {
   switch (encoding) {
     case RfGainEncoding::Civ:
-    case RfGainEncoding::YaesuRg0: out = {0, 255}; return true;
+    case RfGainEncoding::YaesuRg0:
+    case RfGainEncoding::KenwoodRg255: out = {0, 255}; return true;
     case RfGainEncoding::YaesuRg0Ft891: out = {0, 30}; return true;
     case RfGainEncoding::KenwoodRg: out = {0, 100}; return true;
     case RfGainEncoding::ElecraftRg: out = {190, 250}; return true;
@@ -350,6 +351,7 @@ const char* rfGainReplyPrefix(RfGainEncoding encoding) {
     case RfGainEncoding::YaesuRg0:
     case RfGainEncoding::YaesuRg0Ft891: return "RG0";
     case RfGainEncoding::KenwoodRg:
+    case RfGainEncoding::KenwoodRg255:
     case RfGainEncoding::ElecraftRg: return "RG";
     case RfGainEncoding::Civ:
     case RfGainEncoding::None: break;
@@ -362,6 +364,7 @@ const char* rfGainReadCommand(RfGainEncoding encoding) {
     case RfGainEncoding::YaesuRg0:
     case RfGainEncoding::YaesuRg0Ft891: return "RG0;";
     case RfGainEncoding::KenwoodRg:
+    case RfGainEncoding::KenwoodRg255:
     case RfGainEncoding::ElecraftRg: return "RG;";
     case RfGainEncoding::Civ:
     case RfGainEncoding::None: break;

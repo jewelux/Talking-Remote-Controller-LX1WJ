@@ -283,6 +283,25 @@ TEST(ts480_cut_scales) {
   CHECK_EQ(cmd, "SH13;");
 }
 
+// TS-2000 SL and SH (its command table, Hamlib): the TS-480's low cuts and AM, its own SSB/FM high cuts.
+TEST(ts2000_cut_scales) {
+  const RxFilterScale low = scaleOf(RxFilterEncoding::KenwoodTs2000, RxFilterLevel::LowCut, FilterModeGroup::Ssb);
+  CHECK_EQ(low.last, 11);
+  CHECK_EQ(low.valueOf(1), 50);
+  CHECK_EQ(low.valueOf(11), 1000);
+  const RxFilterScale high = scaleOf(RxFilterEncoding::KenwoodTs2000, RxFilterLevel::HighCut, FilterModeGroup::Ssb);
+  CHECK(!high.hasZero());
+  CHECK_EQ(high.last, 11);
+  CHECK_EQ(high.valueOf(0), 1400);
+  CHECK_EQ(high.valueOf(9), 3400);
+  CHECK_EQ(high.valueOf(11), 5000);
+  CHECK_EQ(scaleOf(RxFilterEncoding::KenwoodTs2000, RxFilterLevel::HighCut, FilterModeGroup::Am).valueOf(3), 5000);
+  CHECK(!hasScale(RxFilterEncoding::KenwoodTs2000, RxFilterLevel::HighCut, FilterModeGroup::Cw));
+  CHECK(rxFilterEncodingIsKenwood(RxFilterEncoding::KenwoodTs2000));
+  CHECK(rxFilterEncodingIsKenwood(RxFilterEncoding::KenwoodTs480));
+  CHECK(!rxFilterEncodingIsKenwood(RxFilterEncoding::YaesuFtdx10));
+}
+
 // ---- Spans ----
 
 TEST(yaesu_spans) {

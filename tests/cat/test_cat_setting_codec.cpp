@@ -101,6 +101,7 @@ TEST(rf_gain_scales) {
   CHECK(rfGainScaleFor(RfGainEncoding::YaesuRg0, s) && s.rawMin == 0 && s.rawMax == 255);
   CHECK(rfGainScaleFor(RfGainEncoding::YaesuRg0Ft891, s) && s.rawMin == 0 && s.rawMax == 30);
   CHECK(rfGainScaleFor(RfGainEncoding::KenwoodRg, s) && s.rawMin == 0 && s.rawMax == 100);
+  CHECK(rfGainScaleFor(RfGainEncoding::KenwoodRg255, s) && s.rawMin == 0 && s.rawMax == 255);
   CHECK(rfGainScaleFor(RfGainEncoding::ElecraftRg, s) && s.rawMin == 190 && s.rawMax == 250);
   CHECK(!rfGainScaleFor(RfGainEncoding::None, s));
 }
@@ -126,6 +127,8 @@ TEST(rf_gain_decode) {
   CHECK(!rfGainDecode(RfGainEncoding::YaesuRg0Ft891, "031;", raw));
   CHECK(rfGainDecode(RfGainEncoding::KenwoodRg, "100;", raw) && raw == 100);
   CHECK(!rfGainDecode(RfGainEncoding::KenwoodRg, "101;", raw));
+  CHECK(rfGainDecode(RfGainEncoding::KenwoodRg255, "255;", raw) && raw == 255);
+  CHECK(!rfGainDecode(RfGainEncoding::KenwoodRg255, "256;", raw));
   CHECK(rfGainDecode(RfGainEncoding::ElecraftRg, "250;", raw) && raw == 250);
   CHECK(rfGainDecode(RfGainEncoding::ElecraftRg, "190;", raw) && raw == 190);
   CHECK(!rfGainDecode(RfGainEncoding::ElecraftRg, "189;", raw));
@@ -151,6 +154,9 @@ TEST(rf_gain_encode) {
   CHECK(!rfGainEncode(RfGainEncoding::YaesuRg0Ft891, 31, out, sizeof(out)));
   CHECK(rfGainEncode(RfGainEncoding::KenwoodRg, 50, out, sizeof(out)));
   CHECK_EQ(out, "RG050;");
+  CHECK(rfGainEncode(RfGainEncoding::KenwoodRg255, 200, out, sizeof(out)));
+  CHECK_EQ(out, "RG200;");
+  CHECK_EQ(rfGainReadCommand(RfGainEncoding::KenwoodRg255), "RG;");
   CHECK(rfGainEncode(RfGainEncoding::ElecraftRg, 190, out, sizeof(out)));
   CHECK_EQ(out, "RG190;");
   CHECK(!rfGainEncode(RfGainEncoding::ElecraftRg, 189, out, sizeof(out)));
