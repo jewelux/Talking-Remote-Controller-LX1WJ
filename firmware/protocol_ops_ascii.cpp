@@ -269,9 +269,48 @@ bool asciiSetRxLevel(const RadioProfile& sp, RxLevel level, uint16_t value) {
   return asciiQueryRxLevel(sp, level, readBack, kCatReplyTimeoutMs) && readBack == value;
 }
 
+// Kenwood TO, CT, DQ, TN, CN and OS (the TS-2000 PC control command table, the TS-480 PC command
+// reference and instruction manual; Hamlib kenwood.c and ts2000.c). The TS-480 has no DQ or OS. TO is the tone (encode only) with its tone TN, CT the CTCSS (encode and decode) with
+// its tone CN, DQ the DCS; the radio has one of them on at a time. HamTRC sets TN and CN to the same
+// tone, so either mode sends it. Read with a single digit (TO, CT, DQ, OS) or two (TN, CN).
+namespace {
+
+bool kenwoodQueryDigits(const char* cmd, const char* prefix, size_t n, uint16_t& valueOut, uint32_t timeoutMs) {
+  AsciiReply line;
+  return transactAsciiCommand(cmd, line, prefix, timeoutMs) && asciiDigitsDecode(line.c_str() + 2, n, valueOut);
+}
+
+bool kenwoodQueryOnOff(const char* cmd, const char* prefix, bool& onOut, uint32_t timeoutMs) {
+  uint16_t value = 0;
+  if (!kenwoodQueryDigits(cmd, prefix, 1, value, timeoutMs) || value > 1) return false;
+  onOut = value == 1;
+  return true;
+}
+
+// Codes as the Yaesu CT0: 0 off, 1 CTCSS (CT1), 2 tone (TO1), 3 DCS (DQ1, read on the TS-2000
+// only, when both are off).
+bool kenwoodQueryToneCode(const RadioProfile& sp, uint8_t& codeOut, uint32_t timeoutMs) {
+  bool tone = false;
+  bool ctcss = false;
+  if (!kenwoodQueryOnOff("TO;", "TO", tone, timeoutMs) || !kenwoodQueryOnOff("CT;", "CT", ctcss, timeoutMs)) {
+    return false;
+  }
+  bool dcs = false;
+  if (!ctcss && !tone && sp.settings.kenwoodTone == KenwoodToneTable::Ts2000 &&
+      kenwoodQueryOnOff("DQ;", "DQ", dcs, timeoutMs) && dcs) {
+    codeOut = 3;
+    return true;
+  }
+  codeOut = ctcss ? 1 : tone ? 2 : 0;
+  return true;
+}
+
+}  // namespace
+
 // CT0n, CN00nnn, OS0n (the FTDX10, FTDX101 and FT-891 CAT manuals, Hamlib newcat); the FTDX101
 // main band.
 bool asciiQueryToneCode(const RadioProfile& sp, uint8_t& codeOut, uint32_t timeoutMs) {
+  if (sp.protocol == PROTO_KENWOOD_ASCII && sp.caps.getTone) return kenwoodQueryToneCode(sp, codeOut, timeoutMs);
   if (sp.protocol != PROTO_YAESU_FTDX_ASCII || !sp.caps.getTone) return false;
   AsciiReply line;
   if (!transactAsciiCommand("CT0;", line, "CT0", timeoutMs)) return false;
@@ -282,6 +321,11 @@ bool asciiQueryToneCode(const RadioProfile& sp, uint8_t& codeOut, uint32_t timeo
 }
 
 bool asciiSetToneCode(const RadioProfile& sp, uint8_t code) {
+  if (sp.protocol == PROTO_KENWOOD_ASCII && sp.caps.setTone && code <= 2) {
+    // The one going off first, so the radio never has both on.
+    const char* cmd = code == 1 ? "TO0;CT1;" : code == 2 ? "CT0;TO1;" : "TO0;CT0;";
+    return asciiSendAndVerify(sp, cmd, asciiQueryToneCode, code);
+  }
   if (sp.protocol != PROTO_YAESU_FTDX_ASCII || !sp.caps.setTone || code > 2) return false;
   char cmd[6];
   snprintf(cmd, sizeof(cmd), "CT0%u;", (unsigned)code);
@@ -289,6 +333,14 @@ bool asciiSetToneCode(const RadioProfile& sp, uint8_t code) {
 }
 
 bool asciiQueryCtcssTenths(const RadioProfile& sp, uint16_t& tenthsOut, uint32_t timeoutMs) {
+  if (sp.protocol == PROTO_KENWOOD_ASCII && sp.caps.getCtcss) {
+    // The tone of the mode that is on: TN with TO on, else CN.
+    bool tone = false;
+    if (!kenwoodQueryOnOff("TO;", "TO", tone, timeoutMs)) return false;
+    uint16_t number = 0;
+    return kenwoodQueryDigits(tone ? "TN;" : "CN;", tone ? "TN" : "CN", 2, number, timeoutMs) &&
+           kenwoodCtcssToneAt(sp.settings.kenwoodTone, (uint8_t)number, tenthsOut);
+  }
   if (sp.protocol != PROTO_YAESU_FTDX_ASCII || !sp.caps.getCtcss) return false;
   AsciiReply line;
   if (!transactAsciiCommand("CN00;", line, "CN00", timeoutMs)) return false;
@@ -297,6 +349,13 @@ bool asciiQueryCtcssTenths(const RadioProfile& sp, uint16_t& tenthsOut, uint32_t
 }
 
 bool asciiSetCtcssTenths(const RadioProfile& sp, uint16_t tenths) {
+  if (sp.protocol == PROTO_KENWOOD_ASCII) {
+    uint8_t number = 0;
+    if (!sp.caps.setCtcss || !kenwoodCtcssToneNumber(sp.settings.kenwoodTone, tenths, number)) return false;
+    char cmd[12];
+    snprintf(cmd, sizeof(cmd), "TN%02u;CN%02u;", (unsigned)number, (unsigned)number);
+    return asciiSendAndVerify(sp, cmd, asciiQueryCtcssTenths, tenths);
+  }
   uint8_t index = 0;
   if (sp.protocol != PROTO_YAESU_FTDX_ASCII || !sp.caps.setCtcss || !yaesuCtcssToneIndex(tenths, index)) return false;
   char cmd[10];
@@ -305,6 +364,13 @@ bool asciiSetCtcssTenths(const RadioProfile& sp, uint16_t tenths) {
 }
 
 bool asciiQueryRptShift(const RadioProfile& sp, RptShift& out, uint32_t timeoutMs) {
+  if (sp.protocol == PROTO_KENWOOD_ASCII && sp.caps.getRptShift) {
+    // OS 0 simplex, 1 plus, 2 minus. 3 (the TS-2000's "=" shift) is not reported as one of them.
+    uint16_t code = 0;
+    if (!kenwoodQueryDigits("OS;", "OS", 1, code, timeoutMs) || code > 2) return false;
+    out = code == 1 ? RptShift::Plus : code == 2 ? RptShift::Minus : RptShift::Simplex;
+    return true;
+  }
   if (sp.protocol != PROTO_YAESU_FTDX_ASCII || !sp.caps.getRptShift) return false;
   AsciiReply line;
   if (!transactAsciiCommand("OS0;", line, "OS0", timeoutMs)) return false;
@@ -315,6 +381,10 @@ bool asciiQueryRptShift(const RadioProfile& sp, RptShift& out, uint32_t timeoutM
 }
 
 bool asciiSetRptShift(const RadioProfile& sp, RptShift shift) {
+  if (sp.protocol == PROTO_KENWOOD_ASCII && sp.caps.setRptShift) {
+    const char* cmd = shift == RptShift::Plus ? "OS1;" : shift == RptShift::Minus ? "OS2;" : "OS0;";
+    return asciiSendAndVerify(sp, cmd, asciiQueryRptShift, shift);
+  }
   if (sp.protocol != PROTO_YAESU_FTDX_ASCII || !sp.caps.setRptShift) return false;
   const char* cmd = shift == RptShift::Plus ? "OS01;" : shift == RptShift::Minus ? "OS02;" : "OS00;";
   return asciiSendAndVerify(sp, cmd, asciiQueryRptShift, shift);

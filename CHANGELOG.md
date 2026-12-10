@@ -272,7 +272,18 @@
   the selected meter only, so the radio's meter switches to SWR), `RFGAIN` on `RG` 000..255, the
   low and high cut on its own steps (high cut 1400..5000 Hz), NR off, NR1, NR2. `AGC` says "not
   available": the TS-2000's `GT` is a time constant 000..020, not the TS-480's fast and slow.
-  Tone, CTCSS and DCS are not yet sent on Kenwood radios. Not yet tested on a radio
+  Not yet tested on a radio
+- TS-2000: tone squelch over CAT, the first Kenwood with it. `TONE` CTCSS both ways is `CT1`,
+  encode only `TO1`; `CTCSS` writes the tone to `TN` and `CN` alike, from the TS-2000's 38 EIA
+  tones (67.0 to 250.3 Hz, no 69.3; Bank 6 `B`/`C` skip the tones it lacks); a DCS switched on at
+  the radio (`DQ1`) reads as DCS. `RPT` sets the shift with `OS` (0 simplex, 1 plus, 2 minus).
+  Bank 6 works as on the FTDX10. Not yet tested on a radio
+- TS-480: tone squelch over CAT too, with the same commands. Its tone numbers start at 00 and it has
+  42 tones (67.0 to 254.1 Hz, with 69.3, 206.5, 229.1 and 254.1), as its instruction manual's
+  tables and Hamlib's `kenwood42_ctcss_list` give them; its PC command reference has `TN` 00..42
+  (42 = 1750 Hz) and `CN` 00..41. FM only, on 29 and 51-54 MHz. No DCS and no `OS`, so `RPT` says
+  "not available". Untested: no tester with a TS-480 yet, and no second implementation (Hamlib
+  has none) to compare with
 - the baud rate can be set on every radio, not only on CI-V radios. Bank 8 `2` short says it
   ("baud 4 8 0 0"), `2` long picks one, Bank 8 `B` and `C` step up and down through the rates
   the radio offers (FT-817/818/857/897: 4800, 9600, 38400; FTDX10, FTDX101 and FT-891: 4800 to

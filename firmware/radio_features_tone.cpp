@@ -15,9 +15,14 @@
 
 // ---- Tone squelch over CAT ----
 
-static bool isCatTone() {
+// The ASCII radios whose tone commands protocol_ops_ascii.cpp sends: Yaesu FTDX, Kenwood.
+static bool isAsciiToneProtocol() {
   const ProtocolType pt = currentProtocolType();
-  return currentProfile().caps.getTone && (pt == PROTO_CIV || pt == PROTO_YAESU_FTDX_ASCII);
+  return pt == PROTO_YAESU_FTDX_ASCII || pt == PROTO_KENWOOD_ASCII;
+}
+
+static bool isCatTone() {
+  return currentProfile().caps.getTone && (currentProtocolType() == PROTO_CIV || isAsciiToneProtocol());
 }
 
 static YaesuToneMode ctcssMode(bool tx, bool rx) {
@@ -97,7 +102,7 @@ FeatureStatus ctcssToneQuery(uint16_t& tenthsOut) {
   if (!sp.caps.getCtcss) return FeatureStatus::Unsupported;
   bool ok = false;
   if (currentProtocolType() == PROTO_CIV) ok = civQueryCtcssTenths(sp, tenthsOut, kCatReplyTimeoutMs);
-  else if (currentProtocolType() == PROTO_YAESU_FTDX_ASCII) ok = asciiQueryCtcssTenths(sp, tenthsOut, kCatReplyTimeoutMs);
+  else if (isAsciiToneProtocol()) ok = asciiQueryCtcssTenths(sp, tenthsOut, kCatReplyTimeoutMs);
   else return FeatureStatus::Unsupported;
   return ok ? FeatureStatus::Ok : failure(FeatureStatus::NoReply);
 }
@@ -105,10 +110,15 @@ FeatureStatus ctcssToneQuery(uint16_t& tenthsOut) {
 FeatureStatus ctcssToneSet(uint16_t tenths, uint16_t& tenthsOut) {
   const RadioProfile& sp = currentProfile();
   const ProtocolType pt = currentProtocolType();
-  if (!sp.caps.getCtcss || !sp.caps.setCtcss || (pt != PROTO_CIV && pt != PROTO_YAESU_FTDX_ASCII)) {
+  if (!sp.caps.getCtcss || !sp.caps.setCtcss || (pt != PROTO_CIV && !isAsciiToneProtocol())) {
     return FeatureStatus::Unsupported;
   }
   if (!yaesuCtcssTenthsValid(tenths)) return FeatureStatus::Invalid;
+  // A Kenwood has the tones of its own table only.
+  uint8_t number = 0;
+  if (pt == PROTO_KENWOOD_ASCII && !kenwoodCtcssToneNumber(sp.settings.kenwoodTone, tenths, number)) {
+    return FeatureStatus::Invalid;
+  }
   const bool ok = pt == PROTO_CIV ? civSetCtcssTenths(sp, tenths) : asciiSetCtcssTenths(sp, tenths);
   if (!ok) return failure(FeatureStatus::Failed);
   tenthsOut = tenths;
@@ -120,7 +130,7 @@ FeatureStatus rptShiftQuery(RptShift& out) {
   if (!sp.caps.getRptShift) return FeatureStatus::Unsupported;
   bool ok = false;
   if (currentProtocolType() == PROTO_CIV) ok = civQueryRptShift(sp, out, kCatReplyTimeoutMs);
-  else if (currentProtocolType() == PROTO_YAESU_FTDX_ASCII) ok = asciiQueryRptShift(sp, out, kCatReplyTimeoutMs);
+  else if (isAsciiToneProtocol()) ok = asciiQueryRptShift(sp, out, kCatReplyTimeoutMs);
   else return FeatureStatus::Unsupported;
   return ok ? FeatureStatus::Ok : failure(FeatureStatus::NoReply);
 }
@@ -130,7 +140,7 @@ FeatureStatus rptShiftSet(RptShift shift) {
   if (!sp.caps.getRptShift || !sp.caps.setRptShift) return FeatureStatus::Unsupported;
   bool ok = false;
   if (currentProtocolType() == PROTO_CIV) ok = civSetRptShift(sp, shift);
-  else if (currentProtocolType() == PROTO_YAESU_FTDX_ASCII) ok = asciiSetRptShift(sp, shift);
+  else if (isAsciiToneProtocol()) ok = asciiSetRptShift(sp, shift);
   else return FeatureStatus::Unsupported;
   return ok ? FeatureStatus::Ok : failure(FeatureStatus::Failed);
 }

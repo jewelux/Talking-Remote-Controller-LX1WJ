@@ -1,6 +1,7 @@
 // The settings the keypad steps and enters, one SettingOps each.
 #include "keypad_setting_ops.h"
 
+#include "cat_setting_codec.h"
 #include "ft8x7_codec.h"
 #include "radio_catalog.h"
 #include "radio_features_internal.h"
@@ -87,7 +88,12 @@ void speakRfPowerOf(int32_t value) { speakRfPower((uint16_t)value); }
 
 bool ctcssAvailable() { return isFt8x7() || currentProfile().caps.setCtcss; }
 
-int32_t stepCtcss(int32_t tenths, int8_t dir) { return yaesuCtcssToneStep((uint16_t)tenths, dir); }
+// A Kenwood steps through the tones of its own table only.
+int32_t stepCtcss(int32_t tenths, int8_t dir) {
+  const KenwoodToneTable table = currentProfile().settings.kenwoodTone;
+  if (table != KenwoodToneTable::None) return kenwoodCtcssToneStep(table, (uint16_t)tenths, dir);
+  return yaesuCtcssToneStep((uint16_t)tenths, dir);
+}
 
 FeatureStatus ctcssLimits(ValueSpec& spec) {
   if (!ctcssAvailable()) return FeatureStatus::Unsupported;
