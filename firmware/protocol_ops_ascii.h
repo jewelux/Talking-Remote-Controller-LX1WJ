@@ -35,7 +35,8 @@ bool asciiQueryRxLevel(const RadioProfile& sp, RxLevel level, uint16_t& valueOut
 bool asciiSetRxLevel(const RadioProfile& sp, RxLevel level, uint16_t value);
 // Yaesu CT0 (0 off, 1 CTCSS encode and decode, 2 CTCSS encode; the FT-891 answers 3 for DCS),
 // CN00 (the CTCSS tone, in tenths of a Hz) and OS0 (repeater shift, FM only): caps.getTone,
-// getCtcss, getRptShift and their sets, read back.
+// getCtcss, getRptShift and their sets, read back. Kenwood (TS-2000): TO, CT and DQ give the same
+// codes, TN and CN the tone, OS the shift (protocol_ops_ascii.cpp).
 bool asciiQueryToneCode(const RadioProfile& sp, uint8_t& codeOut, uint32_t timeoutMs);
 bool asciiSetToneCode(const RadioProfile& sp, uint8_t code);
 bool asciiQueryCtcssTenths(const RadioProfile& sp, uint16_t& tenthsOut, uint32_t timeoutMs);

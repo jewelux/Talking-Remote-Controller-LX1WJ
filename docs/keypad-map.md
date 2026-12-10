@@ -282,8 +282,8 @@ switches RIT on Bank 3 `5`.
 ## Bank 6 - Repeater and Tone
 
 The same keys on every radio that has the commands. Over CAT the tone is CTCSS only: no DCS and no
-repeater offset. Kenwood, Elecraft, other FTDX: the FT-891 has the FTDX10's keys; the TS-480, KX2
-and KX3 say "not available".
+repeater offset. Kenwood, Elecraft, other FTDX: the FT-891 and the TS-2000 have the FTDX10's keys
+(the TS-2000 steps through its 38 tones only); the TS-480, KX2 and KX3 say "not available".
 
 | Key | Icom | FTDX10 | Kenwood, Elecraft, other FTDX | FT-8x7 |
 |---|---|---|---|---|

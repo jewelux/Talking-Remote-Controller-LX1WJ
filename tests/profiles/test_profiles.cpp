@@ -431,14 +431,15 @@ TEST(nr_nb_level_caps) {
 }
 
 // Tone squelch and its CTCSS tone: the Icoms (16 42/43, 1B 00) and the Yaesu ASCII radios (CT0,
-// CN00); the repeater shift on the IC-705 (0F) and these Yaesus (OS0). The FT-8x7 has its own.
+// CN00) and the TS-2000 (TO, CT, TN, CN); the repeater shift on the IC-705 (0F), these Yaesus (OS0)
+// and the TS-2000 (OS). The FT-8x7 has its own.
 TEST(tone_and_repeater_caps) {
-  const uint8_t tone[] = {1, 3, 17, 18, 11, 12, 13, 15};
+  const uint8_t tone[] = {1, 3, 17, 18, 11, 12, 13, 15, 19};
   for (uint8_t s : tone) {
     const RadioCapabilities& c = slot(s).caps;
     CHECK(c.getTone && c.setTone && c.getCtcss && c.setCtcss);
   }
-  const uint8_t rpt[] = {17, 11, 12, 13, 15};
+  const uint8_t rpt[] = {17, 11, 12, 13, 15, 19};
   for (uint8_t s : rpt) CHECK(slot(s).caps.getRptShift && slot(s).caps.setRptShift);
   const uint8_t noRpt[] = {1, 3, 18};
   for (uint8_t s : noRpt) CHECK(!slot(s).caps.getRptShift);
@@ -513,8 +514,10 @@ TEST(ts2000_profile) {
   // GT is a time constant 000..020 on the TS-2000, not the TS-480's fast and slow.
   CHECK(!ts2000.caps.getAgc && !ts2000.caps.setAgc);
   CHECK(ts2000.settings.agc == AgcEncoding::None);
-  // Tone and CTCSS are not yet sent on Kenwood radios.
-  CHECK(!ts2000.caps.getTone && !ts2000.caps.getCtcss && !ts2000.caps.getRptShift);
+  // Tone (TO, TN), CTCSS (CT, CN) and the shift (OS); not the TS-480 (no source checked yet).
+  CHECK(ts2000.caps.getTone && ts2000.caps.setTone && ts2000.caps.getCtcss && ts2000.caps.setCtcss);
+  CHECK(ts2000.caps.getRptShift && ts2000.caps.setRptShift && !ts2000.caps.setToneDecodeOnly);
+  CHECK(!slot(7).caps.getTone && !slot(7).caps.getCtcss);
   CHECK(ts2000.settings.rfGain == RfGainEncoding::KenwoodRg255);
   CHECK(ts2000.settings.rxFilter == RxFilterEncoding::KenwoodTs2000);
   CHECK(ts2000.settings.frontEnd == FrontEndEncoding::Kenwood);

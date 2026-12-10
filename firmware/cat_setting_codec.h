@@ -156,3 +156,12 @@ bool civToneDecode(const uint8_t* bcd, uint16_t& tenthsOut);
 // An ASCII lock reply digit: on unless it is one of offDigits ("0", or "04" on the FTDX101).
 // False when digit is not a digit.
 bool asciiLockDigitDecode(char digit, const char* offDigits, bool& onOut);
+
+// Kenwood TN and CN (TS-2000): the tone number 01..38 of the 38 EIA tones, 67.0 to 250.3 Hz
+// (Hamlib ts2000_ctcss_list; no 69.3, 159.8 ... 254.1). TN 39 is the 1750 Hz burst, not a CTCSS
+// tone, and is left out. False for a tone the radio does not have.
+bool kenwoodCtcssToneNumber(uint16_t tenths, uint8_t& numberOut);
+bool kenwoodCtcssToneAt(uint8_t number, uint16_t& tenthsOut);
+// The next tone the radio has from tenths, up (dir > 0) or down, kept at the ends; tenths itself
+// need not be one of them.
+uint16_t kenwoodCtcssToneStep(uint16_t tenths, int8_t dir);

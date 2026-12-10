@@ -602,3 +602,29 @@ TEST(lock_digit_decodes_with_the_profile_off_digits) {
   CHECK(asciiLockDigitDecode('0', "04", on) && !on);
   CHECK(!asciiLockDigitDecode(';', "0", on));
 }
+
+// Kenwood TN and CN: the 38 EIA tones, 01 = 67.0 ... 08 = 88.5 ... 38 = 250.3 Hz (Hamlib
+// ts2000_ctcss_list); no 69.3 or 254.1, and 39 (1750 Hz) is not a CTCSS tone.
+TEST(kenwood_ctcss_tones) {
+  uint8_t number = 0;
+  CHECK(kenwoodCtcssToneNumber(670, number) && number == 1);
+  CHECK(kenwoodCtcssToneNumber(719, number) && number == 2);
+  CHECK(kenwoodCtcssToneNumber(885, number) && number == 8);
+  CHECK(kenwoodCtcssToneNumber(1000, number) && number == 12);
+  CHECK(kenwoodCtcssToneNumber(2418, number) && number == 37);
+  CHECK(kenwoodCtcssToneNumber(2503, number) && number == 38);
+  CHECK(!kenwoodCtcssToneNumber(693, number));
+  CHECK(!kenwoodCtcssToneNumber(2541, number));
+  CHECK(!kenwoodCtcssToneNumber(17500, number));
+  uint16_t tenths = 0;
+  CHECK(kenwoodCtcssToneAt(8, tenths) && tenths == 885);
+  CHECK(kenwoodCtcssToneAt(38, tenths) && tenths == 2503);
+  CHECK(!kenwoodCtcssToneAt(0, tenths));
+  CHECK(!kenwoodCtcssToneAt(39, tenths));
+  CHECK_EQ(kenwoodCtcssToneStep(670, 1), 719);  // skips 69.3
+  CHECK_EQ(kenwoodCtcssToneStep(693, 1), 719);  // from a tone it lacks
+  CHECK_EQ(kenwoodCtcssToneStep(719, -1), 670);
+  CHECK_EQ(kenwoodCtcssToneStep(670, -1), 670);  // kept at the ends
+  CHECK_EQ(kenwoodCtcssToneStep(2503, 1), 2503);
+  CHECK_EQ(kenwoodCtcssToneStep(1000, 0), 1000);
+}

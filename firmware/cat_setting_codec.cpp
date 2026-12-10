@@ -507,3 +507,43 @@ bool asciiLockDigitDecode(char digit, const char* offDigits, bool& onOut) {
   onOut = strchr(offDigits, digit) == nullptr;
   return true;
 }
+
+namespace {
+constexpr uint16_t kKenwoodCtcssTenths[] = {
+    670,  719,  744,  770,  797,  825,  854,  885,  915,  948,  974,  1000, 1035,
+    1072, 1109, 1148, 1188, 1230, 1273, 1318, 1365, 1413, 1462, 1514, 1567, 1622,
+    1679, 1738, 1799, 1862, 1928, 2035, 2107, 2181, 2257, 2336, 2418, 2503,
+};
+constexpr uint8_t kKenwoodCtcssCount = sizeof(kKenwoodCtcssTenths) / sizeof(kKenwoodCtcssTenths[0]);
+}  // namespace
+
+bool kenwoodCtcssToneNumber(uint16_t tenths, uint8_t& numberOut) {
+  for (uint8_t i = 0; i < kKenwoodCtcssCount; ++i) {
+    if (kKenwoodCtcssTenths[i] != tenths) continue;
+    numberOut = (uint8_t)(i + 1);
+    return true;
+  }
+  return false;
+}
+
+bool kenwoodCtcssToneAt(uint8_t number, uint16_t& tenthsOut) {
+  if (number < 1 || number > kKenwoodCtcssCount) return false;
+  tenthsOut = kKenwoodCtcssTenths[number - 1];
+  return true;
+}
+
+uint16_t kenwoodCtcssToneStep(uint16_t tenths, int8_t dir) {
+  if (dir > 0) {
+    for (uint8_t i = 0; i < kKenwoodCtcssCount; ++i) {
+      if (kKenwoodCtcssTenths[i] > tenths) return kKenwoodCtcssTenths[i];
+    }
+    return kKenwoodCtcssTenths[kKenwoodCtcssCount - 1];
+  }
+  if (dir < 0) {
+    for (uint8_t i = kKenwoodCtcssCount; i-- > 0;) {
+      if (kKenwoodCtcssTenths[i] < tenths) return kKenwoodCtcssTenths[i];
+    }
+    return kKenwoodCtcssTenths[0];
+  }
+  return tenths;
+}
