@@ -266,6 +266,13 @@
   `slots.ini`: 1 IC-7300, 2 IC-706, 3 IC-7300 RS-232, 4 IC-706 RS-232, 5 G106, 6 KX2, 7 TS-480,
   8 FT-817, 9 FT-857, 10 FT-897, 11 FTDX10, 12 FTDX101D, 13 FTDX101MP, 14 FT-818, 15 FT-891,
   17 IC-705, 18 IC-7760
+- new profile 25: Icom IC-7100 on the CI-V jack (address 88h, 9600 baud; the radio's CI-V baud
+  rate is Auto by default). Built from the CI-V table in the IC-7100 Advanced Instructions,
+  chapter 20, and Hamlib: as the IC-7300, with the attenuator at 12 dB (`11 12`), `TRANSCEIVE`
+  at menu item 0095 and `VOXDELAY` at 0165, and the repeater shift on 144 and 430 MHz. The
+  IC-7100 has no RIT (`21`), no `25`/`26` and no `1C 03`, so `RIT`, `VFOA?`/`VFOB?`, `VFO A | B`,
+  `VFOA MODE` and `TXFREQ?` say "not available"; `BSTACK` too until its band codes are checked.
+  Not yet tested on a radio. A USB profile follows
 - the baud rate can be set on every radio, not only on CI-V radios. Bank 8 `2` short says it
   ("baud 4 8 0 0"), `2` long picks one, Bank 8 `B` and `C` step up and down through the rates
   the radio offers (FT-817/818/857/897: 4800, 9600, 38400; FTDX10, FTDX101 and FT-891: 4800 to

@@ -176,9 +176,9 @@ slow; KX2 fast and slow; FT-8x7 off, auto, fast and slow. The IC-706 and G106 sa
 available".
 
 Preamp and attenuator: a hold goes to the next level and from the last one to off. Preamp: IC-7300,
-IC-705, IC-7760, FTDX10 and FTDX101 off, 1, 2; FT-891, TS-480 and KX2 off and on. Attenuator:
-IC-7300 and IC-705 20 dB; IC-7760, FTDX10 and FTDX101 6, 12 and 18 dB; KX2 10 dB; FT-891 and TS-480
-on. The FT-857/897 preamp and attenuator are read only; the IC-706, G106 and FT-817 say "not
+IC-705, IC-7760, IC-7100, FTDX10 and FTDX101 off, 1, 2; FT-891, TS-480 and KX2 off and on. Attenuator:
+IC-7300 and IC-705 20 dB; IC-7100 12 dB; IC-7760, FTDX10 and FTDX101 6, 12 and 18 dB; KX2 10 dB;
+FT-891 and TS-480 on. The FT-857/897 preamp and attenuator are read only; the IC-706, G106 and FT-817 say "not
 available".
 
 The FT-857/897 TX equalizer is on Bank 4 `4`-`6`; the FTDX10 power state, ID and status line are on

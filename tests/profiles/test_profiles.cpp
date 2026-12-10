@@ -112,6 +112,15 @@ TEST(icom_caps_per_model) {
   CHECK(ic7760.caps.getFilterShape && ic7760.caps.getNotchWidth);
   CHECK(!ic7760.caps.getTransceive && !ic7760.caps.setTransceive);
 
+  // The IC-7100's CI-V table has no 21, 25, 26 or 1C 03.
+  const RadioProfile& ic7100 = slot(25);
+  CHECK(ic7100.caps.getSmeter && ic7100.caps.getPower && ic7100.caps.getSwr && ic7100.caps.getRxTx);
+  CHECK(ic7100.caps.getSplit && ic7100.caps.getDialLock && ic7100.caps.getTuner && ic7100.caps.getRptShift);
+  CHECK(ic7100.caps.getFilterShape && ic7100.caps.getNotchWidth && ic7100.caps.getTransceive);
+  CHECK(!ic7100.caps.getRit && !ic7100.caps.setRit && !ic7100.caps.getTxFreq);
+  CHECK(!ic7100.caps.getVfo && !ic7100.caps.setVfo && !ic7100.caps.getVfoMode && !ic7100.caps.setVfoMode);
+  CHECK(!ic7100.caps.getBandStack);
+
   const uint8_t ic706[] = {2, 4};
   for (uint8_t s : ic706) {
     CHECK(slot(s).caps.getSmeter);
@@ -126,6 +135,9 @@ TEST(profile_for_slot_finds_used_slots_only) {
   CHECK(profileForSlot(0) == nullptr);
   CHECK_EQ(slot(16).name, "Yaesu FT-847");
   CHECK(profileForSlot(19) == nullptr);
+  CHECK_EQ(slot(25).name, "Icom IC-7100");
+  CHECK(profileForSlot(24) == nullptr);
+  CHECK(profileForSlot(26) == nullptr);
   CHECK(profileForSlot(255) == nullptr);
 }
 
@@ -133,18 +145,20 @@ TEST(default_slot_is_used) {
   CHECK(profileForSlot(kDefaultProfileSlot) != nullptr);
 }
 
-// Slots 1-18 are all in use since the FT-847 took 16; 19-24 are free.
+// Slots 1-18 are all in use since the FT-847 took 16; 19-24 are free, 25 is the IC-7100.
 TEST(adjacent_slot_skips_free_slots) {
   CHECK_EQ(adjacentProfileSlot(15, 1), 16);
   CHECK_EQ(adjacentProfileSlot(16, 1), 17);
   CHECK_EQ(adjacentProfileSlot(17, -1), 16);
   CHECK_EQ(adjacentProfileSlot(19, -1), 18);
-  CHECK_EQ(adjacentProfileSlot(19, 1), 1);
+  CHECK_EQ(adjacentProfileSlot(19, 1), 25);
+  CHECK_EQ(adjacentProfileSlot(18, 1), 25);
+  CHECK_EQ(adjacentProfileSlot(25, -1), 18);
 }
 
 TEST(adjacent_slot_wraps_around) {
-  CHECK_EQ(adjacentProfileSlot(18, 1), 1);
-  CHECK_EQ(adjacentProfileSlot(1, -1), 18);
+  CHECK_EQ(adjacentProfileSlot(25, 1), 1);
+  CHECK_EQ(adjacentProfileSlot(1, -1), 25);
 }
 
 TEST(adjacent_slot_without_direction_stays) {
@@ -163,11 +177,19 @@ TEST(ic7300_and_ic7760_link) {
   CHECK(slot(18).model == RadioModel::Ic7760);
 }
 
+TEST(ic7100_link) {
+  CHECK(slot(25).link.port == RadioPort::CivJack);
+  CHECK_EQ(slot(25).link.civAddr, 0x88);
+  CHECK_EQ(slot(25).link.baud, 9600u);
+  CHECK_EQ(slot(25).rfPowerMaxWatts, 100);
+}
+
 // The model picks the CI-V menu addresses, e.g. the VOX delay.
 TEST(icom_models) {
   CHECK(slot(1).model == RadioModel::Ic7300);
   CHECK(slot(3).model == RadioModel::Ic7300);
   CHECK(slot(17).model == RadioModel::Ic705);
+  CHECK(slot(25).model == RadioModel::Ic7100);
   CHECK(slot(2).model == RadioModel::Generic);  // IC-706
   CHECK(slot(5).model == RadioModel::Generic);  // Xiegu G106
 }
@@ -175,12 +197,12 @@ TEST(icom_models) {
 // PROC?, MICGAIN? and VOX? say "not available" where the cap is off, instead of waiting for a
 // radio that has no such command.
 TEST(transmit_setting_caps) {
-  const uint8_t on[] = {1, 3, 17, 18, 8, 9, 10, 14, 11, 12, 13, 15, 7};
+  const uint8_t on[] = {1, 3, 17, 18, 25, 8, 9, 10, 14, 11, 12, 13, 15, 7};
   for (uint8_t s : on) {
     CHECK(slot(s).caps.getMicGain);
     CHECK(slot(s).caps.getVox);
   }
-  const uint8_t proc[] = {1, 3, 17, 18, 9, 10, 11, 15, 7};
+  const uint8_t proc[] = {1, 3, 17, 18, 25, 9, 10, 11, 15, 7};
   for (uint8_t s : proc) CHECK(slot(s).caps.getProc);
   const uint8_t off[] = {2, 4, 5, 6, 16};
   for (uint8_t s : off) {
@@ -228,9 +250,9 @@ TEST(every_vox_delay_encoding_is_complete) {
 // AGC: Icom 16 12, the ASCII radios by their GT encoding, the FT-8x7 from its EEPROM (set only
 // with EXPERIMENTAL on).
 TEST(agc_caps_and_encodings) {
-  const uint8_t settable[] = {1, 3, 17, 18, 6, 7, 11, 12, 13, 15};
+  const uint8_t settable[] = {1, 3, 17, 18, 25, 6, 7, 11, 12, 13, 15};
   for (uint8_t s : settable) CHECK(slot(s).caps.getAgc && slot(s).caps.setAgc);
-  const uint8_t icom[] = {1, 3, 17, 18};
+  const uint8_t icom[] = {1, 3, 17, 18, 25};
   for (uint8_t s : icom) CHECK(slot(s).settings.agc == AgcEncoding::None);
   const uint8_t yaesu[] = {11, 12, 13, 15};
   for (uint8_t s : yaesu) CHECK(slot(s).settings.agc == AgcEncoding::YaesuGt0);
@@ -254,7 +276,7 @@ TEST(every_ascii_agc_cap_has_an_encoding) {
 // Preamp and attenuator: the Icoms by 16 02 and 11, the ASCII radios by PA and RA, the FT-857/897
 // ATT from its EEPROM, read only.
 TEST(preamp_and_att_caps_and_encodings) {
-  const uint8_t settable[] = {1, 3, 17, 18, 6, 7, 11, 12, 13, 15};
+  const uint8_t settable[] = {1, 3, 17, 18, 25, 6, 7, 11, 12, 13, 15};
   for (uint8_t s : settable) {
     const RadioCapabilities& c = slot(s).caps;
     CHECK(c.getPreamp && c.setPreamp && c.getAtt && c.setAtt);
@@ -269,6 +291,9 @@ TEST(preamp_and_att_caps_and_encodings) {
   }
   CHECK_EQ(slot(18).settings.attLevels, 3);
   CHECK_EQ(slot(18).settings.attDb[2], 18);
+  CHECK_EQ(slot(25).settings.preampLevels, 2);  // IC-7100: 11 12, its CI-V table
+  CHECK_EQ(slot(25).settings.attLevels, 1);
+  CHECK_EQ(slot(25).settings.attDb[0], 12);
   const uint8_t ftdx[] = {11, 12, 13};
   for (uint8_t s : ftdx) {
     CHECK(slot(s).settings.frontEnd == FrontEndEncoding::Yaesu);
