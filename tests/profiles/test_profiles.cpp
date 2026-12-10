@@ -121,6 +121,13 @@ TEST(icom_caps_per_model) {
   CHECK(!ic7100.caps.getVfo && !ic7100.caps.setVfo && !ic7100.caps.getVfoMode && !ic7100.caps.setVfoMode);
   CHECK(!ic7100.caps.getBandStack);
 
+  // The IC-7110's guide has 21, 25, 26 and 1C 03; its band codes differ.
+  const RadioProfile& ic7110 = slot(27);
+  CHECK(ic7110.caps.getRit && ic7110.caps.setRit && ic7110.caps.getTxFreq);
+  CHECK(ic7110.caps.getVfo && ic7110.caps.setVfo && ic7110.caps.getVfoMode && ic7110.caps.setVfoMode);
+  CHECK(ic7110.caps.getRptShift && ic7110.caps.getTuner && ic7110.caps.getTransceive);
+  CHECK(!ic7110.caps.getBandStack);
+
   const uint8_t ic706[] = {2, 4};
   for (uint8_t s : ic706) {
     CHECK(slot(s).caps.getSmeter);
@@ -138,6 +145,8 @@ TEST(profile_for_slot_finds_used_slots_only) {
   CHECK_EQ(slot(25).name, "Icom IC-7100");
   CHECK(profileForSlot(24) == nullptr);
   CHECK(profileForSlot(26) == nullptr);
+  CHECK_EQ(slot(27).name, "Icom IC-7110");
+  CHECK(profileForSlot(28) == nullptr);
   CHECK(profileForSlot(255) == nullptr);
 }
 
@@ -154,11 +163,13 @@ TEST(adjacent_slot_skips_free_slots) {
   CHECK_EQ(adjacentProfileSlot(19, 1), 25);
   CHECK_EQ(adjacentProfileSlot(18, 1), 25);
   CHECK_EQ(adjacentProfileSlot(25, -1), 18);
+  CHECK_EQ(adjacentProfileSlot(25, 1), 27);
+  CHECK_EQ(adjacentProfileSlot(27, -1), 25);
 }
 
 TEST(adjacent_slot_wraps_around) {
-  CHECK_EQ(adjacentProfileSlot(25, 1), 1);
-  CHECK_EQ(adjacentProfileSlot(1, -1), 25);
+  CHECK_EQ(adjacentProfileSlot(27, 1), 1);
+  CHECK_EQ(adjacentProfileSlot(1, -1), 27);
 }
 
 TEST(adjacent_slot_without_direction_stays) {
@@ -182,6 +193,9 @@ TEST(ic7100_link) {
   CHECK_EQ(slot(25).link.civAddr, 0x88);
   CHECK_EQ(slot(25).link.baud, 9600u);
   CHECK_EQ(slot(25).rfPowerMaxWatts, 100);
+  CHECK(slot(27).link.port == RadioPort::CivJack);
+  CHECK_EQ(slot(27).link.civAddr, 0xBA);
+  CHECK_EQ(slot(27).link.baud, 9600u);
 }
 
 // The model picks the CI-V menu addresses, e.g. the VOX delay.
@@ -190,6 +204,7 @@ TEST(icom_models) {
   CHECK(slot(3).model == RadioModel::Ic7300);
   CHECK(slot(17).model == RadioModel::Ic705);
   CHECK(slot(25).model == RadioModel::Ic7100);
+  CHECK(slot(27).model == RadioModel::Ic7110);
   CHECK(slot(2).model == RadioModel::Generic);  // IC-706
   CHECK(slot(5).model == RadioModel::Generic);  // Xiegu G106
 }
@@ -197,12 +212,12 @@ TEST(icom_models) {
 // PROC?, MICGAIN? and VOX? say "not available" where the cap is off, instead of waiting for a
 // radio that has no such command.
 TEST(transmit_setting_caps) {
-  const uint8_t on[] = {1, 3, 17, 18, 25, 8, 9, 10, 14, 11, 12, 13, 15, 7};
+  const uint8_t on[] = {1, 3, 17, 18, 25, 27, 8, 9, 10, 14, 11, 12, 13, 15, 7};
   for (uint8_t s : on) {
     CHECK(slot(s).caps.getMicGain);
     CHECK(slot(s).caps.getVox);
   }
-  const uint8_t proc[] = {1, 3, 17, 18, 25, 9, 10, 11, 15, 7};
+  const uint8_t proc[] = {1, 3, 17, 18, 25, 27, 9, 10, 11, 15, 7};
   for (uint8_t s : proc) CHECK(slot(s).caps.getProc);
   const uint8_t off[] = {2, 4, 5, 6, 16};
   for (uint8_t s : off) {
@@ -250,9 +265,9 @@ TEST(every_vox_delay_encoding_is_complete) {
 // AGC: Icom 16 12, the ASCII radios by their GT encoding, the FT-8x7 from its EEPROM (set only
 // with EXPERIMENTAL on).
 TEST(agc_caps_and_encodings) {
-  const uint8_t settable[] = {1, 3, 17, 18, 25, 6, 7, 11, 12, 13, 15};
+  const uint8_t settable[] = {1, 3, 17, 18, 25, 27, 6, 7, 11, 12, 13, 15};
   for (uint8_t s : settable) CHECK(slot(s).caps.getAgc && slot(s).caps.setAgc);
-  const uint8_t icom[] = {1, 3, 17, 18, 25};
+  const uint8_t icom[] = {1, 3, 17, 18, 25, 27};
   for (uint8_t s : icom) CHECK(slot(s).settings.agc == AgcEncoding::None);
   const uint8_t yaesu[] = {11, 12, 13, 15};
   for (uint8_t s : yaesu) CHECK(slot(s).settings.agc == AgcEncoding::YaesuGt0);
@@ -276,14 +291,14 @@ TEST(every_ascii_agc_cap_has_an_encoding) {
 // Preamp and attenuator: the Icoms by 16 02 and 11, the ASCII radios by PA and RA, the FT-857/897
 // ATT from its EEPROM, read only.
 TEST(preamp_and_att_caps_and_encodings) {
-  const uint8_t settable[] = {1, 3, 17, 18, 25, 6, 7, 11, 12, 13, 15};
+  const uint8_t settable[] = {1, 3, 17, 18, 25, 27, 6, 7, 11, 12, 13, 15};
   for (uint8_t s : settable) {
     const RadioCapabilities& c = slot(s).caps;
     CHECK(c.getPreamp && c.setPreamp && c.getAtt && c.setAtt);
     CHECK(slot(s).settings.preampLevels >= 1 && slot(s).settings.preampLevels <= 2);
     CHECK(slot(s).settings.attLevels >= 1 && slot(s).settings.attLevels <= 3);
   }
-  const uint8_t icom7300[] = {1, 3, 17};
+  const uint8_t icom7300[] = {1, 3, 17, 27};
   for (uint8_t s : icom7300) {
     CHECK_EQ(slot(s).settings.preampLevels, 2);
     CHECK_EQ(slot(s).settings.attLevels, 1);
