@@ -125,7 +125,8 @@ TEST(profile_for_slot_finds_used_slots_only) {
   CHECK_EQ(slot(18).name, "Icom IC-7760");
   CHECK(profileForSlot(0) == nullptr);
   CHECK_EQ(slot(16).name, "Yaesu FT-847");
-  CHECK(profileForSlot(19) == nullptr);
+  CHECK_EQ(slot(19).name, "Kenwood TS-2000");
+  CHECK(profileForSlot(20) == nullptr);
   CHECK(profileForSlot(255) == nullptr);
 }
 
@@ -133,18 +134,19 @@ TEST(default_slot_is_used) {
   CHECK(profileForSlot(kDefaultProfileSlot) != nullptr);
 }
 
-// Slots 1-18 are all in use since the FT-847 took 16; 19-24 are free.
+// Slots 1-19 are all in use since the TS-2000 took 19; 20-24 are free.
 TEST(adjacent_slot_skips_free_slots) {
   CHECK_EQ(adjacentProfileSlot(15, 1), 16);
   CHECK_EQ(adjacentProfileSlot(16, 1), 17);
   CHECK_EQ(adjacentProfileSlot(17, -1), 16);
-  CHECK_EQ(adjacentProfileSlot(19, -1), 18);
-  CHECK_EQ(adjacentProfileSlot(19, 1), 1);
+  CHECK_EQ(adjacentProfileSlot(18, 1), 19);
+  CHECK_EQ(adjacentProfileSlot(20, -1), 19);
+  CHECK_EQ(adjacentProfileSlot(20, 1), 1);
 }
 
 TEST(adjacent_slot_wraps_around) {
-  CHECK_EQ(adjacentProfileSlot(18, 1), 1);
-  CHECK_EQ(adjacentProfileSlot(1, -1), 18);
+  CHECK_EQ(adjacentProfileSlot(19, 1), 1);
+  CHECK_EQ(adjacentProfileSlot(1, -1), 19);
 }
 
 TEST(adjacent_slot_without_direction_stays) {
@@ -175,12 +177,12 @@ TEST(icom_models) {
 // PROC?, MICGAIN? and VOX? say "not available" where the cap is off, instead of waiting for a
 // radio that has no such command.
 TEST(transmit_setting_caps) {
-  const uint8_t on[] = {1, 3, 17, 18, 8, 9, 10, 14, 11, 12, 13, 15, 7};
+  const uint8_t on[] = {1, 3, 17, 18, 8, 9, 10, 14, 11, 12, 13, 15, 7, 19};
   for (uint8_t s : on) {
     CHECK(slot(s).caps.getMicGain);
     CHECK(slot(s).caps.getVox);
   }
-  const uint8_t proc[] = {1, 3, 17, 18, 9, 10, 11, 15, 7};
+  const uint8_t proc[] = {1, 3, 17, 18, 9, 10, 11, 15, 7, 19};
   for (uint8_t s : proc) CHECK(slot(s).caps.getProc);
   const uint8_t off[] = {2, 4, 5, 6, 16};
   for (uint8_t s : off) {
@@ -493,6 +495,39 @@ TEST(ts480_model_and_nr) {
   CHECK_EQ(slot(7).commands->nrGet, "NR;");
 }
 
+// The TS-2000: the TS-480's commands and settings, except what its command table gives otherwise.
+TEST(ts2000_profile) {
+  const RadioProfile& ts2000 = slot(19);
+  CHECK(ts2000.vendor == VoiceVendor::Kenwood);
+  CHECK_EQ(ts2000.voiceDigits, "2000");
+  CHECK(ts2000.model == RadioModel::Ts2000);
+  CHECK(ts2000.protocol == PROTO_KENWOOD_ASCII);
+  CHECK(ts2000.link.port == RadioPort::Rs232);
+  CHECK_EQ(ts2000.link.baud, 9600u);
+  CHECK(ts2000.link.bauds.contains(57600));
+  CHECK(!ts2000.link.bauds.contains(115200));
+  CHECK(ts2000.caps.getFreq && ts2000.caps.setFreq && ts2000.caps.getMode && ts2000.caps.setMode);
+  CHECK(ts2000.caps.getSmeter && ts2000.caps.getSwr && ts2000.caps.setRfPower);
+  CHECK(ts2000.caps.setNr && ts2000.caps.setNb && ts2000.caps.setPreamp && ts2000.caps.setAtt);
+  CHECK(ts2000.caps.setRfGain && ts2000.caps.setCwSpeed && ts2000.caps.setRxCut);
+  // GT is a time constant 000..020 on the TS-2000, not the TS-480's fast and slow.
+  CHECK(!ts2000.caps.getAgc && !ts2000.caps.setAgc);
+  CHECK(ts2000.settings.agc == AgcEncoding::None);
+  // Tone and CTCSS are not yet sent on Kenwood radios.
+  CHECK(!ts2000.caps.getTone && !ts2000.caps.getCtcss && !ts2000.caps.getRptShift);
+  CHECK(ts2000.settings.rfGain == RfGainEncoding::KenwoodRg255);
+  CHECK(ts2000.settings.rxFilter == RxFilterEncoding::KenwoodTs2000);
+  CHECK(ts2000.settings.frontEnd == FrontEndEncoding::Kenwood);
+  CHECK_EQ(ts2000.settings.rfPowerMinWatts, 5);
+  CHECK_EQ(ts2000.rfPowerMaxWatts, 100);
+  CHECK_EQ(ts2000.commands->smeterGet, "SM0;");
+  CHECK_EQ(ts2000.commands->swrGet, "RM1;RM;");
+  CHECK_EQ(ts2000.commands->swrReplyPrefix, "RM1");
+  CHECK_EQ(ts2000.commands->nrGet, "NR;");
+  CHECK_EQ(ts2000.modes->rttyR, "9");
+  CHECK_EQ(ts2000.modes->digi, "");
+}
+
 TEST(ft857_and_ft897_cannot_pick_the_vfo) {
   CHECK(!slot(9).caps.setVfo);
   CHECK(!slot(10).caps.setVfo);
@@ -649,4 +684,5 @@ TEST(model_names_are_set) {
   CHECK_EQ(radioModelName(RadioModel::Ic705), "IC-705");
   CHECK_EQ(radioModelName(RadioModel::Ft857), "FT-857/897");
   CHECK_EQ(radioModelName(RadioModel::Ftdx10), "FTDX10");
+  CHECK_EQ(radioModelName(RadioModel::Ts2000), "TS-2000");
 }

@@ -220,6 +220,7 @@ enum class RadioModel : uint8_t {
   Ic705,
   Ic7760,  // CI-V main/sub receiver selection
   Ts480,   // two-level NR
+  Ts2000,  // two-level NR, as the TS-480
   Ft817,   // FT-8x7 EEPROM map, VFO tracking and keypad layout
   Ft818,
   Ft857,   // FT-857 and FT-897

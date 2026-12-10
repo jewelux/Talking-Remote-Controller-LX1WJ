@@ -37,6 +37,7 @@ enum class RxFilterEncoding : uint8_t {
   YaesuFtdx101,  // the same but the SSB width table and the EX menu numbers (main band)
   YaesuFt891,    // IS0 with an on digit, its 4-digit EX cut menus; no width (it depends on NA)
   KenwoodTs480,  // SL and SH, the slope tune cuts in SSB, FM and AM
+  KenwoodTs2000, // the same commands, but the TS-2000's high cuts (1400..5000 Hz in SSB and FM)
 };
 
 // The repeater shift: simplex, or the TX frequency above or below.
@@ -72,5 +73,6 @@ enum class RfGainEncoding : uint8_t {
   YaesuRg0,      // RG0nnn, 000..255 (FTDX10; FTDX101 main band)
   YaesuRg0Ft891, // RG0nnn, 000..030 (FT-891)
   KenwoodRg,     // RGnnn, 000..100 (TS-480)
+  KenwoodRg255,  // RGnnn, 000..255 (TS-2000)
   ElecraftRg,    // RGnnn, 190..250 = -60..0 dB (KX2)
 };

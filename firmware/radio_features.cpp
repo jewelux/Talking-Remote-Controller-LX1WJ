@@ -21,8 +21,10 @@ static bool isFt817WithoutDsp() {
   return currentIsFt817Family();
 }
 
-static bool isTs480() {
-  return currentRadioModel() == RadioModel::Ts480;
+// The TS-480 and TS-2000: NR0 off, NR1 and NR2 the two levels.
+static bool hasKenwoodTwoLevelNr() {
+  const RadioModel model = currentRadioModel();
+  return model == RadioModel::Ts480 || model == RadioModel::Ts2000;
 }
 
 // ---- AGC ----
@@ -364,7 +366,7 @@ FeatureStatus rfGainStep(int deltaPercent, uint8_t& percentOut) {
 
 // ---- Noise reduction ----
 
-// The TS-480 NR has two levels, which the plain on/off commands cannot reach.
+// The TS-480 and TS-2000 NR has two levels, which the plain on/off commands cannot reach.
 static constexpr uint8_t kTs480NrLevels = 2;
 
 static bool ts480ReadNrLevel(uint8_t& level) {
@@ -399,7 +401,7 @@ static FeatureStatus ts480NrStep(NrState& out) {
 
 FeatureStatus nrQuery(NrState& out) {
   if (!currentProfile().caps.getNr || isFt817WithoutDsp()) return FeatureStatus::Unsupported;
-  if (isTs480()) {
+  if (hasKenwoodTwoLevelNr()) {
     uint8_t level = 0;
     if (!ts480ReadNrLevel(level)) return failure(FeatureStatus::NoReply);
     rememberLiveNr(level != 0, millis());
@@ -421,7 +423,7 @@ FeatureStatus nrSet(bool on) {
 }
 
 uint8_t nrLevelCount() {
-  return isTs480() ? kTs480NrLevels : 0;
+  return hasKenwoodTwoLevelNr() ? kTs480NrLevels : 0;
 }
 
 FeatureStatus nrSetLevel(uint8_t level, NrState& out) {
@@ -432,7 +434,7 @@ FeatureStatus nrSetLevel(uint8_t level, NrState& out) {
 FeatureStatus nrToggle(NrState& out) {
   if (isFt817WithoutDsp()) return FeatureStatus::Unsupported;
   if (!currentProfile().caps.setNr) return capWriteAccess(&RadioCapabilities::setNr);
-  if (isTs480()) return ts480NrStep(out);
+  if (hasKenwoodTwoLevelNr()) return ts480NrStep(out);
   bool next = false;
   if (isFt8x7()) {
     const FeatureStatus status = ft8x7ToggleFlag(Ft8x7Flag::Dnr, next);

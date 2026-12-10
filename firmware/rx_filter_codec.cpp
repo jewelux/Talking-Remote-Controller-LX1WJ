@@ -53,6 +53,13 @@ constexpr uint16_t kTs480HighCutsSsbFm[] = {1000, 1200, 1400, 1600, 1800, 2000, 
                                             2400, 2600, 2800, 3000, 3400, 4000, 5000};
 constexpr uint16_t kTs480HighCutsAm[] = {2500, 3000, 4000, 5000};
 
+// --- TS-2000 SL and SH (its PC control command table; Hamlib ts2000_slope_filter_low/high) ---
+// The low cuts and the AM high cuts are the TS-480's. In SSB and FM the high cut has 12 steps,
+// 1400..5000 Hz, where the TS-480 starts at 1000. (Hamlib's low cut table gives 1000 Hz as code 1
+// of the data filter by a typo; code 11 is 1000 Hz as on the TS-480.)
+constexpr uint16_t kTs2000HighCutsSsbFm[] = {1400, 1600, 1800, 2000, 2200, 2400,
+                                             2600, 2800, 3000, 3400, 4000, 5000};
+
 // --- Icom 1A 03 (the IC-7300 / IC-9700 / IC-7760 CI-V guides; Hamlib icom.c) ---
 // SSB, CW and RTTY: 00..09 = 50..500 Hz in 50 Hz steps, 10..40 = 600..3600 Hz in 100 Hz steps
 // (RTTY to 31, 2700 Hz). AM: 00..49 = 200..10000 Hz in 200 Hz steps.
@@ -184,6 +191,10 @@ bool rxFilterEncodingIsYaesu(RxFilterEncoding encoding) {
          encoding == RxFilterEncoding::YaesuFt891;
 }
 
+bool rxFilterEncodingIsKenwood(RxFilterEncoding encoding) {
+  return encoding == RxFilterEncoding::KenwoodTs480 || encoding == RxFilterEncoding::KenwoodTs2000;
+}
+
 bool rxFilterLevelByMode(RxFilterLevel level) {
   return level == RxFilterLevel::Width || isCutLevel(level);
 }
@@ -227,7 +238,7 @@ bool rxFilterScaleFor(RxFilterEncoding encoding, RxFilterLevel level, FilterMode
       default: return scaleOf(kYaesuCutSlopes, RxFilterZero::None, out);
     }
   }
-  if (encoding == RxFilterEncoding::KenwoodTs480) {
+  if (rxFilterEncodingIsKenwood(encoding)) {
     const bool am = group == FilterModeGroup::Am;
     if (!am && group != FilterModeGroup::Ssb && group != FilterModeGroup::Fm) return false;
     // A low cut of 0 Hz is no cut, below the other values.
@@ -236,8 +247,9 @@ bool rxFilterScaleFor(RxFilterEncoding encoding, RxFilterLevel level, FilterMode
                 : scaleOf(kTs480LowCutsSsbFm, RxFilterZero::Below, out);
     }
     if (level == RxFilterLevel::HighCut) {
-      return am ? scaleOf(kTs480HighCutsAm, RxFilterZero::None, out)
-                : scaleOf(kTs480HighCutsSsbFm, RxFilterZero::None, out);
+      if (am) return scaleOf(kTs480HighCutsAm, RxFilterZero::None, out);
+      return encoding == RxFilterEncoding::KenwoodTs2000 ? scaleOf(kTs2000HighCutsSsbFm, RxFilterZero::None, out)
+                                                         : scaleOf(kTs480HighCutsSsbFm, RxFilterZero::None, out);
     }
   }
   return false;

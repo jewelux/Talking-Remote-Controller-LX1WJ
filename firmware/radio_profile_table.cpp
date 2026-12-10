@@ -211,6 +211,48 @@ constexpr MeterCalPoint kTs480SMeter[] = {
 // LCD display bars". Kenwood's command reference was not at hand.
 constexpr MeterCalPoint kTs480Swr[] = {{0, 100}, {4, 150}, {8, 200}, {12, 300}, {20, 1000}};
 
+// The TS-2000 speaks the TS-480's commands, with these differences (its PC control command
+// table and Hamlib ts2000.c): menu 56 offers 4800 to 57600, 9600 is the factory default. SM0
+// answers 0..30 on the main band (SM1 0..15 on the sub band is not read). RM selects one meter
+// and answers only the selected one. RG is 000..255. GT is the AGC time constant, 000 off and
+// 001..020, not the TS-480's fast and slow: AGC is off here until it has an encoding. SH has its
+// own high cuts (rx_filter_codec.h). NR0, NR1 and NR2 as the TS-480 (RadioModel::Ts2000). Tone,
+// CTCSS and DCS (TO, TN, CT, CN, DQ, QC) are not yet sent on Kenwood radios.
+constexpr uint32_t kTs2000Bauds[] = {4800, 9600, 19200, 38400, 57600};
+
+constexpr RadioCapabilities kTs2000Caps = [] {
+  RadioCapabilities caps = kTs480Caps;
+  caps.getAgc = false;
+  caps.setAgc = false;
+  return caps;
+}();
+
+// As the TS-480: VD, VG, PA0/PA1, RA00/RA01, PC 5..100 W (AM 25), KS 10..60, SD 0..1000 ms.
+// RG 000..255 (the command table; Hamlib ts2000_set_level scales by 255).
+constexpr SettingEncodings kTs2000Settings = [] {
+  SettingEncodings settings = kTs480Settings;
+  settings.agc = AgcEncoding::None;
+  settings.rfGain = RfGainEncoding::KenwoodRg255;
+  settings.rxFilter = RxFilterEncoding::KenwoodTs2000;
+  return settings;
+}();
+
+// RM1; selects the SWR meter, then RM; reads it: the TS-2000 answers RM with the selected meter
+// only (Hamlib ts2000_read_meter). Selecting it also switches the radio's own meter to SWR.
+constexpr AsciiCommandSet kTs2000Commands = [] {
+  AsciiCommandSet cmds = kTs480Commands;
+  cmds.swrGet = "RM1;RM;";
+  return cmds;
+}();
+
+// SM0 0..30: Hamlib's TS2000_STR_CAL, S9 at 15 and S9+60 dB at 30.
+constexpr MeterCalPoint kTs2000SMeter[] = {
+    {0, -54}, {3, -48}, {6, -36}, {9, -24}, {12, -12}, {15, 0}, {20, 20}, {25, 40}, {30, 60},
+};
+
+// RM1 0..20: Hamlib's TS2000_SWR_CAL, the same points as the TS-480.
+constexpr MeterCalPoint kTs2000Swr[] = {{0, 100}, {4, 150}, {8, 200}, {12, 300}, {20, 1000}};
+
 // --- Yaesu FT-817, FT-818, FT-857, FT-897 (5-byte CAT) -----------------------
 
 constexpr uint32_t kFt8x7Bauds[] = {4800, 9600, 38400};
@@ -468,7 +510,7 @@ constexpr MeterCalPoint kFt891Swr[] = {{12, 100}, {39, 135}, {65, 150}, {89, 200
 // --- The profiles, in slot order ---------------------------------------------
 //
 // Free slots, and what they are kept for:
-//   19-20   Kenwood and Elecraft (TS-590, K3/K3S)
+//   20      Kenwood and Elecraft (TS-590, K3/K3S; 19 is the TS-2000)
 //   21-22   Xiegu and other compact radios (G90, X6200)
 //   23-24   experimental and protocol test profiles
 
@@ -557,6 +599,11 @@ constexpr RadioProfile kProfiles[] = {
      .link = {.port = RadioPort::CivJack, .baud = 19200, .bauds = kCivBauds, .civAddr = 0xB2},
      .caps = kIc7760Caps, .settings = kIc7760Settings, .rfPowerMaxWatts = 200,
      .swrScale = kIcomSwr},
+    {.slot = 19, .name = "Kenwood TS-2000", .vendor = VoiceVendor::Kenwood, .voiceDigits = "2000",
+     .model = RadioModel::Ts2000, .protocol = PROTO_KENWOOD_ASCII,
+     .link = {.port = RadioPort::Rs232, .baud = 9600, .bauds = kTs2000Bauds},
+     .caps = kTs2000Caps, .commands = &kTs2000Commands, .modes = &kTs480Modes, .settings = kTs2000Settings,
+     .smeterScale = kTs2000SMeter, .swrScale = kTs2000Swr},
 };
 
 constexpr size_t kProfileCount = sizeof(kProfiles) / sizeof(kProfiles[0]);
@@ -679,6 +726,7 @@ const char* radioModelName(RadioModel model) {
     case RadioModel::Ic705: return "IC-705";
     case RadioModel::Ic7760: return "IC-7760";
     case RadioModel::Ts480: return "TS-480";
+    case RadioModel::Ts2000: return "TS-2000";
     case RadioModel::Ft817: return "FT-817";
     case RadioModel::Ft818: return "FT-818";
     case RadioModel::Ft857: return "FT-857/897";
