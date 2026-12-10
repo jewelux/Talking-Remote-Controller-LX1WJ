@@ -357,6 +357,8 @@ struct SettingEncodings {
   uint16_t cwDelayStepMs = 0;
   // The receive filter commands (caps.getIfShift ... getRxCut).
   RxFilterEncoding rxFilter = RxFilterEncoding::None;
+  // A Kenwood's tone numbers in TN and CN (caps.getCtcss).
+  KenwoodToneTable kenwoodTone = KenwoodToneTable::None;
 };
 
 inline constexpr AsciiCommandSet kNoAsciiCommands{};

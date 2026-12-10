@@ -88,9 +88,10 @@ void speakRfPowerOf(int32_t value) { speakRfPower((uint16_t)value); }
 
 bool ctcssAvailable() { return isFt8x7() || currentProfile().caps.setCtcss; }
 
-// A Kenwood steps through its 38 tones only.
+// A Kenwood steps through the tones of its own table only.
 int32_t stepCtcss(int32_t tenths, int8_t dir) {
-  if (currentProtocolType() == PROTO_KENWOOD_ASCII) return kenwoodCtcssToneStep((uint16_t)tenths, dir);
+  const KenwoodToneTable table = currentProfile().settings.kenwoodTone;
+  if (table != KenwoodToneTable::None) return kenwoodCtcssToneStep(table, (uint16_t)tenths, dir);
   return yaesuCtcssToneStep((uint16_t)tenths, dir);
 }
 

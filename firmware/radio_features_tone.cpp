@@ -114,9 +114,11 @@ FeatureStatus ctcssToneSet(uint16_t tenths, uint16_t& tenthsOut) {
     return FeatureStatus::Unsupported;
   }
   if (!yaesuCtcssTenthsValid(tenths)) return FeatureStatus::Invalid;
-  // The Kenwood has the 38 EIA tones only.
+  // A Kenwood has the tones of its own table only.
   uint8_t number = 0;
-  if (pt == PROTO_KENWOOD_ASCII && !kenwoodCtcssToneNumber(tenths, number)) return FeatureStatus::Invalid;
+  if (pt == PROTO_KENWOOD_ASCII && !kenwoodCtcssToneNumber(sp.settings.kenwoodTone, tenths, number)) {
+    return FeatureStatus::Invalid;
+  }
   const bool ok = pt == PROTO_CIV ? civSetCtcssTenths(sp, tenths) : asciiSetCtcssTenths(sp, tenths);
   if (!ok) return failure(FeatureStatus::Failed);
   tenthsOut = tenths;

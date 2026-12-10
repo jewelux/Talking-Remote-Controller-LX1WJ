@@ -269,8 +269,8 @@ bool asciiSetRxLevel(const RadioProfile& sp, RxLevel level, uint16_t value) {
   return asciiQueryRxLevel(sp, level, readBack, kCatReplyTimeoutMs) && readBack == value;
 }
 
-// Kenwood TO, CT, DQ, TN, CN and OS (the TS-2000 PC control command table; Hamlib kenwood.c and
-// ts2000.c). TO is the tone (encode only) with its tone TN, CT the CTCSS (encode and decode) with
+// Kenwood TO, CT, DQ, TN, CN and OS (the TS-2000 PC control command table, the TS-480 PC command
+// reference and instruction manual; Hamlib kenwood.c and ts2000.c). The TS-480 has no DQ or OS. TO is the tone (encode only) with its tone TN, CT the CTCSS (encode and decode) with
 // its tone CN, DQ the DCS; the radio has one of them on at a time. HamTRC sets TN and CN to the same
 // tone, so either mode sends it. Read with a single digit (TO, CT, DQ, OS) or two (TN, CN).
 namespace {
@@ -287,16 +287,17 @@ bool kenwoodQueryOnOff(const char* cmd, const char* prefix, bool& onOut, uint32_
   return true;
 }
 
-// Codes as the Yaesu CT0: 0 off, 1 CTCSS (CT1), 2 tone (TO1), 3 DCS (DQ1). DQ is read last and
-// only counts where it answers.
-bool kenwoodQueryToneCode(uint8_t& codeOut, uint32_t timeoutMs) {
+// Codes as the Yaesu CT0: 0 off, 1 CTCSS (CT1), 2 tone (TO1), 3 DCS (DQ1, read on the TS-2000
+// only, when both are off).
+bool kenwoodQueryToneCode(const RadioProfile& sp, uint8_t& codeOut, uint32_t timeoutMs) {
   bool tone = false;
   bool ctcss = false;
   if (!kenwoodQueryOnOff("TO;", "TO", tone, timeoutMs) || !kenwoodQueryOnOff("CT;", "CT", ctcss, timeoutMs)) {
     return false;
   }
   bool dcs = false;
-  if (!ctcss && !tone && kenwoodQueryOnOff("DQ;", "DQ", dcs, timeoutMs) && dcs) {
+  if (!ctcss && !tone && sp.settings.kenwoodTone == KenwoodToneTable::Ts2000 &&
+      kenwoodQueryOnOff("DQ;", "DQ", dcs, timeoutMs) && dcs) {
     codeOut = 3;
     return true;
   }
@@ -309,7 +310,7 @@ bool kenwoodQueryToneCode(uint8_t& codeOut, uint32_t timeoutMs) {
 // CT0n, CN00nnn, OS0n (the FTDX10, FTDX101 and FT-891 CAT manuals, Hamlib newcat); the FTDX101
 // main band.
 bool asciiQueryToneCode(const RadioProfile& sp, uint8_t& codeOut, uint32_t timeoutMs) {
-  if (sp.protocol == PROTO_KENWOOD_ASCII && sp.caps.getTone) return kenwoodQueryToneCode(codeOut, timeoutMs);
+  if (sp.protocol == PROTO_KENWOOD_ASCII && sp.caps.getTone) return kenwoodQueryToneCode(sp, codeOut, timeoutMs);
   if (sp.protocol != PROTO_YAESU_FTDX_ASCII || !sp.caps.getTone) return false;
   AsciiReply line;
   if (!transactAsciiCommand("CT0;", line, "CT0", timeoutMs)) return false;
@@ -338,7 +339,7 @@ bool asciiQueryCtcssTenths(const RadioProfile& sp, uint16_t& tenthsOut, uint32_t
     if (!kenwoodQueryOnOff("TO;", "TO", tone, timeoutMs)) return false;
     uint16_t number = 0;
     return kenwoodQueryDigits(tone ? "TN;" : "CN;", tone ? "TN" : "CN", 2, number, timeoutMs) &&
-           number <= 255 && kenwoodCtcssToneAt((uint8_t)number, tenthsOut);
+           kenwoodCtcssToneAt(sp.settings.kenwoodTone, (uint8_t)number, tenthsOut);
   }
   if (sp.protocol != PROTO_YAESU_FTDX_ASCII || !sp.caps.getCtcss) return false;
   AsciiReply line;
@@ -350,7 +351,7 @@ bool asciiQueryCtcssTenths(const RadioProfile& sp, uint16_t& tenthsOut, uint32_t
 bool asciiSetCtcssTenths(const RadioProfile& sp, uint16_t tenths) {
   if (sp.protocol == PROTO_KENWOOD_ASCII) {
     uint8_t number = 0;
-    if (!sp.caps.setCtcss || !kenwoodCtcssToneNumber(tenths, number)) return false;
+    if (!sp.caps.setCtcss || !kenwoodCtcssToneNumber(sp.settings.kenwoodTone, tenths, number)) return false;
     char cmd[12];
     snprintf(cmd, sizeof(cmd), "TN%02u;CN%02u;", (unsigned)number, (unsigned)number);
     return asciiSendAndVerify(sp, cmd, asciiQueryCtcssTenths, tenths);

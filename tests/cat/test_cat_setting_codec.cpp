@@ -603,28 +603,48 @@ TEST(lock_digit_decodes_with_the_profile_off_digits) {
   CHECK(!asciiLockDigitDecode(';', "0", on));
 }
 
-// Kenwood TN and CN: the 38 EIA tones, 01 = 67.0 ... 08 = 88.5 ... 38 = 250.3 Hz (Hamlib
-// ts2000_ctcss_list); no 69.3 or 254.1, and 39 (1750 Hz) is not a CTCSS tone.
+// Kenwood TN and CN. TS-2000: the 38 EIA tones, 01 = 67.0 ... 08 = 88.5 ... 38 = 250.3 Hz (Hamlib
+// ts2000_ctcss_list), no 69.3 or 254.1. TS-480: 42 tones from 00, 01 = 69.3, 08 = 88.5, 33 = 206.5,
+// 41 = 254.1 (its instruction manual; Hamlib kenwood42_ctcss_list). The 1750 Hz burst is no CTCSS tone.
 TEST(kenwood_ctcss_tones) {
+  constexpr KenwoodToneTable ts2000 = KenwoodToneTable::Ts2000;
+  constexpr KenwoodToneTable ts480 = KenwoodToneTable::Ts480;
   uint8_t number = 0;
-  CHECK(kenwoodCtcssToneNumber(670, number) && number == 1);
-  CHECK(kenwoodCtcssToneNumber(719, number) && number == 2);
-  CHECK(kenwoodCtcssToneNumber(885, number) && number == 8);
-  CHECK(kenwoodCtcssToneNumber(1000, number) && number == 12);
-  CHECK(kenwoodCtcssToneNumber(2418, number) && number == 37);
-  CHECK(kenwoodCtcssToneNumber(2503, number) && number == 38);
-  CHECK(!kenwoodCtcssToneNumber(693, number));
-  CHECK(!kenwoodCtcssToneNumber(2541, number));
-  CHECK(!kenwoodCtcssToneNumber(17500, number));
+  CHECK(kenwoodCtcssToneNumber(ts2000, 670, number) && number == 1);
+  CHECK(kenwoodCtcssToneNumber(ts2000, 719, number) && number == 2);
+  CHECK(kenwoodCtcssToneNumber(ts2000, 885, number) && number == 8);
+  CHECK(kenwoodCtcssToneNumber(ts2000, 1000, number) && number == 12);
+  CHECK(kenwoodCtcssToneNumber(ts2000, 2418, number) && number == 37);
+  CHECK(kenwoodCtcssToneNumber(ts2000, 2503, number) && number == 38);
+  CHECK(!kenwoodCtcssToneNumber(ts2000, 693, number));
+  CHECK(!kenwoodCtcssToneNumber(ts2000, 2541, number));
+  CHECK(!kenwoodCtcssToneNumber(ts2000, 17500, number));
+  CHECK(kenwoodCtcssToneNumber(ts480, 670, number) && number == 0);
+  CHECK(kenwoodCtcssToneNumber(ts480, 693, number) && number == 1);
+  CHECK(kenwoodCtcssToneNumber(ts480, 885, number) && number == 8);
+  CHECK(kenwoodCtcssToneNumber(ts480, 2065, number) && number == 33);
+  CHECK(kenwoodCtcssToneNumber(ts480, 2291, number) && number == 37);
+  CHECK(kenwoodCtcssToneNumber(ts480, 2541, number) && number == 41);
+  CHECK(!kenwoodCtcssToneNumber(ts480, 1598, number));  // in Yaesu's 50, not the TS-480's 42
+  CHECK(!kenwoodCtcssToneNumber(KenwoodToneTable::None, 885, number));
   uint16_t tenths = 0;
-  CHECK(kenwoodCtcssToneAt(8, tenths) && tenths == 885);
-  CHECK(kenwoodCtcssToneAt(38, tenths) && tenths == 2503);
-  CHECK(!kenwoodCtcssToneAt(0, tenths));
-  CHECK(!kenwoodCtcssToneAt(39, tenths));
-  CHECK_EQ(kenwoodCtcssToneStep(670, 1), 719);  // skips 69.3
-  CHECK_EQ(kenwoodCtcssToneStep(693, 1), 719);  // from a tone it lacks
-  CHECK_EQ(kenwoodCtcssToneStep(719, -1), 670);
-  CHECK_EQ(kenwoodCtcssToneStep(670, -1), 670);  // kept at the ends
-  CHECK_EQ(kenwoodCtcssToneStep(2503, 1), 2503);
-  CHECK_EQ(kenwoodCtcssToneStep(1000, 0), 1000);
+  CHECK(kenwoodCtcssToneAt(ts2000, 8, tenths) && tenths == 885);
+  CHECK(kenwoodCtcssToneAt(ts2000, 38, tenths) && tenths == 2503);
+  CHECK(!kenwoodCtcssToneAt(ts2000, 0, tenths));
+  CHECK(!kenwoodCtcssToneAt(ts2000, 39, tenths));
+  CHECK(kenwoodCtcssToneAt(ts480, 0, tenths) && tenths == 670);
+  CHECK(kenwoodCtcssToneAt(ts480, 40, tenths) && tenths == 2503);
+  CHECK(kenwoodCtcssToneAt(ts480, 41, tenths) && tenths == 2541);
+  CHECK(!kenwoodCtcssToneAt(ts480, 42, tenths));  // TN 42 is 1750 Hz
+  CHECK(!kenwoodCtcssToneAt(KenwoodToneTable::None, 1, tenths));
+  CHECK_EQ(kenwoodCtcssToneStep(ts2000, 670, 1), 719);  // skips 69.3
+  CHECK_EQ(kenwoodCtcssToneStep(ts2000, 693, 1), 719);  // from a tone it lacks
+  CHECK_EQ(kenwoodCtcssToneStep(ts2000, 719, -1), 670);
+  CHECK_EQ(kenwoodCtcssToneStep(ts2000, 670, -1), 670);  // kept at the ends
+  CHECK_EQ(kenwoodCtcssToneStep(ts2000, 2503, 1), 2503);
+  CHECK_EQ(kenwoodCtcssToneStep(ts2000, 1000, 0), 1000);
+  CHECK_EQ(kenwoodCtcssToneStep(ts480, 670, 1), 693);
+  CHECK_EQ(kenwoodCtcssToneStep(ts480, 1567, 1), 1622);  // skips 159.8
+  CHECK_EQ(kenwoodCtcssToneStep(ts480, 2503, 1), 2541);
+  CHECK_EQ(kenwoodCtcssToneStep(KenwoodToneTable::None, 885, 1), 885);
 }

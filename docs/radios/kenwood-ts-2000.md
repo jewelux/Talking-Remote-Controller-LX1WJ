@@ -43,7 +43,7 @@ Tone squelch (Bank 6, `TONE`, `TONEDIR`, `CTCSS`, `RPT`), new for Kenwood:
 | encode only (TX) | `CT0;TO1;` |
 | tone off | `TO0;CT0;` |
 | read the mode | `TO;`, `CT;`, and `DQ;` when both are off (DCS on reads as DCS) |
-| CTCSS tone | `TNnn;CNnn;` alike, nn = 01..38 of the 38 EIA tones (01 = 67.0, 08 = 88.5, 38 = 250.3 Hz; no 69.3) |
+| CTCSS tone | `TNnn;CNnn;` alike, nn = 01..38 of the 38 EIA tones (01 = 67.0, 08 = 88.5, 38 = 250.3 Hz; no 69.3). The TS-480 uses the same commands with its own 42 tones from 00 (`KenwoodToneTable`) |
 | read the tone | `TN` while the tone (TO) is on, else `CN` |
 | repeater shift | `OS0` simplex, `OS1` plus, `OS2` minus; `OS3` (the radio's "=" shift) is not read |
 

@@ -431,19 +431,19 @@ TEST(nr_nb_level_caps) {
 }
 
 // Tone squelch and its CTCSS tone: the Icoms (16 42/43, 1B 00) and the Yaesu ASCII radios (CT0,
-// CN00) and the TS-2000 (TO, CT, TN, CN); the repeater shift on the IC-705 (0F), these Yaesus (OS0)
-// and the TS-2000 (OS). The FT-8x7 has its own.
+// CN00) and the TS-480 and TS-2000 (TO, CT, TN, CN); the repeater shift on the IC-705 (0F), these
+// Yaesus (OS0) and the TS-2000 (OS). The FT-8x7 has its own.
 TEST(tone_and_repeater_caps) {
-  const uint8_t tone[] = {1, 3, 17, 18, 11, 12, 13, 15, 19};
+  const uint8_t tone[] = {1, 3, 17, 18, 11, 12, 13, 15, 7, 19};
   for (uint8_t s : tone) {
     const RadioCapabilities& c = slot(s).caps;
     CHECK(c.getTone && c.setTone && c.getCtcss && c.setCtcss);
   }
   const uint8_t rpt[] = {17, 11, 12, 13, 15, 19};
   for (uint8_t s : rpt) CHECK(slot(s).caps.getRptShift && slot(s).caps.setRptShift);
-  const uint8_t noRpt[] = {1, 3, 18};
+  const uint8_t noRpt[] = {1, 3, 18, 7};
   for (uint8_t s : noRpt) CHECK(!slot(s).caps.getRptShift);
-  const uint8_t none[] = {2, 4, 5, 6, 7, 8, 9, 10, 14, 16};
+  const uint8_t none[] = {2, 4, 5, 6, 8, 9, 10, 14, 16};
   for (uint8_t s : none) CHECK(!slot(s).caps.getTone && !slot(s).caps.getCtcss && !slot(s).caps.getRptShift);
 }
 
@@ -514,10 +514,16 @@ TEST(ts2000_profile) {
   // GT is a time constant 000..020 on the TS-2000, not the TS-480's fast and slow.
   CHECK(!ts2000.caps.getAgc && !ts2000.caps.setAgc);
   CHECK(ts2000.settings.agc == AgcEncoding::None);
-  // Tone (TO, TN), CTCSS (CT, CN) and the shift (OS); not the TS-480 (no source checked yet).
+  // Tone (TO, TN), CTCSS (CT, CN) on its own tone table, and the shift (OS), which the TS-480 lacks.
   CHECK(ts2000.caps.getTone && ts2000.caps.setTone && ts2000.caps.getCtcss && ts2000.caps.setCtcss);
   CHECK(ts2000.caps.getRptShift && ts2000.caps.setRptShift && !ts2000.caps.setToneDecodeOnly);
-  CHECK(!slot(7).caps.getTone && !slot(7).caps.getCtcss);
+  CHECK(ts2000.settings.kenwoodTone == KenwoodToneTable::Ts2000);
+  CHECK(slot(7).caps.getTone && slot(7).caps.setCtcss && !slot(7).caps.getRptShift);
+  CHECK(slot(7).settings.kenwoodTone == KenwoodToneTable::Ts480);
+  for (size_t i = 0; i < profileCount(); ++i) {
+    const RadioProfile& p = profileAt(i);
+    if (p.protocol != PROTO_KENWOOD_ASCII) CHECK(p.settings.kenwoodTone == KenwoodToneTable::None);
+  }
   CHECK(ts2000.settings.rfGain == RfGainEncoding::KenwoodRg255);
   CHECK(ts2000.settings.rxFilter == RxFilterEncoding::KenwoodTs2000);
   CHECK(ts2000.settings.frontEnd == FrontEndEncoding::Kenwood);

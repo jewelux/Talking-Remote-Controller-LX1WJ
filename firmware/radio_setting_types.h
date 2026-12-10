@@ -40,6 +40,13 @@ enum class RxFilterEncoding : uint8_t {
   KenwoodTs2000, // the same commands, but the TS-2000's high cuts (1400..5000 Hz in SSB and FM)
 };
 
+// How a Kenwood numbers the CTCSS tones in TN and CN (cat_setting_codec.h kenwoodCtcssTone*).
+enum class KenwoodToneTable : uint8_t {
+  None,
+  Ts2000,  // 01..38, the 38 EIA tones 67.0..250.3 Hz (no 69.3); DQ reads a DCS set at the radio
+  Ts480,   // 00..41, 42 tones 67.0..254.1 Hz (with 69.3, 206.5, 229.1, 254.1); no DCS
+};
+
 // The repeater shift: simplex, or the TX frequency above or below.
 enum class RptShift : uint8_t { Simplex, Plus, Minus };
 

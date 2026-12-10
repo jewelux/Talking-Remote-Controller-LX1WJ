@@ -509,41 +509,72 @@ bool asciiLockDigitDecode(char digit, const char* offDigits, bool& onOut) {
 }
 
 namespace {
-constexpr uint16_t kKenwoodCtcssTenths[] = {
+
+// The TS-2000 PC control command table and Hamlib ts2000_ctcss_list: TN/CN 01..38.
+constexpr uint16_t kKenwoodTs2000Tenths[] = {
     670,  719,  744,  770,  797,  825,  854,  885,  915,  948,  974,  1000, 1035,
     1072, 1109, 1148, 1188, 1230, 1273, 1318, 1365, 1413, 1462, 1514, 1567, 1622,
     1679, 1738, 1799, 1862, 1928, 2035, 2107, 2181, 2257, 2336, 2418, 2503,
 };
-constexpr uint8_t kKenwoodCtcssCount = sizeof(kKenwoodCtcssTenths) / sizeof(kKenwoodCtcssTenths[0]);
+
+// The TS-480 instruction manual's tone and CTCSS tables (TN 00..42, CN 00..41; its PC command
+// reference gives the ranges) and Hamlib kenwood42_ctcss_list: 00..41.
+constexpr uint16_t kKenwoodTs480Tenths[] = {
+    670,  693,  719,  744,  770,  797,  825,  854,  885,  915,  948,  974,  1000, 1035,
+    1072, 1109, 1148, 1188, 1230, 1273, 1318, 1365, 1413, 1462, 1514, 1567, 1622, 1679,
+    1738, 1799, 1862, 1928, 2035, 2065, 2107, 2181, 2257, 2291, 2336, 2418, 2503, 2541,
+};
+
+struct ToneTable {
+  const uint16_t* tenths = nullptr;
+  uint8_t count = 0;
+  uint8_t firstNumber = 0;
+};
+
+ToneTable toneTableOf(KenwoodToneTable table) {
+  switch (table) {
+    case KenwoodToneTable::Ts2000:
+      return {kKenwoodTs2000Tenths, (uint8_t)(sizeof(kKenwoodTs2000Tenths) / sizeof(kKenwoodTs2000Tenths[0])), 1};
+    case KenwoodToneTable::Ts480:
+      return {kKenwoodTs480Tenths, (uint8_t)(sizeof(kKenwoodTs480Tenths) / sizeof(kKenwoodTs480Tenths[0])), 0};
+    case KenwoodToneTable::None: break;
+  }
+  return {};
+}
+
 }  // namespace
 
-bool kenwoodCtcssToneNumber(uint16_t tenths, uint8_t& numberOut) {
-  for (uint8_t i = 0; i < kKenwoodCtcssCount; ++i) {
-    if (kKenwoodCtcssTenths[i] != tenths) continue;
-    numberOut = (uint8_t)(i + 1);
+bool kenwoodCtcssToneNumber(KenwoodToneTable table, uint16_t tenths, uint8_t& numberOut) {
+  const ToneTable t = toneTableOf(table);
+  for (uint8_t i = 0; i < t.count; ++i) {
+    if (t.tenths[i] != tenths) continue;
+    numberOut = (uint8_t)(i + t.firstNumber);
     return true;
   }
   return false;
 }
 
-bool kenwoodCtcssToneAt(uint8_t number, uint16_t& tenthsOut) {
-  if (number < 1 || number > kKenwoodCtcssCount) return false;
-  tenthsOut = kKenwoodCtcssTenths[number - 1];
+bool kenwoodCtcssToneAt(KenwoodToneTable table, uint8_t number, uint16_t& tenthsOut) {
+  const ToneTable t = toneTableOf(table);
+  if (t.count == 0 || number < t.firstNumber || number - t.firstNumber >= t.count) return false;
+  tenthsOut = t.tenths[number - t.firstNumber];
   return true;
 }
 
-uint16_t kenwoodCtcssToneStep(uint16_t tenths, int8_t dir) {
+uint16_t kenwoodCtcssToneStep(KenwoodToneTable table, uint16_t tenths, int8_t dir) {
+  const ToneTable t = toneTableOf(table);
+  if (t.count == 0) return tenths;
   if (dir > 0) {
-    for (uint8_t i = 0; i < kKenwoodCtcssCount; ++i) {
-      if (kKenwoodCtcssTenths[i] > tenths) return kKenwoodCtcssTenths[i];
+    for (uint8_t i = 0; i < t.count; ++i) {
+      if (t.tenths[i] > tenths) return t.tenths[i];
     }
-    return kKenwoodCtcssTenths[kKenwoodCtcssCount - 1];
+    return t.tenths[t.count - 1];
   }
   if (dir < 0) {
-    for (uint8_t i = kKenwoodCtcssCount; i-- > 0;) {
-      if (kKenwoodCtcssTenths[i] < tenths) return kKenwoodCtcssTenths[i];
+    for (uint8_t i = t.count; i-- > 0;) {
+      if (t.tenths[i] < tenths) return t.tenths[i];
     }
-    return kKenwoodCtcssTenths[0];
+    return t.tenths[0];
   }
   return tenths;
 }
