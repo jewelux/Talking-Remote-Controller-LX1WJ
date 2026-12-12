@@ -42,11 +42,11 @@ Tone squelch (Bank 6, `TONE`, `TONEDIR`, `CTCSS`, `RPT`), new for Kenwood:
 |---|---|
 | CTCSS both ways (encode and decode) | `TO0;CT1;` |
 | encode only (TX) | `CT0;TO1;` |
-| tone off | `TO0;CT0;` |
+| tone off | `TO0;CT0;DQ0;` (`DQ0` for a DCS switched on at the radio) |
 | read the mode | `TO;`, `CT;`, and `DQ;` when both are off (DCS on reads as DCS) |
 | CTCSS tone | `TNnn;CNnn;` alike, nn = 01..38 of the 38 EIA tones (01 = 67.0, 08 = 88.5, 38 = 250.3 Hz; no 69.3). The TS-480 uses the same commands with its own 42 tones from 00 (`KenwoodToneTable`) |
 | read the tone | `TN` while the tone (TO) is on, else `CN` |
-| repeater shift | `OS0` simplex, `OS1` plus, `OS2` minus; `OS3` (the radio's "=" shift) is not read |
+| repeater shift | `OS0` simplex, `OS1` plus, `OS2` minus; `OS3` (the radio's "=" shift) is not read. The manual wants split off for `OS` |
 
 Also as the TS-480: frequency (`FA`), mode (`MD`, 1 LSB … 9 FSK-R, no DIGI), RF power `PC`
 5–100 W, NB, preamp `PA` and attenuator `RA` on/off, CW speed `KS` 10–60 WPM, break-in delay
@@ -54,7 +54,8 @@ Also as the TS-480: frequency (`FA`), mode (`MD`, 1 LSB … 9 FSK-R, no DIGI), R
 
 ## Not yet
 
-- **DCS** set and its code (`DQ`, `QC`): a DCS switched on at the radio is read, not set.
+- **DCS** on and its code (`DQ1`, `QC`): a DCS switched on at the radio is read, and tone off
+  switches it off.
 - The offset itself (`OF`) and the 1750 Hz burst (`TN39`).
 - **AGC**, until there is an encoding for the 000–020 time constant.
 - **Sub receiver** (VFO C, `FC`, `SM1` 0–15) and the satellite mode.
@@ -78,6 +79,7 @@ Also as the TS-480: frequency (`FA`), mode (`MD`, 1 LSB … 9 FSK-R, no DIGI), R
     0–3000 ms in 150 ms steps, taken over from the TS-480).
 12. Tone: in FM on 2 m, Bank 6 `2` long (CTCSS), `5` (encode only), `2` double (off); the radio's
     display or VS-3 shows TONE / CTCSS each time. Set 88.5 and 67.0 Hz, read them back, step
-    with `B`/`C` past 69.3 Hz. Does the tone apply to the main band or the TX band (CTRL)?
+    with `B`/`C` past 69.3 Hz. Switch DCS on at the radio: `2` short says DCS, `2` double
+    switches it off. Does the tone apply to the main band or the TX band (CTRL)?
 13. Repeater shift: off, minus, plus; is `OS3` ever answered on 70 cm?
 14. Does HamTRC disturb the VS-3 (both speak at once)?
