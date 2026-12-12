@@ -320,8 +320,8 @@ keyer type, pitch, weight. Bottom row: paddle reverse, RF power, break-in delay.
 | `0` short | tuner | tuner | tuner | not available | not available |
 | `0` long | tuner on/off | tuner on/off | tuner on/off | not available | not available |
 | `0` double | tune | tune | tune | not available | not available |
-| `1` short | not available | keyer | keyer (FTDX101, FT-891); TS-480, KX2: keyer speed | keyer | keyer |
-| `1` long | free | keyer on/off | keyer on/off; TS-480, KX2: keyer speed entry | keyer on/off (experimental) | keyer on/off (experimental) |
+| `1` short | not available | keyer | keyer (FTDX101, FT-891); TS-480, TS-2000, KX2: keyer speed | keyer | keyer |
+| `1` long | free | keyer on/off | keyer on/off; TS-480, TS-2000, KX2: keyer speed entry | keyer on/off (experimental) | keyer on/off (experimental) |
 | `1` double | free | keyer speed | keyer speed (FTDX101, FT-891) | keyer speed | keyer speed |
 | `1` short, then hold | free | keyer speed entry | keyer speed entry (FTDX101, FT-891) | keyer speed entry (experimental) | keyer speed entry (experimental) |
 | `2` short | break-in (IC-706: not available) | break-in | break-in (FTDX101, FT-891); Kenwood and Elecraft: not available | break-in | break-in |
