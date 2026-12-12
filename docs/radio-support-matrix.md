@@ -111,7 +111,7 @@ contour level and width and APF width (menu settings). None of this is tested on
 TSQL, `16 43`; Yaesu `CT0` 1) or encode only (Icom TONE, `16 42`; Yaesu `CT0` 2), and the tone
 (Icom `1B 00`, which a set also writes to the TSQL tone `1B 01`; Yaesu `CN00`, the 50-tone table of
 the CAT manuals). The FT-891 reads DCS too, but HamTRC sets CTCSS only. `RPT` sets the repeater
-shift on the IC-705 (`0F 10`–`12`) and the FTDX10, FTDX101 and FT-891 (`OS0`, FM only); the
+shift on the IC-705 and IC-7100 (`0F 10`–`12`) and the FTDX10, FTDX101 and FT-891 (`OS0`, FM only); the
 IC-7300 and IC-7760 have no CI-V command for it. Sources: the CI-V guides and CAT manuals, Hamlib.
 The offset itself is not set over CAT.
 
@@ -124,7 +124,7 @@ own 0–15 meter, from the undocumented `BD`.
 
 | Radio | `BK` | `KYR` | `CWSPEED` | `CWPITCH` | `CWDELAY` | Sources |
 |---|---|---|---|---|---|---|
-| IC-7300, IC-705, IC-7760 | off, semi, full | – | – | 300–900 Hz | – | CI-V guide, Hamlib |
+| IC-7300, IC-705, IC-7760, IC-7100 | off, semi, full | – | – | 300–900 Hz | – | CI-V guide, Hamlib |
 | FTDX10 | on/off | on/off | 4–60 WPM | 300–1050 Hz | 30–3000 ms (SD step) | CAT manual, Hamlib |
 | FTDX101D/MP | on/off | on/off | 4–60 WPM | 300–1050 Hz | – | CAT manual, Hamlib, flrig |
 | FT-891 | on/off | on/off | 4–60 WPM | 300–1050 Hz | 30–3000 ms | CAT manual, Hamlib |
@@ -163,8 +163,9 @@ speaks or sets the CI-V address. Bank 9 `1` double press (console `PROFILE RESET
 | 16 | Yaesu FT-847 | RS-232 | 4800 | 4800, 9600, 57600 |
 | 17 | Icom IC-705 | CI-V jack | 9600 | 4800, 9600, 19200, 38400, 57600, 115200 |
 | 18 | Icom IC-7760 | CI-V jack | 19200 | 4800, 9600, 19200, 38400, 57600, 115200 |
+| 25 | Icom IC-7100 | CI-V jack | 9600 | 4800, 9600, 19200, 38400, 57600, 115200 |
 
-The Icom CI-V jack itself goes up to 19200 baud on the IC-7300, IC-705 and IC-706; HamTRC
+The Icom CI-V jack itself goes up to 19200 baud on the IC-7300, IC-705, IC-706 and IC-7100; HamTRC
 still offers the faster rates on every CI-V profile.
 
 Frequency handling is common to all profiles: entry, announcement and display now work to 10 Hz
