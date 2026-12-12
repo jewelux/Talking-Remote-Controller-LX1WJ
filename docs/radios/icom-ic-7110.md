@@ -35,7 +35,7 @@ repeater shift (`0F 10..12`). The differences:
 
 | Function | IC-7110 |
 |---|---|
-| Attenuator | 20 dB (`11 20`) on HF, 50 and 70 MHz. On 144 and 430 MHz the radio has 10 dB (`11 10`), which HamTRC does not offer yet: ATT says "error" there |
+| Attenuator | 20 dB (`11 20`) on HF, 50 and 70 MHz. On 144 and 430 MHz the radio has 10 dB (`11 10`), which HamTRC does not offer yet: the ATT key (Bank 2 `9` long) says "error" there, also when the radio's 10 dB is on; `ATT OFF` on the console switches it off |
 | Preamp | off, P.AMP1, P.AMP2 (`16 02`); on 144 and 430 MHz only on/off |
 | `TRANSCEIVE` | menu item `1A 05 0136` |
 | `VOXDELAY` | menu item `1A 05 0425`, 0.0 to 2.0 s |
