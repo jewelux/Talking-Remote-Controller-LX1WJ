@@ -253,7 +253,8 @@ const char* asciiAttReadCommand(FrontEndEncoding encoding) {
 }
 
 // What follows PA or RA: Yaesu "0n"; Kenwood width digits, which the TS-480 follows with width
-// zeros.
+// zeros and the TS-2000 with the sub receiver's setting (its PC control command table). Hamlib
+// too reads the first value only.
 static bool frontEndDecode(FrontEndEncoding encoding, size_t width, const char* digits, uint8_t max,
                            uint8_t& out) {
   int value = 0;
@@ -263,7 +264,7 @@ static bool frontEndDecode(FrontEndEncoding encoding, size_t width, const char* 
     const int scale = width == 1 ? 10 : 100;
     int both = 0;
     if (!exactDigits(digits, width, value)) {
-      if (!exactDigits(digits, width * 2, both) || both % scale != 0) return false;
+      if (!exactDigits(digits, width * 2, both)) return false;
       value = both / scale;
     }
   } else {

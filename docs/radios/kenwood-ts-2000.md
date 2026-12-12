@@ -34,6 +34,7 @@ The TS-2000 speaks the TS-480's commands. The profile is the TS-480 entry with t
 | High cut `SH` (SSB, FM) | 1000–5000 Hz, 14 steps | 1400–5000 Hz, 12 steps |
 | Low cut `SL`, AM cuts | | as the TS-480 |
 | NR | off, NR1, NR2 | as the TS-480 (`RadioModel::Ts2000`) |
+| Preamp `PA`, attenuator `RA` answers | the setting, then zeros | the main receiver's setting, then the sub receiver's, which HamTRC ignores |
 
 Also as the TS-480: frequency (`FA`), mode (`MD`, 1 LSB … 9 FSK-R, no DIGI), RF power `PC`
 5–100 W, NB, preamp `PA` and attenuator `RA` on/off, CW speed `KS` 10–60 WPM, break-in delay
@@ -60,7 +61,7 @@ Also as the TS-480: frequency (`FA`), mode (`MD`, 1 LSB … 9 FSK-R, no DIGI), R
 5. SWR while transmitting into a dummy load; is the radio's meter on SWR afterwards (expected)?
 6. RF power read and set (5, 50, 100 W; AM stops at 25 W).
 7. NR: off → NR1 → NR2 → off. NB on/off.
-8. Preamp and attenuator on/off.
+8. Preamp and attenuator on/off, also with the sub receiver's own switched on.
 9. RF gain 0, 50 and 100 % (`RG000`, `RG128`, `RG255`).
 10. Low cut and high cut in SSB, FM and AM; compare with the radio's display or VS-3.
 11. CW speed and break-in delay; processor, mic gain, VOX, VOX gain, VOX delay (check `VD`

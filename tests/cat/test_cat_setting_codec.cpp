@@ -404,16 +404,22 @@ TEST(kenwood_pa_ra) {
   CHECK(asciiAttEncode(FrontEndEncoding::Kenwood, 1, 0, cmd, sizeof(cmd)));
   CHECK_EQ(cmd, "RA00;");
   uint8_t value = 9;
-  // KX2: PAn, RAnn. TS-480: PAn0, RAnn00.
+  // KX2: PAn, RAnn. TS-480: PAn0, RAnn00. TS-2000: PA and RA with the sub receiver's value second.
   CHECK(asciiPreampDecode(FrontEndEncoding::Kenwood, 1, "1;", value) && value == 1);
   CHECK(asciiPreampDecode(FrontEndEncoding::Kenwood, 1, "10;", value) && value == 1);
   CHECK(asciiPreampDecode(FrontEndEncoding::Kenwood, 1, "00;", value) && value == 0);
-  CHECK(!asciiPreampDecode(FrontEndEncoding::Kenwood, 1, "11;", value));
+  CHECK(asciiPreampDecode(FrontEndEncoding::Kenwood, 1, "01;", value) && value == 0);
+  CHECK(asciiPreampDecode(FrontEndEncoding::Kenwood, 1, "11;", value) && value == 1);
+  CHECK(!asciiPreampDecode(FrontEndEncoding::Kenwood, 1, "20;", value));
+  CHECK(!asciiPreampDecode(FrontEndEncoding::Kenwood, 1, "100;", value));
   CHECK(!asciiPreampDecode(FrontEndEncoding::Kenwood, 1, "2;", value));
   CHECK(asciiAttDecode(FrontEndEncoding::Kenwood, 1, "01;", value) && value == 1);
   CHECK(asciiAttDecode(FrontEndEncoding::Kenwood, 1, "0100;", value) && value == 1);
   CHECK(asciiAttDecode(FrontEndEncoding::Kenwood, 1, "0000", value) && value == 0);
-  CHECK(!asciiAttDecode(FrontEndEncoding::Kenwood, 1, "0101;", value));
+  CHECK(asciiAttDecode(FrontEndEncoding::Kenwood, 1, "0001;", value) && value == 0);
+  CHECK(asciiAttDecode(FrontEndEncoding::Kenwood, 1, "0101;", value) && value == 1);
+  CHECK(!asciiAttDecode(FrontEndEncoding::Kenwood, 1, "0200;", value));
+  CHECK(!asciiAttDecode(FrontEndEncoding::Kenwood, 1, "010;", value));
   CHECK(!asciiAttDecode(FrontEndEncoding::Kenwood, 1, "1;", value));
   CHECK(!asciiAttDecode(FrontEndEncoding::None, 1, "01;", value));
   CHECK(asciiPreampReadCommand(FrontEndEncoding::None) == nullptr);

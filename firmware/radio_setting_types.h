@@ -56,7 +56,8 @@ enum class AgcEncoding : uint8_t {
 enum class FrontEndEncoding : uint8_t {
   None,
   Yaesu,    // PA0n, RA0n (FTDX10/101, FT-891)
-  Kenwood,  // PAn, RAnn (TS-480, KX2); the TS-480 answers PAn0 and RAnn00
+  Kenwood,  // PAn, RAnn (TS-480, KX2); the TS-480 answers PAn0 and RAnn00,
+            // the TS-2000 the sub receiver's setting in place of the zeros
 };
 
 // How an ASCII radio's PC reads and sets the RF power. The Icoms all use 14 0A.
