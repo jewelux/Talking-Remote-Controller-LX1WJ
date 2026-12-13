@@ -35,6 +35,9 @@ Implemented and documented for the current field-test phase:
   hold opens its entry, and `B`/`C` then step it 5 %.
 - break-in and keyer (`BK? | BK OFF | ON | TOGGLE`, `KYR? | KYR OFF | ON | TOGGLE`, Bank 7 `2` and
   `1`): `BI` and `KR`, 0 off and 1 on, as the CAT manuals and Hamlib have them, read back.
+- TX monitor (`MONITOR? | MONITOR OFF | ON | TOGGLE`, `MONLEVEL <0..100>`, also `?` and
+  `STEP <+-n>`; Bank 4 `3`): `ML0` 000 off and 001 on, `ML1` the level, as the CAT manuals and
+  Hamlib have them, read back.
 - NR and NB levels (`NRLEVEL <1..15>`, `NBLEVEL <0..10>`, each also `?` and `STEP <+-n>`;
   Bank 2 `1` and `2` double press): `RL0` and `NL0`, read back.
 - tone squelch (`TONE? | TONE OFF | CTCSS`, `TONEDIR? | TONEDIR NEXT`, `CTCSS? | CTCSS <Hz>`):
@@ -93,7 +96,7 @@ Examples that should still be treated as later work:
 - memory and QMB handling
 - menu and service commands
 - the IF shift and the cut slopes on keys
-- detailed monitor and TX-audio controls
+- detailed TX-audio controls
 - broad meter-source and scope handling
 
 ## Companion Notes

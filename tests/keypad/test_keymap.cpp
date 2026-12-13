@@ -52,7 +52,7 @@ KeypadTraits traitsFor(uint16_t family) {
     add({S::NrLevel, S::NbLevel, S::Notch, S::AutoNotch, S::PbtInner, S::PbtOuter, S::FilterSlot, S::RxWidth, S::Agc,
          S::Preamp, S::Att});
   }
-  if (family == TS480) add({S::NrLevel, S::NbLevel, S::Agc, S::Preamp, S::Att, S::RxLowCut, S::RxHighCut});
+  if (family == TS480) add({S::NrLevel, S::NbLevel, S::AutoNotch, S::Agc, S::Preamp, S::Att, S::RxLowCut, S::RxHighCut});
   // RF gain over CAT: the Icoms but the IC-706 and G106, the TS-480 (and KX2), the Yaesu newcat radios.
   if (family == IC7300 || family == TS480 || family == FTDX10 || family == FT891) add({S::RfGain});
   if (family == FTDX10 || family == FT891) {
@@ -63,14 +63,14 @@ KeypadTraits traitsFor(uint16_t family) {
   if (family == FTDX10) add({S::RxWidth});
   if (family == FT817) add({S::Agc});
   if (family == FT857) add({S::NrLevel, S::NbLevel, S::RxLowCut, S::RxHighCut, S::BpfWidth, S::Narrow, S::Agc, S::Att});
-  if (family == IC7300 || family == TS480) add({S::Monitor, S::MonitorLevel});
+  if (family == IC7300 || family == TS480 || family == FTDX10 || family == FT891) add({S::Monitor, S::MonitorLevel});
   if (family == IC7300 || family == TS480 || family == FTDX10 || family == FT891 || family == FT857) {
     add({S::Proc, S::ProcLevel});
   }
   if (family != IC706 && family != FT8X7_OTHER) add({S::Vox, S::VoxGain, S::MicGain, S::VoxDelay});
   if (family == FT857) add({S::TxEq, S::TxLowCut, S::TxHighCut});
   // Bank 7.
-  if (family == IC7300) add({S::BreakIn, S::CwPitch});
+  if (family == IC7300) add({S::CwSpeed, S::BreakIn, S::CwPitch});
   if (family == TS480) add({S::CwSpeed, S::CwDelay});
   if (family == FTDX10 || family == FT891) add({S::Keyer, S::CwSpeed, S::BreakIn, S::CwPitch, S::CwDelay});
   if (family == FT817 || family == FT857) {

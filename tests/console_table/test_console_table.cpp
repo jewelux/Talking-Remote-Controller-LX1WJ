@@ -108,7 +108,8 @@ TEST(longer_patterns_win_within_a_scope) {
 TEST(a_radio_takes_over_its_own_patterns) {
   const RadioProfile& ftdx10 = profileOf(RadioModel::Ftdx10);
   CHECK(scopeFor("RIT STEP 10", ftdx10) == ConsoleScope::Ftdx10);
-  CHECK(scopeFor("MONITOR?", ftdx10) == ConsoleScope::Ftdx10);
+  CHECK(scopeFor("TRANSCEIVE?", ftdx10) == ConsoleScope::Ftdx10);
+  CHECK(scopeFor("MONITOR?", ftdx10) == ConsoleScope::Any);
   const RadioProfile& ft857 = profileOf(RadioModel::Ft857);
   CHECK(scopeFor("VFO A", ft857) == ConsoleScope::Ft8x7);
   CHECK(scopeFor("RXTX?", ft857) == ConsoleScope::Ft857);

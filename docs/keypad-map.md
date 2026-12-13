@@ -39,7 +39,7 @@ back to its starting focus.
 | 1 | `6` RF power, `9` mode | none |
 | 2 | `0` contour frequency, `1` NR level, `2` NB level, `3` notch frequency (Icom: notch width), `4` low cut or PBT inner, `5` filter width, CW filter width or filter, `6` high cut or PBT outer, `7` AGC, or the RF gain after a double press or a short press then hold (FT-8x7: AGC only), `8` preamp, `9` attenuator | none |
 | 3 | none yet | none |
-| 4 | `1` processor level, `2` VOX gain, `3` monitor level (Icom, Kenwood), `5` TX equalizer, `7` mic gain, `8` RF power, `9` VOX delay | none |
+| 4 | `1` processor level, `2` VOX gain, `3` monitor level (Icom, Kenwood, FTDX10, FTDX101, FT-891), `5` TX equalizer, `7` mic gain, `8` RF power, `9` VOX delay | none |
 | 5 | `1`-`5` RIT offset | RIT offset |
 | 6 | `3` CTCSS tone, `4` DCS code (FT-8x7) | none |
 | 7 | `1` keyer speed, `2` QSK time (FT-857/897) or break-in (Icom), `3` sidetone, `5` pitch, `6` weight or APF offset, `8` RF power, `9` break-in delay | none |
@@ -124,8 +124,8 @@ row: AGC, preamp, attenuator.
 | `2` long | noise blanker on/off | noise blanker on/off | noise blanker on/off | noise blanker on/off (experimental) | noise blanker on/off (experimental) |
 | `2` double | NB level | NB level | NB level; KX2, KX3: free | free | NB level |
 | `2` short, then hold | NB level entry | NB level entry | NB level entry; KX2, KX3: free | free | NB level entry (experimental) |
-| `3` short | auto notch (IC-706: not available) | auto notch | auto notch (FTDX101, FT-891, TS-2000); TS-480, KX2, KX3: not available | not available | auto notch |
-| `3` long | auto notch on/off (IC-706: free) | auto notch on/off | auto notch on/off | not available | auto notch on/off (experimental) |
+| `3` short | auto notch (IC-706: not available) | auto notch | auto notch (FTDX101, FT-891, TS-480, TS-2000); KX2, KX3: not available | not available | auto notch |
+| `3` long | auto notch on/off (IC-706: free) | auto notch on/off | auto notch on/off; TS-480 off, 1, 2 | not available | auto notch on/off (experimental) |
 | `3` double | notch (IC-706: free) | notch | notch (FTDX101, FT-891) | free | free |
 | `3` short, then hold | notch off, narrow, mid, wide (IC-706: free) | notch on/off | notch on/off (FTDX101, FT-891) | free | free |
 | `4` short | PBT inner | low cut | low cut (FTDX101, FT-891, TS-480, TS-2000); KX2, KX3: not available | not available | low cut |
@@ -237,10 +237,10 @@ equalizer, high side. Bottom row: mic gain, RF power, VOX delay.
 | `2` long | VOX on/off | VOX on/off | VOX on/off | VOX on/off (experimental) | VOX on/off (experimental) |
 | `2` double | VOX gain | VOX gain | VOX gain | VOX gain | VOX gain |
 | `2` short, then hold | VOX gain entry | VOX gain entry | VOX gain entry | VOX gain entry (experimental) | VOX gain entry (experimental) |
-| `3` short | monitor (IC-706: not available) | not available | monitor (TS-480, TS-2000); others: not available | not available | not available |
-| `3` long | monitor on/off | free | monitor on/off (TS-480, TS-2000) | free | free |
-| `3` double | monitor level | free | monitor level (TS-480, TS-2000) | free | free |
-| `3` short, then hold | monitor level entry | free | monitor level entry (TS-480, TS-2000) | free | free |
+| `3` short | monitor (IC-706: not available) | monitor | monitor (FTDX101, FT-891, TS-480, TS-2000); others: not available | not available | not available |
+| `3` long | monitor on/off | monitor on/off | monitor on/off | free | free |
+| `3` double | monitor level | monitor level | monitor level | free | free |
+| `3` short, then hold | monitor level entry | monitor level entry | monitor level entry | free | free |
 | `4` short | not available | not available | not available | not available | TX low cut (the equalizer's HPF) |
 | `4` long | free | free | free | free | TX low cut on/off (experimental) |
 | `5` short | not available | not available | not available | not available | TX equalizer |
@@ -326,8 +326,8 @@ keyer type, pitch, weight. Bottom row: paddle reverse, RF power, break-in delay.
 | `0` short | tuner | tuner | tuner | not available | not available |
 | `0` long | tuner on/off | tuner on/off | tuner on/off | not available | not available |
 | `0` double | tune | tune | tune | not available | not available |
-| `1` short | not available | keyer | keyer (FTDX101, FT-891); TS-480, TS-2000, KX2: keyer speed | keyer | keyer |
-| `1` long | free | keyer on/off | keyer on/off; TS-480, TS-2000, KX2: keyer speed entry | keyer on/off (experimental) | keyer on/off (experimental) |
+| `1` short | keyer speed (IC-706: not available) | keyer | keyer (FTDX101, FT-891); TS-480, TS-2000, KX2: keyer speed | keyer | keyer |
+| `1` long | keyer speed entry | keyer on/off | keyer on/off; TS-480, TS-2000, KX2: keyer speed entry | keyer on/off (experimental) | keyer on/off (experimental) |
 | `1` double | free | keyer speed | keyer speed (FTDX101, FT-891) | keyer speed | keyer speed |
 | `1` short, then hold | free | keyer speed entry | keyer speed entry (FTDX101, FT-891) | keyer speed entry (experimental) | keyer speed entry (experimental) |
 | `2` short | break-in (IC-706: not available) | break-in | break-in (FTDX101, FT-891); Kenwood and Elecraft: not available | break-in | break-in |

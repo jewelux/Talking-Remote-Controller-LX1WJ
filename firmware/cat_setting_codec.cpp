@@ -450,6 +450,19 @@ uint16_t civCwPitchHzToRaw(uint16_t hz) {
   return (uint16_t)(((hz - 300) * 255U + 300U) / 600U);
 }
 
+uint16_t civCwSpeedRawToWpm(uint16_t raw) {
+  if (raw > 255) raw = 255;
+  return (uint16_t)(kCivCwSpeedMinWpm + (raw + 5U) * (kCivCwSpeedMaxWpm - kCivCwSpeedMinWpm) / 255U);
+}
+
+uint16_t civCwSpeedWpmToRaw(uint16_t wpm) {
+  constexpr uint32_t kSpan = kCivCwSpeedMaxWpm - kCivCwSpeedMinWpm;
+  if (wpm < kCivCwSpeedMinWpm) wpm = kCivCwSpeedMinWpm;
+  if (wpm > kCivCwSpeedMaxWpm) wpm = kCivCwSpeedMaxWpm;
+  // Rounded up, so it never falls short of the speed.
+  return (uint16_t)(((wpm - kCivCwSpeedMinWpm) * 255U + kSpan - 1) / kSpan);
+}
+
 bool yaesuKpDecode(const char* digits, uint16_t& hzOut) {
   int value = 0;
   if (!exactDigits(digits, 2, value) || value > 75) return false;

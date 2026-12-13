@@ -248,12 +248,20 @@ void speakRptShift(RptShift shift) {
   speakToken(shift == RptShift::Plus ? "plus" : shift == RptShift::Minus ? "minus" : "off");
 }
 
-String autoNotchText(bool on) {
-  return on ? "ANOTCH ON" : "ANOTCH OFF";
+String autoNotchText(const AutoNotchState& state) {
+  if (!state.on) return "ANOTCH OFF";
+  if (state.level > 0) return String("ANOTCH ") + String((int)state.level);
+  return "ANOTCH ON";
 }
 
-void speakAutoNotch(bool on) {
-  speakTokenState("auto notch", on);
+void speakAutoNotch(const AutoNotchState& state) {
+  if (!g_speechEnabled) return;
+  if (state.level == 0) {
+    speakTokenState("auto notch", state.on);
+    return;
+  }
+  speakLabel("auto notch");
+  playDigit(state.level);
 }
 
 String attText(const AttState& state) {

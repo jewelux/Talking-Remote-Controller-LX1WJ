@@ -59,9 +59,9 @@ const char* rxFilterSwitchName(RxFilterSwitch sw);
 String rxFilterSwitchText(RxFilterSwitch sw, bool on);
 void speakRxFilterSwitch(RxFilterSwitch sw, bool on);
 
-// "ANOTCH ON"; "auto notch on".
-String autoNotchText(bool on);
-void speakAutoNotch(bool on);
+// "ANOTCH ON", "ANOTCH OFF"; "ANOTCH 1", "ANOTCH 2" on the TS-480; "auto notch on", "auto notch 1".
+String autoNotchText(const AutoNotchState& state);
+void speakAutoNotch(const AutoNotchState& state);
 
 // "ATT OFF", "ATT ON", or with its dB: "ATT 12 DB"; "attenuator 12".
 String attText(const AttState& state);

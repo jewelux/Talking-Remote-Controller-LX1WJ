@@ -527,6 +527,35 @@ TEST(civ_cw_pitch_is_linear_300_to_900) {
   for (uint16_t hz = 300; hz <= 900; hz += 5) CHECK_EQ(civCwPitchRawToHz(civCwPitchHzToRaw(hz)), hz);
 }
 
+TEST(civ_cw_speed_is_linear_6_to_48) {
+  CHECK_EQ(civCwSpeedRawToWpm(0), 6);
+  CHECK_EQ(civCwSpeedRawToWpm(255), 48);
+  CHECK_EQ(civCwSpeedRawToWpm(300), 48);
+  CHECK_EQ(civCwSpeedWpmToRaw(6), 0);
+  CHECK_EQ(civCwSpeedWpmToRaw(20), 85);
+  CHECK_EQ(civCwSpeedWpmToRaw(48), 255);
+  CHECK_EQ(civCwSpeedWpmToRaw(5), 0);
+  CHECK_EQ(civCwSpeedWpmToRaw(60), 255);
+  for (uint16_t wpm = 6; wpm <= 48; ++wpm) CHECK_EQ(civCwSpeedRawToWpm(civCwSpeedWpmToRaw(wpm)), wpm);
+}
+
+// The raw value where each speed starts, 6..48 WPM: Hamlib's cw_lookup (icom.c).
+TEST(civ_cw_speed_matches_hamlib) {
+  const uint16_t kStart[] = {0,   7,   12,  19,  25,  31,  37,  43,  49,  55,  61,  67,  73,  79,  84,
+                             91,  97,  103, 108, 114, 121, 128, 134, 140, 144, 151, 156, 164, 169, 175,
+                             182, 188, 192, 199, 203, 211, 215, 224, 229, 234, 239, 244, 250};
+  constexpr size_t kCount = sizeof(kStart) / sizeof(kStart[0]);
+  CHECK_EQ(kCount, 43u);
+  for (size_t i = 0; i < kCount; ++i) {
+    const uint16_t wpm = (uint16_t)(6 + i);
+    CHECK_EQ(civCwSpeedRawToWpm(kStart[i]), wpm);
+    // What HamTRC sends lies within the speed's own range.
+    const uint16_t raw = civCwSpeedWpmToRaw(wpm);
+    CHECK(raw >= kStart[i]);
+    if (i + 1 < kCount) CHECK(raw < kStart[i + 1]);
+  }
+}
+
 TEST(yaesu_kp_pitch) {
   uint16_t hz = 0;
   CHECK(yaesuKpDecode("00;", hz) && hz == 300);

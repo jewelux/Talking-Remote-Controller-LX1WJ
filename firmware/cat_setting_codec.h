@@ -126,6 +126,13 @@ bool asciiOnOffDigitDecode(const char* digits, bool& onOut);
 // to 5. The raw value of hz, kept within 300..900.
 uint16_t civCwPitchRawToHz(uint16_t raw);
 uint16_t civCwPitchHzToRaw(uint16_t hz);
+// Icom 14 0C, the keyer speed: 0..255 = 6..48 WPM, linear. The radio goes to a speed up to 5 raw
+// below its linear value (Hamlib's cw_lookup table, which decode gives at every point). Encode
+// keeps the WPM within the range.
+inline constexpr uint16_t kCivCwSpeedMinWpm = 6;
+inline constexpr uint16_t kCivCwSpeedMaxWpm = 48;
+uint16_t civCwSpeedRawToWpm(uint16_t raw);
+uint16_t civCwSpeedWpmToRaw(uint16_t wpm);
 // Yaesu KP: 00..75 = 300..1050 Hz in 10 Hz steps. Decode takes the two digits after "KP"; encode
 // the nearest step, kept within the range.
 bool yaesuKpDecode(const char* digits, uint16_t& hzOut);

@@ -750,16 +750,6 @@ static bool cmdYaesuAsciiBlockedFilwidth(const ConsoleInput&) {
   return true;
 }
 
-static bool cmdFtdx10BlockedMonitor(const ConsoleInput&) {
-  reportNotAvailable("MONITOR -> hidden on FTDX10 (no clean Yaesu path here)");
-  return true;
-}
-
-static bool cmdFtdx10BlockedMonlevel(const ConsoleInput&) {
-  reportNotAvailable("MONLEVEL -> hidden on FTDX10 (no clean Yaesu path here)");
-  return true;
-}
-
 static bool cmdFtdx10BlockedTransceive(const ConsoleInput&) {
   reportNotAvailable("TRANSCEIVE -> hidden on FTDX10 (no clean Yaesu path here)");
   return true;
@@ -859,7 +849,11 @@ static void printAgcHelp() {
 // PREAMP and ATT over CAT, with the radio's levels and steps, and the auto notch.
 static void printFrontEndHelp() {
   const RadioCapabilities& caps = currentProfile().caps;
-  if (caps.getAutoNotch) helpLine(caps.setAutoNotch ? "ANOTCH? | ANOTCH OFF | ON | TOGGLE  (auto notch)" : "ANOTCH?  (auto notch)");
+  if (caps.getAutoNotch) {
+    helpLine(!caps.setAutoNotch        ? "ANOTCH?  (auto notch)"
+             : autoNotchLevelCount() ? "ANOTCH? | ANOTCH OFF | ON | 1 | 2 | TOGGLE  (auto notch)"
+                                     : "ANOTCH? | ANOTCH OFF | ON | TOGGLE  (auto notch)");
+  }
   const uint8_t levels = preampLevels();
   if (levels) {
     const bool set = currentProfile().caps.setPreamp;
@@ -1184,6 +1178,7 @@ void printHelp(const String& topicArg) {
   } else {
     helpHeading(HELP_RADIO, "FTDX10:");
     helpLine("LOCK? | LOCK OFF | ON | TOGGLE");
+    helpLine("MONITOR? | MONITOR OFF | ON | TOGGLE");
     helpLine("NB? | NB OFF | ON | TOGGLE");
     helpLine("NOTCH? | NOTCH OFF | ON | TOGGLE");
     helpLine("NR? | NR OFF | ON | TOGGLE");
@@ -1959,17 +1954,23 @@ static bool handleConsoleAgc(const String& upper) {
 }
 
 // ATT? | ATT OFF | ON | <dB>, ON the first step, <dB> one of the radio's steps; PREAMP? |
-// PREAMP OFF | ON | <level>, ON level 1; ANOTCH? | ANOTCH OFF | ON | TOGGLE.
+// PREAMP OFF | ON | <level>, ON level 1; ANOTCH? | ANOTCH OFF | ON | TOGGLE, on the TS-480 also
+// ANOTCH 0 | 1 | 2, ON its 1.
 static bool handleConsoleFrontEnd(const String& upper) {
   AttState state;
-  bool on = false;
+  AutoNotchState notch;
   uint8_t level = 0;
   if (upper == "ATT?") return replyFeature(attQuery(state), "ATT?", state, attText, speakAtt);
-  if (upper == "ANOTCH?") return replyFeature(autoNotchQuery(on), "ANOTCH?", on, autoNotchText, speakAutoNotch);
-  if (upper == "ANOTCH ON" || upper == "ANOTCH OFF" || upper == "ANOTCH TOGGLE") {
-    on = upper == "ANOTCH ON";
-    const FeatureStatus status = upper == "ANOTCH TOGGLE" ? autoNotchToggle(on) : autoNotchSet(on);
-    return replyFeature(status, "ANOTCH", on, autoNotchText, speakAutoNotch);
+  if (upper == "ANOTCH?") return replyFeature(autoNotchQuery(notch), "ANOTCH?", notch, autoNotchText, speakAutoNotch);
+  if (upper.startsWith("ANOTCH ")) {
+    String arg = upper.substring(7);
+    arg.trim();
+    FeatureStatus status = FeatureStatus::Invalid;
+    if (arg == "TOGGLE") status = autoNotchToggle(notch);
+    else if (arg == "ON" || arg == "OFF") status = autoNotchSet(arg == "ON", notch);
+    else if (arg.length() == 1 && isDigit(arg[0])) status = autoNotchSetLevel((uint8_t)(arg[0] - '0'), notch);
+    else return false;
+    return replyFeature(status, "ANOTCH", notch, autoNotchText, speakAutoNotch);
   }
   if (upper == "PREAMP?") return replyFeature(preampQuery(level), "PREAMP?", level, preampText, speakPreamp);
   if (upper.startsWith("ATT ")) {

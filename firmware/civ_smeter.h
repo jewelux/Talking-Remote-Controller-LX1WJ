@@ -7,7 +7,7 @@
 // IC-7760 CI-V references and Hamlib's str_cal for these radios:
 //   0 = S0, 120 = S9, 241 = S9+60 dB.
 // Below S9 the scale is linear in S units (120 / 9 per unit); above S9 it is linear in dB
-// (121 / 60 per dB). The IC-706 is assumed to use the same scale; not yet checked on a radio.
+// (121 / 60 per dB). The IC-706 has its own scale, in its profile (RadioProfile::smeterScale).
 
 #include <stdint.h>
 

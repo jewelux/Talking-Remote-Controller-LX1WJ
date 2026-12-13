@@ -143,34 +143,71 @@ FeatureStatus steppedLevelStep(RxLevel level, int delta, uint16_t& valueOut) {
 
 // ---- Auto notch ----
 
-FeatureStatus autoNotchQuery(bool& on) {
+uint8_t autoNotchLevelCount() {
+  const RadioProfile& sp = currentProfile();
+  if (!sp.caps.getAutoNotch || !isAsciiProtocol(currentProtocolType())) return 0;
+  const uint8_t levels = asciiAutoNotchLevels(sp);
+  return levels > 1 ? levels : 0;
+}
+
+// The radio's value: 0 off, 1 on or the first auto notch, 2 the second.
+static AutoNotchState autoNotchState(uint8_t value) {
+  return {value != 0, autoNotchLevelCount() ? value : (uint8_t)0};
+}
+
+static FeatureStatus autoNotchRead(uint8_t& value) {
   const RadioProfile& sp = currentProfile();
   if (!sp.caps.getAutoNotch) return FeatureStatus::Unsupported;
   bool ok = false;
-  if (currentProtocolType() == PROTO_CIV) ok = civQueryAutoNotch(sp, on, kCatReplyTimeoutMs);
-  else if (isAsciiProtocol(currentProtocolType())) ok = asciiQueryAutoNotch(sp, on, kCatReplyTimeoutMs);
-  else return FeatureStatus::Unsupported;
+  if (currentProtocolType() == PROTO_CIV) {
+    bool on = false;
+    ok = civQueryAutoNotch(sp, on, kCatReplyTimeoutMs);
+    value = on ? 1 : 0;
+  } else if (isAsciiProtocol(currentProtocolType())) {
+    ok = asciiQueryAutoNotch(sp, value, kCatReplyTimeoutMs);
+  } else {
+    return FeatureStatus::Unsupported;
+  }
   return ok ? FeatureStatus::Ok : failure(FeatureStatus::NoReply);
 }
 
-FeatureStatus autoNotchSet(bool on) {
+static FeatureStatus autoNotchWrite(uint8_t value, AutoNotchState& out) {
   const RadioProfile& sp = currentProfile();
   if (!sp.caps.getAutoNotch || !sp.caps.setAutoNotch) return FeatureStatus::Unsupported;
   bool ok = false;
-  if (currentProtocolType() == PROTO_CIV) ok = civSetAutoNotch(sp, on);
-  else if (isAsciiProtocol(currentProtocolType())) ok = asciiSetAutoNotch(sp, on);
+  if (currentProtocolType() == PROTO_CIV) ok = civSetAutoNotch(sp, value != 0);
+  else if (isAsciiProtocol(currentProtocolType())) ok = asciiSetAutoNotch(sp, value);
   else return FeatureStatus::Unsupported;
-  return ok ? FeatureStatus::Ok : failure(FeatureStatus::Failed);
+  if (!ok) return failure(FeatureStatus::Failed);
+  out = autoNotchState(value);
+  return FeatureStatus::Ok;
 }
 
-FeatureStatus autoNotchToggle(bool& on) {
+FeatureStatus autoNotchQuery(AutoNotchState& out) {
+  uint8_t value = 0;
+  const FeatureStatus status = autoNotchRead(value);
+  if (status == FeatureStatus::Ok) out = autoNotchState(value);
+  return status;
+}
+
+FeatureStatus autoNotchSet(bool on, AutoNotchState& out) {
+  return autoNotchWrite(on ? 1 : 0, out);
+}
+
+FeatureStatus autoNotchSetLevel(uint8_t level, AutoNotchState& out) {
+  const uint8_t levels = autoNotchLevelCount();
+  if (!levels) return FeatureStatus::Unsupported;
+  if (level > levels) return FeatureStatus::Invalid;
+  return autoNotchWrite(level, out);
+}
+
+FeatureStatus autoNotchToggle(AutoNotchState& out) {
   if (!currentProfile().caps.setAutoNotch) return FeatureStatus::Unsupported;
-  bool now = false;
-  const FeatureStatus status = autoNotchQuery(now);
+  uint8_t value = 0;
+  const FeatureStatus status = autoNotchRead(value);
   if (status != FeatureStatus::Ok) return status;
-  const FeatureStatus set = autoNotchSet(!now);
-  if (set == FeatureStatus::Ok) on = !now;
-  return set;
+  const uint8_t last = autoNotchLevelCount() ? autoNotchLevelCount() : 1;
+  return autoNotchWrite(value >= last ? 0 : value + 1, out);
 }
 
 // ---- Attenuator ----

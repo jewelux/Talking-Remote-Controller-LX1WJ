@@ -29,9 +29,13 @@ bool asciiSetRfPowerWatts(const RadioProfile& sp, uint16_t watts);
 // or off; the sets are read back.
 bool asciiQueryBreakIn(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs);
 bool asciiSetBreakIn(const RadioProfile& sp, bool on);
+// Yaesu ML0, the TX monitor on or off (caps.getMonitor, setMonitor); the set is read back. The
+// Kenwoods have one setting for it and its level (protocol_ops_kenwood.h).
+bool asciiQueryMonitorEnabled(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs);
+bool asciiSetMonitorEnabled(const RadioProfile& sp, bool on);
 // The NR level (Yaesu RL0 1..15, Kenwood RL 0..9) and the NB level (Yaesu NL0 0..10, Kenwood NL
-// 1..10), caps.getNrLevel, setNrLevel, getNbLevel, setNbLevel, and the Kenwood TX monitor (ML, 0 off,
-// 1..9), caps.getMonitorLevel, setMonitorLevel; the set is read back.
+// 1..10), caps.getNrLevel, setNrLevel, getNbLevel, setNbLevel, and the TX monitor level (Yaesu ML1
+// 0..100, Kenwood ML 0 off, 1..9), caps.getMonitorLevel, setMonitorLevel; the set is read back.
 // The range to read a level, or with set to set it; false where the radio cannot.
 bool asciiRxLevelRange(const RadioProfile& sp, RxLevel level, bool set, uint16_t& minOut, uint16_t& maxOut);
 bool asciiQueryRxLevel(const RadioProfile& sp, RxLevel level, uint16_t& valueOut, uint32_t timeoutMs);
@@ -47,9 +51,12 @@ bool asciiQueryCtcssTenths(const RadioProfile& sp, uint16_t& tenthsOut, uint32_t
 bool asciiSetCtcssTenths(const RadioProfile& sp, uint16_t tenths);
 bool asciiQueryRptShift(const RadioProfile& sp, RptShift& out, uint32_t timeoutMs);
 bool asciiSetRptShift(const RadioProfile& sp, RptShift shift);
-// Yaesu BC0 and TS-2000 NT, the auto notch (caps.getAutoNotch, setAutoNotch); the set is read back.
-bool asciiQueryAutoNotch(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs);
-bool asciiSetAutoNotch(const RadioProfile& sp, bool on);
+// The auto notch, the profile's commands->autoNotchGet (Yaesu BC0, TS-480 BC, TS-2000 NT; caps.getAutoNotch,
+// setAutoNotch): 0 off, 1 on, and 2 the second one where the radio has it (asciiAutoNotchLevels: 1 or
+// 2). The set is read back.
+uint8_t asciiAutoNotchLevels(const RadioProfile& sp);
+bool asciiQueryAutoNotch(const RadioProfile& sp, uint8_t& levelOut, uint32_t timeoutMs);
+bool asciiSetAutoNotch(const RadioProfile& sp, uint8_t level);
 bool asciiQueryKeyer(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs);
 bool asciiSetKeyer(const RadioProfile& sp, bool on);
 // The CW keyer speed (KS, WPM), pitch (Yaesu KP, Hz) and break-in delay (SD, ms) by the

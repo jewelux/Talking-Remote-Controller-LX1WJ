@@ -283,8 +283,11 @@ FeatureStatus cwLevelQuery(CwLevel level, uint16_t& valueOut) {
   }
   bool ok = false;
   if (currentProtocolType() == PROTO_CIV) {
-    if (level != CwLevel::Pitch) return FeatureStatus::Unsupported;
-    ok = civQueryCwPitchHz(sp, valueOut, kCatReplyTimeoutMs);
+    switch (level) {
+      case CwLevel::Speed: ok = civQueryCwSpeedWpm(sp, valueOut, kCatReplyTimeoutMs); break;
+      case CwLevel::Pitch: ok = civQueryCwPitchHz(sp, valueOut, kCatReplyTimeoutMs); break;
+      case CwLevel::Delay: return FeatureStatus::Unsupported;
+    }
   } else if (isAsciiRadio()) {
     switch (level) {
       case CwLevel::Speed: ok = asciiQueryCwSpeed(sp, valueOut, kCatReplyTimeoutMs); break;
@@ -300,7 +303,7 @@ FeatureStatus cwLevelQuery(CwLevel level, uint16_t& valueOut) {
 bool cwLevelSupported(CwLevel level) {
   if (!cwCanGet(level, currentProfile().caps)) return false;
   if (isFt8x7()) return ft8x7SettingAvailable(ft8x7CwSetting(level));
-  if (currentProtocolType() == PROTO_CIV) return level == CwLevel::Pitch;
+  if (currentProtocolType() == PROTO_CIV) return level != CwLevel::Delay;
   return isAsciiRadio();
 }
 
@@ -310,9 +313,9 @@ static bool cwLevelRange(CwLevel level, uint16_t& minOut, uint16_t& maxOut, cons
   if (!cwCanSetCap(level, caps)) return false;
   const SettingEncodings& enc = currentProfile().settings;
   if (currentProtocolType() == PROTO_CIV) {
-    if (level != CwLevel::Pitch) return false;
-    minOut = 300;
-    maxOut = 900;
+    if (level == CwLevel::Delay) return false;
+    minOut = level == CwLevel::Speed ? kCivCwSpeedMinWpm : 300;
+    maxOut = level == CwLevel::Speed ? kCivCwSpeedMaxWpm : 900;
     return true;
   }
   if (!isAsciiRadio()) return false;
@@ -377,7 +380,7 @@ FeatureStatus cwLevelSet(CwLevel level, uint16_t value, uint16_t& valueOut) {
   const uint16_t want = cwLevelNearest(level, value);
   bool ok = false;
   if (currentProtocolType() == PROTO_CIV) {
-    ok = civSetCwPitchHz(sp, want);
+    ok = level == CwLevel::Speed ? civSetCwSpeedWpm(sp, want) : civSetCwPitchHz(sp, want);
   } else {
     switch (level) {
       case CwLevel::Speed: ok = asciiSetCwSpeed(sp, want); break;

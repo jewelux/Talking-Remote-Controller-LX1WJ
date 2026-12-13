@@ -46,6 +46,9 @@ static bool asciiNbReadable(const RadioProfile& sp) {
 static bool asciiNotchReadable(const RadioProfile& sp) {
   return sp.caps.getNotch && sp.commands->notchGet[0] && sp.commands->notchReplyPrefix[0];
 }
+static bool asciiAutoNotchReadable(const RadioProfile& sp) {
+  return sp.caps.getAutoNotch && sp.commands->autoNotchGet[0] && sp.commands->autoNotchReplyPrefix[0];
+}
 static bool asciiLockReadable(const RadioProfile& sp) {
   return sp.caps.getDialLock && sp.commands->lockGet[0] && sp.commands->lockReplyPrefix[0];
 }
@@ -238,6 +241,19 @@ bool asciiSetBreakIn(const RadioProfile& sp, bool on) {
   return asciiSendAndVerify(sp, on ? "BI1;" : "BI0;", asciiQueryBreakIn, on);
 }
 
+// ML0nnn, 000 off and 001 on; ML1nnn is its level (the FTDX10, FTDX101 and FT-891 CAT manuals,
+// Hamlib newcat).
+bool asciiQueryMonitorEnabled(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs) {
+  if (sp.protocol != PROTO_YAESU_FTDX_ASCII || !sp.caps.getMonitor) return false;
+  AsciiReply line;
+  return transactAsciiCommand("ML0;", line, "ML0", timeoutMs) && asciiParseOnOffResponse(line, "ML0", onOut);
+}
+
+bool asciiSetMonitorEnabled(const RadioProfile& sp, bool on) {
+  if (sp.protocol != PROTO_YAESU_FTDX_ASCII || !sp.caps.setMonitor) return false;
+  return asciiSendAndVerify(sp, on ? "ML0001;" : "ML0000;", asciiQueryMonitorEnabled, on);
+}
+
 static bool rxLevelCap(const RadioCapabilities& caps, RxLevel level, bool set) {
   switch (level) {
     case RxLevel::Nr: return set ? caps.setNrLevel : caps.getNrLevel;
@@ -247,7 +263,7 @@ static bool rxLevelCap(const RadioCapabilities& caps, RxLevel level, bool set) {
   return false;
 }
 
-// How a radio's level command looks: its letters, the digits of the value (2 or 3) and its range.
+// How a radio's level command looks: its code, the digits of the value (2 or 3) and its range.
 struct RxLevelCommand {
   const char* code;
   uint8_t digits;
@@ -263,7 +279,9 @@ static bool rxLevelCommand(const RadioProfile& sp, RxLevel level, RxLevelCommand
   switch (level) {
     case RxLevel::Nr: out = kenwood ? RxLevelCommand{"RL", 2, 0, 9} : RxLevelCommand{"RL0", 2, 1, 15}; return true;
     case RxLevel::Nb: out = kenwood ? RxLevelCommand{"NL", 3, 1, 10} : RxLevelCommand{"NL0", 3, 0, 10}; return true;
-    case RxLevel::Monitor: out = {"ML", 3, 0, 9}; return kenwood;
+    case RxLevel::Monitor:
+      out = kenwood ? RxLevelCommand{"ML", 3, 0, 9} : RxLevelCommand{"ML1", 3, 0, 100};
+      return true;
   }
   return false;
 }
@@ -426,19 +444,28 @@ bool asciiSetRptShift(const RadioProfile& sp, RptShift shift) {
   return asciiSendAndVerify(sp, cmd, asciiQueryRptShift, shift);
 }
 
-// 0 off, 1 on: Yaesu BC0n (the FTDX10, FTDX101 and FT-891 CAT manuals, Hamlib newcat; the FTDX101
-// main band), Kenwood NTn (the TS-2000 command table, Hamlib, flrig). The TS-480 has no NT.
-bool asciiQueryAutoNotch(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs) {
-  if (!sp.caps.getAutoNotch) return false;
-  if (sp.protocol == PROTO_KENWOOD_ASCII) return asciiQueryOnOff("NT;", "NT", onOut, timeoutMs);
-  return sp.protocol == PROTO_YAESU_FTDX_ASCII && asciiQueryOnOff("BC0;", "BC0", onOut, timeoutMs);
+uint8_t asciiAutoNotchLevels(const RadioProfile& sp) {
+  return sp.commands->autoNotchOn2Cmd[0] ? 2 : 1;
 }
 
-bool asciiSetAutoNotch(const RadioProfile& sp, bool on) {
-  if (!sp.caps.setAutoNotch) return false;
-  if (sp.protocol == PROTO_KENWOOD_ASCII) return asciiSendAndVerify(sp, on ? "NT1;" : "NT0;", asciiQueryAutoNotch, on);
-  if (sp.protocol != PROTO_YAESU_FTDX_ASCII) return false;
-  return asciiSendAndVerify(sp, on ? "BC01;" : "BC00;", asciiQueryAutoNotch, on);
+bool asciiQueryAutoNotch(const RadioProfile& sp, uint8_t& levelOut, uint32_t timeoutMs) {
+  if (!asciiAutoNotchReadable(sp)) return false;
+  const char* prefix = sp.commands->autoNotchReplyPrefix;
+  AsciiReply line;
+  int32_t value = 0;
+  if (!transactAsciiCommand(sp.commands->autoNotchGet, line, prefix, timeoutMs) ||
+      !parseAsciiSignedResponse(line, prefix, value) || value < 0 || value > asciiAutoNotchLevels(sp)) {
+    return false;
+  }
+  levelOut = (uint8_t)value;
+  return true;
+}
+
+bool asciiSetAutoNotch(const RadioProfile& sp, uint8_t level) {
+  if (!sp.caps.setAutoNotch || !asciiAutoNotchReadable(sp) || level > asciiAutoNotchLevels(sp)) return false;
+  const AsciiCommandSet& commands = *sp.commands;
+  const char* cmd = level == 0 ? commands.autoNotchOffCmd : level == 1 ? commands.autoNotchOnCmd : commands.autoNotchOn2Cmd;
+  return asciiSendAndVerify(sp, cmd, asciiQueryAutoNotch, level);
 }
 
 bool asciiQueryKeyer(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs) {
@@ -634,7 +661,7 @@ bool asciiSetLock(const RadioProfile& sp, bool on) {
                                       asciiLockReadable(sp), asciiQueryLock, on);
 }
 
-// TX;: 0 receive, 1 CAT TX on, 2 radio TX on (the FTDX10 CAT manual).
+// TX;: 0 receive, 1 CAT TX on, 2 radio TX on (the FTDX10, FTDX101 and FT-891 CAT manuals).
 bool asciiQueryYaesuTxState(const RadioProfile& sp, bool& txOut, uint32_t timeoutMs) {
   if (sp.protocol != PROTO_YAESU_FTDX_ASCII) return false;
   AsciiReply line;

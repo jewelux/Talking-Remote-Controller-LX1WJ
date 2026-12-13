@@ -423,7 +423,8 @@ static constexpr ProtocolOps kAsciiOps = {
     .setSplit = asciiSetSplit,
 };
 
-// The Yaesu FTDX family: the ASCII calls, with its own VFO handling, TX state and TX frequency.
+// The Yaesu FTDX family: the ASCII calls, with its own VFO handling, TX state, TX frequency and TX
+// monitor.
 static constexpr ProtocolOps kYaesuFtdxOps = [] {
   ProtocolOps ops = kAsciiOps;
   ops.queryRxTxStatus = ftdxQueryRxTxStatus;
@@ -433,6 +434,8 @@ static constexpr ProtocolOps kYaesuFtdxOps = [] {
   ops.queryVfoMode = ftdxQueryVfoMode;
   ops.setVfoMode = ftdxSetVfoMode;
   ops.canSetVfoMode = capsCanSetVfoMode;
+  ops.queryMonitorEnabled = asciiQueryMonitorEnabled;
+  ops.setMonitorEnabled = asciiSetMonitorEnabled;
   return ops;
 }();
 

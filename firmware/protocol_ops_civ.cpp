@@ -572,6 +572,23 @@ bool civSetCwPitchHz(const RadioProfile& sp, uint16_t hz) {
   return readBack + 5 >= hz && readBack <= hz + 5;
 }
 
+// 14 0C: 0000 = 6 WPM, 0255 = 48 WPM (the IC-7300 and IC-7100 manuals, the IC-705 CI-V guide,
+// flrig, Hamlib; Hamlib alone for the IC-7760's range, none checked for the IC-7110's).
+bool civQueryCwSpeedWpm(const RadioProfile& sp, uint16_t& wpmOut, uint32_t timeoutMs) {
+  if (sp.protocol != PROTO_CIV || !sp.caps.getCwSpeed) return false;
+  uint16_t raw = 0;
+  if (!civQuery14Value(0x0C, raw, timeoutMs) || raw > 255) return false;
+  wpmOut = civCwSpeedRawToWpm(raw);
+  return true;
+}
+
+bool civSetCwSpeedWpm(const RadioProfile& sp, uint16_t wpm) {
+  if (sp.protocol != PROTO_CIV || !sp.caps.setCwSpeed) return false;
+  if (wpm < kCivCwSpeedMinWpm || wpm > kCivCwSpeedMaxWpm) return false;
+  if (!civSet14Value(0x0C, civCwSpeedWpmToRaw(wpm))) return false;
+  return civSettleAndVerify(sp, civQueryCwSpeedWpm, wpm);
+}
+
 // A 16 function that is only off (00) or on (01); any other byte is not a valid reply.
 static bool civQuery16OnOff(uint8_t subcmd, bool& onOut, uint32_t timeoutMs) {
   uint8_t raw = 0;

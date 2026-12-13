@@ -62,7 +62,7 @@ FeatureStatus notchSetWidth(NotchWidth width);
 // On CI-V off -> NAR -> MID -> WIDE -> off; elsewhere on, off.
 FeatureStatus notchToggle(NotchState& out);
 
-// The ASCII radios' NR and NB levels and the Kenwood TX monitor level (caps.getNrLevel, getNbLevel,
+// The ASCII radios' NR and NB levels and the TX monitor level (caps.getNrLevel, getNbLevel,
 // getMonitorLevel) in the radio's steps (asciiRxLevelRange). CI-V keeps its own level path in
 // percent (queryNrLevel), the FT-857/897 its menus.
 bool steppedLevelRange(RxLevel level, uint16_t& minOut, uint16_t& maxOut);
@@ -116,11 +116,23 @@ FeatureStatus rxFilterSwitchSet(RxFilterSwitch sw, bool on, bool& out);
 // Off -> on -> off, from the state read.
 FeatureStatus rxFilterSwitchToggle(RxFilterSwitch sw, bool& out);
 
-// Auto notch (caps.getAutoNotch): Icom 16 41, Yaesu BC0, TS-2000 NT. Not the manual notch above.
-FeatureStatus autoNotchQuery(bool& on);
-FeatureStatus autoNotchSet(bool on);
-// Off -> on -> off, from the state read.
-FeatureStatus autoNotchToggle(bool& on);
+// Auto notch (caps.getAutoNotch): Icom 16 41, Yaesu BC0, TS-480 BC, TS-2000 NT. Not the manual notch above.
+// level is 1 or 2 on the TS-480, which has two (beat cancel 1 and 2), and 0 elsewhere (or when off).
+struct AutoNotchState {
+  bool on = false;
+  uint8_t level = 0;
+};
+
+FeatureStatus autoNotchQuery(AutoNotchState& out);
+// On is the first one on the TS-480.
+FeatureStatus autoNotchSet(bool on, AutoNotchState& out);
+// How many the radio has to pick from: 2 on the TS-480, else 0.
+uint8_t autoNotchLevelCount();
+// Sets one of them, 0 being off. Unsupported on a radio without a choice, Invalid above
+// autoNotchLevelCount().
+FeatureStatus autoNotchSetLevel(uint8_t level, AutoNotchState& out);
+// Off -> on -> off, on the TS-480 off -> 1 -> 2 -> off, from the state read.
+FeatureStatus autoNotchToggle(AutoNotchState& out);
 
 // AGC (caps.getAgc): Icom 16 12, the ASCII radios' GT (settings.agc), the FT-8x7 from its
 // EEPROM.
@@ -218,7 +230,7 @@ FeatureStatus keyerWriteAccess();
 FeatureStatus alcQuery(uint8_t& percentOut);
 
 // The CW keyer speed (WPM), pitch (Hz) and break-in delay (ms, 0 = full break-in on the TS-480 and
-// FT-857/897): caps.getCwSpeed, getCwPitch, getCwDelay. Icom 14 09 (pitch only), the ASCII
+// FT-857/897): caps.getCwSpeed, getCwPitch, getCwDelay. Icom 14 0C and 14 09 (no delay), the ASCII
 // radios' KS, KP and SD, the FT-8x7 from its EEPROM menus.
 FeatureStatus cwLevelQuery(CwLevel level, uint16_t& valueOut);
 // Whether cwLevelQuery reads level, by the caps (no radio traffic).

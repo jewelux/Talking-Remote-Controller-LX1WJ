@@ -394,10 +394,10 @@ TEST(break_in_and_keyer_caps) {
 
 // CW speed, pitch and delay where the sources agree.
 TEST(cw_level_caps_and_ranges) {
-  const uint8_t icom[] = {1, 3, 17, 18};
+  const uint8_t icom[] = {1, 3, 17, 18, 25, 27};
   for (uint8_t s : icom) {
     const RadioCapabilities& c = slot(s).caps;
-    CHECK(c.getCwPitch && c.setCwPitch && !c.getCwSpeed && !c.getCwDelay);
+    CHECK(c.getCwSpeed && c.setCwSpeed && c.getCwPitch && c.setCwPitch && !c.getCwDelay);
   }
   const uint8_t all[] = {11, 15};
   for (uint8_t s : all) {
@@ -426,12 +426,12 @@ TEST(cw_level_caps_and_ranges) {
   }
 }
 
-// An ASCII radio's CW caps come with their encodings, and CI-V has the pitch only.
+// An ASCII radio's CW caps come with their encodings, and CI-V has no delay.
 TEST(every_cw_level_cap_has_an_encoding) {
   for (size_t i = 0; i < profileCount(); ++i) {
     const RadioProfile& p = profileAt(i);
     const SettingEncodings& s = p.settings;
-    if (p.protocol == PROTO_CIV) CHECK(!p.caps.getCwSpeed && !p.caps.getCwDelay);
+    if (p.protocol == PROTO_CIV) CHECK(!p.caps.getCwDelay);
     if (!isAsciiProtocol(p.protocol)) continue;
     if (p.caps.getCwSpeed) CHECK(s.cwSpeedMaxWpm > s.cwSpeedMinWpm);
     if (p.caps.getCwPitch) CHECK(s.cwPitchKp && p.protocol == PROTO_YAESU_FTDX_ASCII);
@@ -451,12 +451,74 @@ TEST(alc_caps) {
   for (uint8_t s : none) CHECK(!slot(s).caps.getAlc);
 }
 
-// Auto notch: Icom 16 41, Yaesu BC0, TS-2000 NT.
+// Auto notch: Icom 16 41, Yaesu BC0, TS-480 BC, TS-2000 NT.
 TEST(auto_notch_caps) {
-  const uint8_t yes[] = {1, 3, 17, 18, 11, 12, 13, 15, 19};
+  const uint8_t yes[] = {1, 3, 17, 18, 11, 12, 13, 15, 7, 19};
   for (uint8_t s : yes) CHECK(slot(s).caps.getAutoNotch && slot(s).caps.setAutoNotch);
-  const uint8_t no[] = {2, 4, 5, 6, 7, 8, 9, 10, 14, 16};
+  const uint8_t no[] = {2, 4, 5, 6, 8, 9, 10, 14, 16};
   for (uint8_t s : no) CHECK(!slot(s).caps.getAutoNotch);
+}
+
+TEST(auto_notch_commands) {
+  struct {
+    uint8_t slot;
+    const char* get;
+    const char* on;
+    const char* on2;  // the TS-480's BC2 alone; on the TS-2000 BC2 is a manual notch
+    const char* off;
+    const char* prefix;
+  } const kExpected[] = {
+      {7, "BC;", "BC1;", "BC2;", "BC0;", "BC"},  {19, "NT;", "NT1;", "", "NT0;", "NT"},
+      {11, "BC0;", "BC01;", "", "BC00;", "BC0"}, {12, "BC0;", "BC01;", "", "BC00;", "BC0"},
+      {13, "BC0;", "BC01;", "", "BC00;", "BC0"}, {15, "BC0;", "BC01;", "", "BC00;", "BC0"},
+  };
+  for (const auto& e : kExpected) {
+    const AsciiCommandSet& c = *slot(e.slot).commands;
+    CHECK_EQ(c.autoNotchGet, e.get);
+    CHECK_EQ(c.autoNotchOnCmd, e.on);
+    CHECK_EQ(c.autoNotchOn2Cmd, e.on2);
+    CHECK_EQ(c.autoNotchOffCmd, e.off);
+    CHECK_EQ(c.autoNotchReplyPrefix, e.prefix);
+  }
+}
+
+TEST(every_ascii_auto_notch_cap_has_its_commands) {
+  for (size_t i = 0; i < profileCount(); ++i) {
+    const RadioProfile& p = profileAt(i);
+    if (!isAsciiProtocol(p.protocol)) continue;
+    const AsciiCommandSet& c = *p.commands;
+    const bool has = c.autoNotchGet[0] && c.autoNotchOnCmd[0] && c.autoNotchOffCmd[0] && c.autoNotchReplyPrefix[0];
+    CHECK_EQ(p.caps.getAutoNotch, has);
+  }
+}
+
+// The TX monitor and its level: Icom 16 45 and 14 15, Yaesu ML0 and ML1, Kenwood ML.
+TEST(monitor_caps) {
+  const uint8_t yes[] = {1, 3, 17, 18, 25, 27, 11, 12, 13, 15, 7, 19};
+  for (uint8_t s : yes) {
+    const RadioCapabilities& c = slot(s).caps;
+    CHECK(c.getMonitor && c.setMonitor && c.getMonitorLevel && c.setMonitorLevel);
+  }
+  const uint8_t no[] = {2, 4, 5, 6, 8, 9, 10, 14, 16};
+  for (uint8_t s : no) CHECK(!slot(s).caps.getMonitor && !slot(s).caps.getMonitorLevel);
+}
+
+// NR and NB on and off, and RX or TX, are the same commands on every newcat radio.
+TEST(newcat_nr_nb_and_tx_state) {
+  const uint8_t newcat[] = {11, 12, 13, 15};
+  for (uint8_t s : newcat) {
+    const RadioCapabilities& caps = slot(s).caps;
+    const AsciiCommandSet& c = *slot(s).commands;
+    CHECK(caps.getNr && caps.setNr && caps.getNb && caps.setNb && caps.getRxTx);
+    CHECK_EQ(c.nrGet, "NR0;");
+    CHECK_EQ(c.nrOnCmd, "NR01;");
+    CHECK_EQ(c.nrOffCmd, "NR00;");
+    CHECK_EQ(c.nrReplyPrefix, "NR0");
+    CHECK_EQ(c.nbGet, "NB0;");
+    CHECK_EQ(c.nbOnCmd, "NB01;");
+    CHECK_EQ(c.nbOffCmd, "NB00;");
+    CHECK_EQ(c.nbReplyPrefix, "NB0");
+  }
 }
 
 // NR and NB levels: CI-V 14 06 and 14 12 (IC-7300 family), Yaesu RL0 and NL0, Kenwood RL and NL.
@@ -564,8 +626,6 @@ TEST(kenwood_operating_commands) {
     CHECK_EQ(commands.tunerOffCmd, "AC100;");
     CHECK_EQ(commands.tuneStartCmd, "AC111;");
   }
-  // NT is the TS-2000's alone.
-  CHECK(!slot(7).caps.getAutoNotch);
 }
 
 // The TS-2000: the TS-480's commands and settings, except what its command table gives otherwise.
@@ -629,7 +689,6 @@ TEST(ft891_keeps_the_ftdx_lock_tuner_and_split) {
   CHECK(ft891.caps.setDialLock);
   CHECK(ft891.caps.startTune);
   CHECK(ft891.caps.setSplit);
-  CHECK(!ft891.caps.getNr);
   CHECK_EQ(ft891.commands->lockGet, "LK;");
   CHECK_EQ(ft891.link.baud, 4800u);
 }

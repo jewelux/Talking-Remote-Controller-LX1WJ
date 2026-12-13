@@ -318,6 +318,7 @@ FeatureStatus steppedLevelLimits(ValueSpec& spec, RxLevel level) {
   uint16_t min = 0;
   uint16_t max = 0;
   if (!steppedLevelSetRange(level, min, max)) return FeatureStatus::Unsupported;
+  if (max == 100) return levelSettingLimits(spec, min, max);
   spec.min = min;
   spec.max = max;
   spec.maxDigits = max > 9 ? 2 : 1;

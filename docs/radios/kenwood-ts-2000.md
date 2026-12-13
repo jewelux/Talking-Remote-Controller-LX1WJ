@@ -31,7 +31,7 @@ The TS-2000 speaks the TS-480's commands. The profile is the TS-480 entry with t
 | SWR | `RM;` answers all three meters | `RM1;RM;`: selects the SWR meter, then reads it (the TS-2000 answers only the selected meter); the radio's own meter switches to SWR |
 | RF gain `RG` | 000–100 | 000–255 |
 | AGC `GT` | 000 off, 001 fast, 002 slow | a time constant, 000 off, 001–020: fast 5, mid 10, slow 20 (as Hamlib) |
-| Auto notch `NT` | – | on/off |
+| Auto notch | the beat canceller, `BC`: off, BC1, BC2 | `NT`, on/off |
 | High cut `SH` (SSB, FM) | 1000–5000 Hz, 14 steps | 1400–5000 Hz, 12 steps |
 | Low cut `SL`, AM cuts | | as the TS-480 |
 | NR | off, NR1, NR2 | as the TS-480 (`RadioModel::Ts2000`) |

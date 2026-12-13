@@ -50,7 +50,8 @@ struct RadioCapabilities {
   bool setNotch = false;
   bool getNotchWidth = false;
   bool setNotchWidth = false;
-  bool getAutoNotch = false;  // Icom 16 41, Yaesu BC0, TS-2000 NT (not the manual notch above)
+  // Icom 16 41, the ASCII radios' commands->autoNotchGet (not the manual notch above).
+  bool getAutoNotch = false;
   bool setAutoNotch = false;
   // CAT tone squelch (CTCSS encode, or encode and decode), its tone, and the repeater shift. The
   // FT-8x7 has its own (radio_features_tone.cpp, Bank 6) and leaves these off.
@@ -273,6 +274,11 @@ struct AsciiCommandSet {
   const char* notchGet = "";
   const char* notchOnCmd = "";
   const char* notchOffCmd = "";
+  const char* autoNotchGet = "";
+  const char* autoNotchOnCmd = "";
+  // The second auto notch, where the radio has two: autoNotchOnCmd is then the first.
+  const char* autoNotchOn2Cmd = "";
+  const char* autoNotchOffCmd = "";
   const char* lockGet = "";
   const char* lockOnCmd = "";
   const char* lockOffCmd = "";
@@ -294,6 +300,7 @@ struct AsciiCommandSet {
   const char* splitReplyPrefix = "";
   const char* vfoReplyPrefix = "";
   const char* notchReplyPrefix = "";
+  const char* autoNotchReplyPrefix = "";
   const char* lockReplyPrefix = "";
 };
 
@@ -353,7 +360,7 @@ struct SettingEncodings {
   uint8_t rfPowerMinWatts = 0;
   // An ASCII radio's CW: KS in WPM, cwSpeedMinWpm..cwSpeedMaxWpm (0 where none); KP the Yaesu
   // way, 00..75 = 300..1050 Hz; SD as cwDelay says, cwDelayMinMs..cwDelayMaxMs (YaesuSteps the
-  // VD table, Ms4 in cwDelayStepMs steps). CI-V uses 14 09 for the pitch.
+  // VD table, Ms4 in cwDelayStepMs steps). CI-V uses 14 0C for the speed and 14 09 for the pitch.
   uint8_t cwSpeedMinWpm = 0;
   uint8_t cwSpeedMaxWpm = 0;
   bool cwPitchKp = false;

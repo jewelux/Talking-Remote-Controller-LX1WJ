@@ -95,7 +95,8 @@ FeatureStatus voxGainWrite(int32_t value, int32_t& readBack) {
 String voxGainTextOf(int32_t value) { return voxGainText((uint8_t)value); }
 void speakVoxGainOf(int32_t value) { speakVoxGain((uint8_t)value); }
 
-// ---- Monitor and its level: CI-V in percent, the Kenwoods 0 (off) to 9 ----
+// ---- Monitor and its level: CI-V in percent, the Yaesu ASCII radios 0 to 100, the Kenwoods 0
+// (off) to 9 ----
 
 bool monitorAvailable() { return protocolSupportsMonitor() && currentProfile().caps.getMonitor; }
 

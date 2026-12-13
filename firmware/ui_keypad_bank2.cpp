@@ -71,19 +71,19 @@ void queryBank2Agc() {
 void queryBank2AutoNotch() {
   printKeypadAction("ANOTCH?");
   KeypadAnswer answer("ANOTCH?");
-  bool on = false;
-  if (answer.failed(autoNotchQuery(on))) return;
-  printKeypadStatus("{}", autoNotchText(on).c_str());
-  speakAutoNotch(on);
+  AutoNotchState state;
+  if (answer.failed(autoNotchQuery(state))) return;
+  printKeypadStatus("{}", autoNotchText(state).c_str());
+  speakAutoNotch(state);
 }
 
 void toggleBank2AutoNotch() {
   printKeypadAction("ANOTCH");
   KeypadAnswer answer("ANOTCH");
-  bool on = false;
-  if (answer.failed(autoNotchToggle(on))) return;
-  printKeypadStatus("{}", autoNotchText(on).c_str());
-  speakAutoNotch(on);
+  AutoNotchState state;
+  if (answer.failed(autoNotchToggle(state))) return;
+  printKeypadStatus("{}", autoNotchText(state).c_str());
+  speakAutoNotch(state);
 }
 
 void queryBank2Att() {
@@ -241,8 +241,8 @@ void queryBank2Ft8x7AutoNotch() {
   KeypadAnswer answer("ANOTCH?");
   NotchState state;
   if (answer.failed(notchQuery(state))) return;
-  printKeypadStatus("{}", autoNotchText(state.on).c_str());
-  speakAutoNotch(state.on);
+  printKeypadStatus("{}", autoNotchText({state.on}).c_str());
+  speakAutoNotch({state.on});
 }
 
 void toggleBank2Ft8x7AutoNotch() {
@@ -250,8 +250,8 @@ void toggleBank2Ft8x7AutoNotch() {
   KeypadAnswer answer("ANOTCH");
   NotchState state;
   if (answer.failed(notchToggle(state))) return;
-  printKeypadStatus("{}", autoNotchText(state.on).c_str());
-  speakAutoNotch(state.on);
+  printKeypadStatus("{}", autoNotchText({state.on}).c_str());
+  speakAutoNotch({state.on});
 }
 
 void toggleBank2FilterShape() {

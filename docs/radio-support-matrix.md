@@ -11,7 +11,7 @@ It is meant as a short engineering overview, not as a promise list.
 | ICOM IC-7760 | CI-V | implemented | implemented | implemented | implemented | implemented | implemented | not tested | As the IC-7300 (its CI-V reference guide) but no transceive and no VOX delay; main and sub through command 29. |
 | ICOM IC-7100 | CI-V | implemented | implemented | implemented | implemented | implemented | implemented | not tested | Slot 25. As the IC-7300 (CI-V table of its Advanced Instructions), but no RIT, no VFO reads (no `25`/`26`), no `TXFREQ`, no band stack yet; ATT 12 dB. See `docs/radios/icom-ic-7100.md`. |
 | ICOM IC-7110 | CI-V | implemented | implemented | implemented | implemented | implemented | implemented | not tested | Slot 27. As the IC-705 (IC-7110 CI-V Reference Guide, Dec. 2026), no band stack yet; ATT 20 dB on HF/50/70 MHz. See `docs/radios/icom-ic-7110.md`. |
-| ICOM IC-706 CI-V | CI-V | implemented | implemented | n/a | implemented | n/a | implemented | not recently verified | Frequency, mode and S-meter. No IC-706 variant has the PO or SWR meter command. |
+| ICOM IC-706 CI-V | CI-V | implemented | implemented | n/a | implemented | n/a | implemented | not recently verified | Frequency, mode and S-meter, on the scale Hamlib has for the IC-706MkIIG (S9 = 133, S9+60 dB = 204). No IC-706 variant has the PO or SWR meter command. |
 | ICOM IC-706 RS-232 | RS-232 | implemented | implemented | n/a | implemented | n/a | implemented | not recently verified | As the CI-V slot. |
 | Xiegu G106 | CI-V (TTL) | implemented | implemented | n/a | n/a | n/a | implemented | tested on hardware | Frequency and mode only. Read and set tested on the Mini-HamTRC TTL CAT port (J3), November 2026. |
 | Kenwood TS-2000 | ASCII / CAT | implemented | implemented | n/a | implemented | implemented | implemented | not tested | Slot 19. As the TS-480 (its PC control command table, Hamlib `ts2000.c`), but `RM1;RM;` for SWR, `RG` 0–255, its own high cuts, AGC speeds and auto notch; tone and CTCSS with `TO`/`TN`, `CT`/`CN`, shift `OS`, DCS with `DQ`/`QC`. See `docs/radios/kenwood-ts-2000.md`. |
@@ -85,10 +85,15 @@ On the TS-480 and TS-2000 (the PC command reference, the PC control command tabl
   it off, otherwise 1
 - `RXTX?`, `SPLIT?` and RIT are read from the status answer `IF`
 
-`ANOTCH?` and `ANOTCH OFF | ON | TOGGLE` (Bank 2 `0`) read and set the auto notch, not the
+`NR` and `NB` on the FTDX10, FTDX101 and FT-891 are `NR0` and `NB0`, 0 off and 1 on, and `RXTX?` is
+`TX`, 1 and 2 transmitting (their CAT manuals, Hamlib). `MONITOR` is `ML0`, 000 off and 001 on, and
+`MONLEVEL` `ML1`, 0–100 (the same sources).
+
+`ANOTCH?` and `ANOTCH OFF | ON | TOGGLE` (Bank 2 `3`) read and set the auto notch, not the
 manual notch of `NOTCH`: Icom `16 41` and Yaesu `BC0`, 0 off and 1 on (the CI-V guides and CAT
-manuals, Hamlib), and the TS-2000 `NT` (its command table, Hamlib, flrig). The TS-480 reference has
-no notch command. `NOTCH OFF | ON` on the FTDX10,
+manuals, Hamlib), and the TS-2000 `NT` (its command table, Hamlib, flrig). On the TS-480 it is the
+beat canceller, `BC` 0 off, 1 BC1, 2 BC2 (its PC command reference, Hamlib; flrig uses BC1 only):
+`ANOTCH 1 | 2` picks one, `ON` is BC1. `NOTCH OFF | ON` on the FTDX10,
 FTDX101D/MP and FT-891 sends `BP00000;` and `BP00001;` (three digits, as the CAT manuals, Hamlib
 and flrig have it) and is read back.
 
@@ -149,7 +154,7 @@ their manuals and Hamlib give it different full scales, so it is left out.
 
 | Radio | `BK` | `KYR` | `CWSPEED` | `CWPITCH` | `CWDELAY` | Sources |
 |---|---|---|---|---|---|---|
-| IC-7300, IC-705, IC-7760, IC-7100, IC-7110 | off, semi, full | – | – | 300–900 Hz | – | CI-V guide, Hamlib |
+| IC-7300, IC-705, IC-7760, IC-7100, IC-7110 | off, semi, full | – | 6–48 WPM | 300–900 Hz | – | CI-V guide, Hamlib |
 | FTDX10 | on/off | on/off | 4–60 WPM | 300–1050 Hz | 30–3000 ms (SD step) | CAT manual, Hamlib |
 | FTDX101D/MP | on/off | on/off | 4–60 WPM | 300–1050 Hz | – | CAT manual, Hamlib, flrig |
 | FT-891 | on/off | on/off | 4–60 WPM | 300–1050 Hz | 30–3000 ms | CAT manual, Hamlib |
@@ -157,9 +162,10 @@ their manuals and Hamlib give it different full scales, so it is left out.
 | TS-2000 | – | – | 10–60 WPM | – | 0–1000 ms, 50 ms steps | Hamlib |
 | KX2 | – | – | 8–50 WPM | – | – | programmer's reference, Hamlib |
 
-Left out where the sources disagree: the Icom keyer speed (Hamlib's table is not linear) and
-delay, the FTDX101 delay (its manual sends ms, Hamlib steps), the TS-480 and KX2 pitch. The Icom
-pitch is set to its nearest 5 Hz step. These are not tested on a radio yet either.
+Left out where the sources disagree: the Icom delay, the FTDX101 delay (its manual sends ms, Hamlib
+steps), the TS-480 and KX2 pitch. The Icom pitch is set to its nearest 5 Hz step. The Icom speed
+is `14 0C`, 0–255 for 6–48 WPM, linear as Icom's manuals and flrig have it; the value sent for each
+speed lies in that speed's range in Hamlib's table too. These are not tested on a radio yet either.
 
 ## Profiles and baud rates
 

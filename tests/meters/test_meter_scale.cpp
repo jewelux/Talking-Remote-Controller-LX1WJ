@@ -1,6 +1,6 @@
 // Tests for the meter scales (firmware/meter_scale.*) and the tables the built-in profiles
 // carry (firmware/radio_profile_table.cpp). S-meter: FTDX10 and FT-891 S9 = 130, FTDX101 S9 =
-// 160, all S9+60 dB = 255; TS-480 S9 = 11, S9+60 dB = 19; TS-2000 S9 = 15, S9+60 dB = 30; KX2 S9 = 6, S9+60 dB = 15. SWR: each
+// 160, all S9+60 dB = 255; IC-706 S9 = 133, S9+60 dB = 204; TS-480 S9 = 11, S9+60 dB = 19; TS-2000 S9 = 15, S9+60 dB = 30; KX2 S9 = 6, S9+60 dB = 15. SWR: each
 // radio's own scale (Icom, KX2 tenths, TS-480 0..20, FTDX, FT-891, FT-8x7 bars).
 #include "radio_profile_table.h"
 #include "meter_scale.h"
@@ -69,6 +69,8 @@ TEST(out_of_range_is_clamped) {
 // ---- The profiles' tables ----
 
 TEST(profiles_carry_their_scale) {
+  CHECK(!scaleOfSlot(2).empty());   // IC-706
+  CHECK(!scaleOfSlot(4).empty());   // IC-706, RS-232
   CHECK(!scaleOfSlot(6).empty());   // KX2
   CHECK(!scaleOfSlot(7).empty());   // TS-480
   CHECK(!scaleOfSlot(11).empty());  // FTDX-10
@@ -145,6 +147,20 @@ TEST(ts2000_points) {
   CHECK_EQ(decode(scale, 15).db, 0);
   CHECK_EQ(decode(scale, 20).db, 20);
   CHECK_EQ(decode(scale, 30).db, 60);
+}
+
+// Hamlib's IC706IIG_STR_CAL. On the IC-7300's scale raw 46 was said as S3 and raw 133 as S9+10.
+TEST(ic706_points) {
+  const MeterScale& scale = scaleOfSlot(2);
+  CHECK_EQ(decode(scale, 0).s, 0);
+  CHECK_EQ(decode(scale, 46).s, 0);
+  CHECK_EQ(decode(scale, 84).s, 4);
+  CHECK_EQ(decode(scale, 123).s, 8);
+  CHECK_EQ(decode(scale, 133).s, 9);
+  CHECK_EQ(decode(scale, 133).db, 0);
+  CHECK_EQ(decode(scale, 156).db, 20);
+  CHECK_EQ(decode(scale, 204).db, 60);
+  CHECK_EQ(decode(scale, 255).db, 60);
 }
 
 TEST(kx2_points) {

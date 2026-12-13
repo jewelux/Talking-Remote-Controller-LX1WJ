@@ -11,7 +11,9 @@
   the IC-7300 CI-V reference and Hamlib). Before, it used S0 = 21 and S9 = 297, so a signal at
   S9 was spoken "3", S9+10 dB "4", and nothing above S8 was ever spoken. Above S9 it now says
   "9 plus 10" up to "9 plus 60", in 10 dB steps like the radio's scale. Host tests in
-  `tests/civmeter`. The IC-706 is assumed to use the same scale; not yet checked on a radio
+  `tests/civmeter`
+- the IC-706 has its own S-meter scale, measured on an IC-706MkIIG (Hamlib): no signal says S0
+  instead of S3, and S9 no longer says S9 plus 10. Not yet checked on a radio
 
 ### SWR
 
@@ -256,6 +258,14 @@
   tested on these radios
 - FTDX10 and FTDX101D/MP: `NOTCH ON | OFF` now sends the notch command as the CAT manual has it
   and reads it back; the FT-891 has `NOTCH` too (and Bank 2 `3`)
+- `CWSPEED` also works on the IC-7300, IC-705, IC-7760, IC-7100 and IC-7110 (6–48 WPM), on the keypad
+  Bank 7 `1`. Not yet tested on a radio
+- FTDX10, FTDX101D/MP and FT-891: the TX monitor, `MONITOR` and `MONLEVEL` (0–100), on the keypad
+  Bank 4 `3`. Not yet tested on a radio
+- FT-891: noise reduction and noise blanker on and off (`NR`, `NB`, Bank 2 `1` and `2`); before, only
+  their levels. FT-891 and FTDX101D/MP: RX or TX (`RXTX?`, Bank 1 `1`). Not yet tested on a radio
+- TS-480: auto notch (`ANOTCH`, Bank 2 `3`), the radio's beat canceller: off, BC1 or BC2 (`ANOTCH 1`,
+  `ANOTCH 2`). Not yet tested on a radio
 - new `RFGAIN` (`?`, `<0..100>`, `STEP <+-n>`): the RF gain in percent on the IC-7300, IC-705,
   IC-7760, FTDX10, FTDX101D/MP, FT-891, TS-480 and KX2. Not yet tested on these radios
 
