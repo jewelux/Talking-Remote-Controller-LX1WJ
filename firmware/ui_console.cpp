@@ -891,12 +891,15 @@ static void printCatToneHelp() {
   if (caps.getRptShift) helpLine(caps.setRptShift ? "RPT? | RPT SIMPLEX | PLUS | MINUS  (repeater shift, FM)" : "RPT?");
 }
 
-// NRLEVEL and NBLEVEL on the Yaesu ASCII radios, in their steps.
-static void printYaesuRxLevelHelp() {
-  uint16_t min = 0;
-  uint16_t max = 0;
-  if (yaesuRxLevelRange(RxLevel::Nr, min, max)) helpLine("NRLEVEL? | NRLEVEL <1..15> | NRLEVEL STEP <+-n>");
-  if (yaesuRxLevelRange(RxLevel::Nb, min, max)) helpLine("NBLEVEL? | NBLEVEL <0..10> | NBLEVEL STEP <+-n>");
+// NRLEVEL, NBLEVEL and MONLEVEL on the ASCII radios, in their steps.
+static void printSteppedLevelHelp() {
+  for (const RxLevel level : {RxLevel::Nr, RxLevel::Nb, RxLevel::Monitor}) {
+    uint16_t min = 0;
+    uint16_t max = 0;
+    if (!steppedLevelSetRange(level, min, max)) continue;
+    const String name = rxLevelName(level);
+    helpLine((name + "? | " + name + " <" + String((int)min) + ".." + String((int)max) + "> | " + name + " STEP <+-n>").c_str());
+  }
 }
 
 // BK and KYR over CAT, as far as the profile has them.
@@ -1062,17 +1065,19 @@ void printHelp(const String& topicArg) {
   helpLine("VOLUME? | VOLUME <1..9> | VOLUME STEP <+-n>");
 
   if (otherRadio) {
+    const bool civ = currentProtocolType() == PROTO_CIV;
     helpHeading(HELP_RADIO, "IC-7300 / CI-V extensions:");
     helpLine("CIVADDR? | CIVADDR <hex>");
-    helpLine("NBLEVEL? | NBLEVEL <0..100> | NBLEVEL STEP <+-n>");
+    if (!civ) printSteppedLevelHelp();
+    if (civ) helpLine("NBLEVEL? | NBLEVEL <0..100> | NBLEVEL STEP <+-n>");
     helpLine("NB? | NB OFF | ON | TOGGLE");
     helpLine("FILSHAPE? | FILSHAPE SHARP | SOFT | TOGGLE");
     helpLine("FILWIDTH? | FILWIDTH <1..3> | NEXT | PREV");
     helpLine("LOCK? | LOCK OFF | ON | TOGGLE");
     helpLine("MONITOR? | MONITOR OFF | ON | TOGGLE");
-    helpLine("MONLEVEL? | MONLEVEL <0..100> | MONLEVEL STEP <+-n>");
+    if (civ) helpLine("MONLEVEL? | MONLEVEL <0..100> | MONLEVEL STEP <+-n>");
     helpLine("NOTCH? | NOTCH OFF | ON | TOGGLE | MID | NAR | WIDE");
-    helpLine("NRLEVEL? | NRLEVEL <0..100> | NRLEVEL STEP <+-n>");
+    if (civ) helpLine("NRLEVEL? | NRLEVEL <0..100> | NRLEVEL STEP <+-n>");
     helpLine("NR? | NR OFF | ON | TOGGLE");
     helpLine("PBT1? | PBT1 <-128..127> | CENTER | STEP <+-n>");
     helpLine("PBT2? | PBT2 <-128..127> | CENTER | STEP <+-n>");
@@ -1179,7 +1184,7 @@ void printHelp(const String& topicArg) {
     helpLine("NB? | NB OFF | ON | TOGGLE");
     helpLine("NOTCH? | NOTCH OFF | ON | TOGGLE");
     helpLine("NR? | NR OFF | ON | TOGGLE");
-    printYaesuRxLevelHelp();
+    printSteppedLevelHelp();
     printCatSettingsHelp();
     helpLine("RXTX?");
     helpLine("SPLIT? | SPLIT OFF | ON | TOGGLE");
@@ -2024,28 +2029,28 @@ static bool handleConsoleCwSwitches(const String& upper) {
   return false;
 }
 
-// NRLEVEL and NBLEVEL on the Yaesu ASCII radios, in their steps: ? | <n> | STEP <+-n>. CI-V has
-// its own in percent (NRLEVEL, NBLEVEL commands), the FT-857/897 its menus.
-static bool handleConsoleYaesuRxLevels(const String& line, const String& upper) {
-  for (const RxLevel level : {RxLevel::Nr, RxLevel::Nb}) {
-    const String name = level == RxLevel::Nr ? "NRLEVEL" : "NBLEVEL";
+// NRLEVEL, NBLEVEL and MONLEVEL on the ASCII radios, in their steps: ? | <n> | STEP <+-n>. CI-V
+// has its own in percent (the commands of the same name), the FT-857/897 its menus.
+static bool handleConsoleSteppedLevels(const String& line, const String& upper) {
+  for (const RxLevel level : {RxLevel::Nr, RxLevel::Nb, RxLevel::Monitor}) {
+    const String name = rxLevelName(level);
     uint16_t value = 0;
     if (upper == name + "?") {
-      if (reportFeatureFailure(yaesuRxLevelQuery(level, value), (name + "?").c_str())) return true;
+      if (reportFeatureFailure(steppedLevelQuery(level, value), (name + "?").c_str())) return true;
     } else if (upper.startsWith(name + " STEP ")) {
       int32_t delta = 0;
       if (!parseStepArg(line, upper, (name + " STEP ").c_str(), delta)) return false;
-      if (reportFeatureFailure(yaesuRxLevelStep(level, (int)delta, value), name.c_str())) return true;
+      if (reportFeatureFailure(steppedLevelStep(level, (int)delta, value), name.c_str())) return true;
     } else if (upper.startsWith(name + " ")) {
       long want = 0;
       uint16_t min = 0;
       uint16_t max = 0;
-      const bool ranged = yaesuRxLevelRange(level, min, max);
+      const bool ranged = steppedLevelRange(level, min, max);
       if (!parseRangedIntArg(upper, (name + " ").c_str(), ranged ? min : 0, ranged ? max : 99, want)) {
         printInvalidRange(name, min, max);
         return true;
       }
-      if (reportFeatureFailure(yaesuRxLevelSet(level, (uint16_t)want, value), name.c_str())) return true;
+      if (reportFeatureFailure(steppedLevelSet(level, (uint16_t)want, value), name.c_str())) return true;
     } else {
       continue;
     }

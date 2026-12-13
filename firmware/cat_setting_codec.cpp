@@ -6,6 +6,12 @@
 #include <stdlib.h>
 #include <string.h>
 
+// The TS-2000 AGC time constants HamTRC sets, as Hamlib; a constant between two reads as the
+// slower one.
+static constexpr int kGtTimeFast = 5;
+static constexpr int kGtTimeMid = 10;
+static constexpr int kGtTimeSlow = 20;
+
 uint8_t levelScaleToPercent(LevelScale scale, uint16_t raw) {
   if (raw <= scale.rawMin || scale.rawMax <= scale.rawMin) return 0;
   if (raw >= scale.rawMax) return 100;
@@ -162,6 +168,7 @@ const char* asciiAgcReadCommand(AgcEncoding encoding) {
   switch (encoding) {
     case AgcEncoding::YaesuGt0: return "GT0;";
     case AgcEncoding::KenwoodGt:
+    case AgcEncoding::KenwoodGtTime:
     case AgcEncoding::ElecraftGt: return "GT;";
     case AgcEncoding::None: break;
   }
@@ -182,6 +189,13 @@ bool asciiAgcDecode(AgcEncoding encoding, const char* digits, AgcMode& out) {
     case AgcEncoding::KenwoodGt:
       if (!exactDigits(digits, 3, value) || value > 2) return false;
       out = value == 0 ? AgcMode::Off : value == 1 ? AgcMode::Fast : AgcMode::Slow;
+      return true;
+    case AgcEncoding::KenwoodGtTime:
+      if (!exactDigits(digits, 3, value) || value > kGtTimeSlow) return false;
+      out = value == 0             ? AgcMode::Off
+            : value <= kGtTimeFast ? AgcMode::Fast
+            : value <= kGtTimeMid  ? AgcMode::Mid
+                                   : AgcMode::Slow;
       return true;
     case AgcEncoding::ElecraftGt:
       if (!exactDigits(digits, 3, value) || (value != 2 && value != 4)) return false;
@@ -208,6 +222,12 @@ bool asciiAgcEncode(AgcEncoding encoding, AgcMode mode, char* out, size_t size) 
       if (mode == AgcMode::Off) code = 0;
       else if (mode == AgcMode::Fast) code = 1;
       else if (mode == AgcMode::Slow) code = 2;
+      break;
+    case AgcEncoding::KenwoodGtTime:
+      if (mode == AgcMode::Off) code = 0;
+      else if (mode == AgcMode::Fast) code = kGtTimeFast;
+      else if (mode == AgcMode::Mid) code = kGtTimeMid;
+      else if (mode == AgcMode::Slow) code = kGtTimeSlow;
       break;
     case AgcEncoding::ElecraftGt:
       if (mode == AgcMode::Fast) code = 2;
@@ -253,7 +273,8 @@ const char* asciiAttReadCommand(FrontEndEncoding encoding) {
 }
 
 // What follows PA or RA: Yaesu "0n"; Kenwood width digits, which the TS-480 follows with width
-// zeros.
+// zeros and the TS-2000 with the sub receiver's setting (its PC control command table). Hamlib
+// too reads the first value only.
 static bool frontEndDecode(FrontEndEncoding encoding, size_t width, const char* digits, uint8_t max,
                            uint8_t& out) {
   int value = 0;
@@ -263,7 +284,7 @@ static bool frontEndDecode(FrontEndEncoding encoding, size_t width, const char* 
     const int scale = width == 1 ? 10 : 100;
     int both = 0;
     if (!exactDigits(digits, width, value)) {
-      if (!exactDigits(digits, width * 2, both) || both % scale != 0) return false;
+      if (!exactDigits(digits, width * 2, both)) return false;
       value = both / scale;
     }
   } else {
@@ -336,7 +357,8 @@ bool asciiRfPowerEncode(uint16_t watts, char* out, size_t size) {
 bool rfGainScaleFor(RfGainEncoding encoding, LevelScale& out) {
   switch (encoding) {
     case RfGainEncoding::Civ:
-    case RfGainEncoding::YaesuRg0: out = {0, 255}; return true;
+    case RfGainEncoding::YaesuRg0:
+    case RfGainEncoding::KenwoodRg255: out = {0, 255}; return true;
     case RfGainEncoding::YaesuRg0Ft891: out = {0, 30}; return true;
     case RfGainEncoding::KenwoodRg: out = {0, 100}; return true;
     case RfGainEncoding::ElecraftRg: out = {190, 250}; return true;
@@ -350,6 +372,7 @@ const char* rfGainReplyPrefix(RfGainEncoding encoding) {
     case RfGainEncoding::YaesuRg0:
     case RfGainEncoding::YaesuRg0Ft891: return "RG0";
     case RfGainEncoding::KenwoodRg:
+    case RfGainEncoding::KenwoodRg255:
     case RfGainEncoding::ElecraftRg: return "RG";
     case RfGainEncoding::Civ:
     case RfGainEncoding::None: break;
@@ -362,6 +385,7 @@ const char* rfGainReadCommand(RfGainEncoding encoding) {
     case RfGainEncoding::YaesuRg0:
     case RfGainEncoding::YaesuRg0Ft891: return "RG0;";
     case RfGainEncoding::KenwoodRg:
+    case RfGainEncoding::KenwoodRg255:
     case RfGainEncoding::ElecraftRg: return "RG;";
     case RfGainEncoding::Civ:
     case RfGainEncoding::None: break;
@@ -499,8 +523,13 @@ bool civToneDecode(const uint8_t* bcd, uint16_t& tenthsOut) {
   return true;
 }
 
-bool asciiLockDigitDecode(char digit, const char* offDigits, bool& onOut) {
-  if (digit < '0' || digit > '9') return false;
-  onOut = strchr(offDigits, digit) == nullptr;
+bool asciiLockDecode(const char* digits, const char* offDigits, bool& onOut) {
+  if (!digits || !digits[0] || digits[0] == ';') return false;
+  bool on = false;
+  for (const char* c = digits; *c && *c != ';'; ++c) {
+    if (*c < '0' || *c > '9') return false;
+    if (!strchr(offDigits, *c)) on = true;
+  }
+  onOut = on;
   return true;
 }

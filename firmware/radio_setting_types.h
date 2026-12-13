@@ -16,8 +16,9 @@ enum class BreakInMode : uint8_t { Off, On, Semi, Full };
 // in ms (0 is full break-in where the radio has it).
 enum class CwLevel : uint8_t { Speed, Pitch, Delay };
 
-// The receive DSP levels: noise reduction and noise blanker.
-enum class RxLevel : uint8_t { Nr, Nb };
+// The receive DSP levels, noise reduction and noise blanker, and the TX monitor's, which the
+// Kenwoods set the same way.
+enum class RxLevel : uint8_t { Nr, Nb, Monitor };
 
 // The receive filter values (rx_filter_codec.h, radio_features.h rxFilterLevel*): the IF shift,
 // the width, the manual notch, contour and APF frequencies and the low and high cut in Hz, the
@@ -37,6 +38,7 @@ enum class RxFilterEncoding : uint8_t {
   YaesuFtdx101,  // the same but the SSB width table and the EX menu numbers (main band)
   YaesuFt891,    // IS0 with an on digit, its 4-digit EX cut menus; no width (it depends on NA)
   KenwoodTs480,  // SL and SH, the slope tune cuts in SSB, FM and AM
+  KenwoodTs2000, // the same commands, but the TS-2000's high cuts (1400..5000 Hz in SSB and FM)
 };
 
 // The repeater shift: simplex, or the TX frequency above or below.
@@ -47,6 +49,8 @@ enum class AgcEncoding : uint8_t {
   None,
   YaesuGt0,    // GT0n: 0 off, 1 fast, 2 mid, 3 slow, 4 auto; read 4..6 is auto (FTDX10/101, FT-891)
   KenwoodGt,   // GTnnn: 000 off, 001 fast, 002 slow (TS-480)
+  // GTnnn: 000 off, 001..020 the time constant (TS-2000)
+  KenwoodGtTime,
   ElecraftGt,  // GTnnn: 002 fast, 004 slow (KX2)
 };
 
@@ -55,7 +59,8 @@ enum class AgcEncoding : uint8_t {
 enum class FrontEndEncoding : uint8_t {
   None,
   Yaesu,    // PA0n, RA0n (FTDX10/101, FT-891)
-  Kenwood,  // PAn, RAnn (TS-480, KX2); the TS-480 answers PAn0 and RAnn00
+  Kenwood,  // PAn, RAnn (TS-480, KX2); the TS-480 answers PAn0 and RAnn00,
+            // the TS-2000 the sub receiver's setting in place of the zeros
 };
 
 // How an ASCII radio's PC reads and sets the RF power. The Icoms all use 14 0A.
@@ -72,5 +77,6 @@ enum class RfGainEncoding : uint8_t {
   YaesuRg0,      // RG0nnn, 000..255 (FTDX10; FTDX101 main band)
   YaesuRg0Ft891, // RG0nnn, 000..030 (FT-891)
   KenwoodRg,     // RGnnn, 000..100 (TS-480)
+  KenwoodRg255,  // RGnnn, 000..255 (TS-2000)
   ElecraftRg,    // RGnnn, 190..250 = -60..0 dB (KX2)
 };

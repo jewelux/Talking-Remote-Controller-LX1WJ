@@ -34,6 +34,7 @@ void resetLiveRadioState() {
   live.activeVfoA = true;
   live.lockKnown = false;
   live.lockOn = false;
+  live.monitorOnLevel = 0;
 }
 
 void rememberLiveFrequency(uint64_t hz, uint32_t nowMs) {

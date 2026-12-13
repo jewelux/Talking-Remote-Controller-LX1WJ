@@ -13,7 +13,8 @@ It is meant as a short engineering overview, not as a promise list.
 | ICOM IC-706 CI-V | CI-V | implemented | implemented | n/a | implemented | n/a | implemented | not recently verified | Frequency, mode and S-meter. No IC-706 variant has the PO or SWR meter command. |
 | ICOM IC-706 RS-232 | RS-232 | implemented | implemented | n/a | implemented | n/a | implemented | not recently verified | As the CI-V slot. |
 | Xiegu G106 | CI-V (TTL) | implemented | implemented | n/a | n/a | n/a | implemented | tested on hardware | Frequency and mode only. Read and set tested on the Mini-HamTRC TTL CAT port (J3), November 2026. |
-| Kenwood TS-480 | ASCII / CAT | implemented | implemented | n/a | implemented | implemented | implemented | not tested | SWR from `RM;` (SWR, COMP and ALC in one reply). NR and NB; PROC, mic gain and VOX (see below). |
+| Kenwood TS-2000 | ASCII / CAT | implemented | implemented | n/a | implemented | implemented | implemented | not tested | Slot 19. As the TS-480 (its PC control command table, Hamlib `ts2000.c`), but `RM1;RM;` for SWR, `RG` 0–255, its own high cuts, AGC speeds and auto notch; no tone or CTCSS yet. See `docs/radios/kenwood-ts-2000.md`. |
+| Kenwood TS-480 | ASCII / CAT | implemented | implemented | n/a | implemented | implemented | implemented | not tested | SWR from `RM;` (SWR, COMP and ALC in one reply). VFO A/B, split, RIT, lock, tuner, TX monitor; NR and NB; PROC, mic gain and VOX (see below). |
 | Elecraft KX2 | ASCII / CAT | implemented | implemented | implemented | implemented | implemented | implemented | not tested | NB, preamp, attenuator, AGC fast and slow, power switch. |
 | Yaesu FT-817 | CAT | implemented | implemented | implemented | implemented | implemented | implemented | tested on hardware | FT8x7 family notes are documented separately. |
 | Yaesu FT-818 | CAT | implemented | implemented | partial | implemented | partial | implemented | not recently verified | Mirrors the FT-817 family path. |
@@ -40,12 +41,14 @@ them in its EEPROM: see the FT-8x7 pages.
 | FTDX10 | off, fast, mid, slow, auto | IPO, AMP1, AMP2 | 6, 12, 18 dB | `RG0` 0–255 | 5–100 W | `PR0`, `PL` 0–100 | 0–100 | 0–100 | 30–3000 ms (VD step) | CAT manual, Hamlib |
 | FTDX101D/MP | off, fast, mid, slow, auto | IPO, AMP1, AMP2 | 6, 12, 18 dB | `RG0` 0–255 | D: 5–100 W, MP: – | – | 0–100 | 0–100 | 30–3000 ms (VD step) | CAT manual, Hamlib, flrig |
 | FT-891 | off, fast, mid, slow, auto | IPO, AMP | on | `RG0` 0–30 | 5–100 W | `PR0`, `PL` 0–100 | 0–100 | 0–100 | 30–3000 ms | CAT manual, Hamlib, flrig |
+| TS-2000 | off, fast, mid, slow | on | on | `RG` 0–255 | 5–100 W | `PR`, `PL` input 0–100 | 0–100 | `VG` 0–9 | 0–3000 ms, 150 ms steps | PC control command table, Hamlib |
 | TS-480 | off, fast, slow | on | on | `RG` 0–100 | 5–100 W | `PR`, `PL` input 0–100 | 0–100 | `VG` 0–9 | 0–3000 ms, 150 ms steps | PC command reference, Hamlib |
 | KX2 | fast, slow | on | 10 dB | `RG` 190–250 | 0–15 W | – | – | – | – | programmer's reference, Hamlib |
 
 A Yaesu set to auto reads back as auto, whichever speed the radio picked. The TS-480 has no AGC
-setting in FM. The IC-7760 attenuator reads every 3 dB step Icom lists, but HamTRC sets only the
-6, 12 and 18 dB that Hamlib has too. On the IC-705 the 144 and 430 MHz bands have one preamp level
+setting in FM. The TS-2000 AGC is a time constant, 0–20: HamTRC sets 0, 5, 10 and 20, as Hamlib, and
+reads a value between two as the slower one. The IC-7760 attenuator reads every 3 dB step Icom
+lists, but HamTRC sets only the 6, 12 and 18 dB that Hamlib has too. On the IC-705 the 144 and 430 MHz bands have one preamp level
 and no attenuator. The IC-7100 attenuator is 12 dB in its CI-V table (Hamlib has 20); its 144 and
 430 MHz bands have one preamp level too. "on" means the sources do not agree on the dB. The FTDX101MP CAT manual gives
 `PC` 5–100 where Hamlib scales it to 200 W, so its RF power says "not available". The TS-480HX
@@ -63,12 +66,26 @@ RF gain over CAT.
 None of these sets is tested on a radio yet.
 
 `NRLEVEL` and `NBLEVEL` are in percent on the Icoms (`14 06`, `14 12`), in the radio's own steps on
-the FTDX10, FTDX101 and FT-891 (`RL0` 1–15, `NL0` 0–10, their CAT manuals and Hamlib), and the
-menu values on the FT-857/897.
+the FTDX10, FTDX101 and FT-891 (`RL0` 1–15, `NL0` 0–10, their CAT manuals and Hamlib) and on the
+TS-480 and TS-2000 (`RL` 0–9, `NL` 1–10), and the menu values on the FT-857/897. With NR1, `RL` 0 is
+the Kenwoods' automatic level.
+
+On the TS-480 and TS-2000 (the PC command reference, the PC control command table, Hamlib):
+
+- `VFO A | B`, `SPLIT`, `TXFREQ?`: `FR` and `FT` pick the VFO that receives and the one that
+  transmits. Choosing a VFO keeps split on or off. On a memory channel, `SPLIT ON | OFF` and
+  `TXFREQ?` answer an error. `FREQ` reads and sets VFO A, also while VFO B is selected
+- `RIT`: `RT`, `RC`, `RU`, `RD`, offset ±9999 Hz. Setting the offset with RIT off switches RIT on
+  for a moment, as the radio clears the offset only with RIT or XIT on
+- `TUNER`, `TUNE`: `AC`; `LOCK`: `LK`, both of the radio's locks
+- `MONITOR`, `MONLEVEL`: `ML`, 0 off, 1–9. `MONITOR ON` takes the level it had when HamTRC switched
+  it off, otherwise 1
+- `RXTX?`, `SPLIT?` and RIT are read from the status answer `IF`
 
 `ANOTCH?` and `ANOTCH OFF | ON | TOGGLE` (Bank 2 `0`) read and set the auto notch, not the
 manual notch of `NOTCH`: Icom `16 41` and Yaesu `BC0`, 0 off and 1 on (the CI-V guides and CAT
-manuals, Hamlib). The TS-480 reference has no notch command. `NOTCH OFF | ON` on the FTDX10,
+manuals, Hamlib), and the TS-2000 `NT` (its command table, Hamlib, flrig). The TS-480 reference has
+no notch command. `NOTCH OFF | ON` on the FTDX10,
 FTDX101D/MP and FT-891 sends `BP00000;` and `BP00001;` (three digits, as the CAT manuals, Hamlib
 and flrig have it) and is read back.
 
@@ -89,6 +106,7 @@ highest; back to `OFF` only by setting it. `WIDTH NORMAL` has no place among the
 | FTDX101D/MP | as FTDX10, SSB 300–3200 Hz | `NA0` | as FTDX10 | as FTDX10 | as FTDX10 | as FTDX10 | as FTDX10, its own menu numbers | CAT manuals, Hamlib, flrig; cuts CAT manuals |
 | FT-891 | – | `NA0` | `IS0`, on digit | `BP01` | as FTDX10 | as FTDX10 | its EX menus, no FM | CAT manual, Hamlib, flrig; cuts CAT manual |
 | TS-480 | – | – | – | – | – | – | `SL`, `SH` in SSB, FM and AM: low 0–1000 Hz, high 1000–5000 Hz | PC command reference, Hamlib |
+| TS-2000 | – | – | – | – | – | – | `SL`, `SH` in SSB, FM and AM: low 0–1000 Hz, high 1400–5000 Hz (AM 2500–5000) | PC control command table, Hamlib |
 | FT-857/897 | – | `NAR?` (read) | – | – | – | – | `HPF`, `LPF`, menus 46 and 47 (experimental) | EEPROM map |
 
 The FTDX10 SSB widths 12–14 are 2250, 2400 and 2450 Hz in its CAT manual and flrig; Hamlib uses
@@ -115,7 +133,8 @@ The offset itself is not set over CAT.
 `ALC?` (Bank 1 `5`) reads the ALC meter while transmitting, in percent of full scale: on the
 Icoms `15 13`, 0–120 (their CI-V guides and Hamlib), on the FTDX10, FTDX101 and FT-891 `RM4`,
 0–255 (their CAT manuals; flrig scales it so, Hamlib reads the same command). The FT-8x7 says its
-own 0–15 meter, from the undocumented `BD`.
+own 0–15 meter, from the undocumented `BD`. The TS-480 and TS-2000 have an ALC meter (`RM3`), but
+their manuals and Hamlib give it different full scales, so it is left out.
 
 ### CW
 
@@ -126,6 +145,7 @@ own 0–15 meter, from the undocumented `BD`.
 | FTDX101D/MP | on/off | on/off | 4–60 WPM | 300–1050 Hz | – | CAT manual, Hamlib, flrig |
 | FT-891 | on/off | on/off | 4–60 WPM | 300–1050 Hz | 30–3000 ms | CAT manual, Hamlib |
 | TS-480 | – | – | 10–60 WPM | – | 0–1000 ms, 50 ms steps, 0 full break-in | PC command reference, Hamlib |
+| TS-2000 | – | – | 10–60 WPM | – | 0–1000 ms, 50 ms steps | Hamlib |
 | KX2 | – | – | 8–50 WPM | – | – | programmer's reference, Hamlib |
 
 Left out where the sources disagree: the Icom keyer speed (Hamlib's table is not linear) and
@@ -160,6 +180,7 @@ speaks or sets the CI-V address. Bank 9 `1` double press (console `PROFILE RESET
 | 16 | Yaesu FT-847 | RS-232 | 4800 | 4800, 9600, 57600 |
 | 17 | Icom IC-705 | CI-V jack | 9600 | 4800, 9600, 19200, 38400, 57600, 115200 |
 | 18 | Icom IC-7760 | CI-V jack | 19200 | 4800, 9600, 19200, 38400, 57600, 115200 |
+| 19 | Kenwood TS-2000 | RS-232 | 9600 | 4800, 9600, 19200, 38400, 57600 |
 | 25 | Icom IC-7100 | CI-V jack | 9600 | 4800, 9600, 19200, 38400, 57600, 115200 |
 
 The Icom CI-V jack itself goes up to 19200 baud on the IC-7300, IC-705, IC-706 and IC-7100; HamTRC

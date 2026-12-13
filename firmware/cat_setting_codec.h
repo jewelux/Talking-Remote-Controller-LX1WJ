@@ -153,6 +153,7 @@ uint8_t meterPercent(uint16_t raw, uint16_t fullScale);
 void civToneEncode(uint16_t tenths, uint8_t out[3]);
 bool civToneDecode(const uint8_t* bcd, uint16_t& tenthsOut);
 
-// An ASCII lock reply digit: on unless it is one of offDigits ("0", or "04" on the FTDX101).
-// False when digit is not a digit.
-bool asciiLockDigitDecode(char digit, const char* offDigits, bool& onOut);
+// An ASCII lock reply after its letters: on when any digit is not one of offDigits ("0", or "04"
+// on the FTDX101; the Kenwoods answer two digits for two locks). False on anything but digits (the
+// ';' may be left out).
+bool asciiLockDecode(const char* digits, const char* offDigits, bool& onOut);

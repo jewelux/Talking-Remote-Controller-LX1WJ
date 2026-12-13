@@ -50,7 +50,7 @@ struct RadioCapabilities {
   bool setNotch = false;
   bool getNotchWidth = false;
   bool setNotchWidth = false;
-  bool getAutoNotch = false;  // Icom 16 41, Yaesu BC0 (not the manual notch above)
+  bool getAutoNotch = false;  // Icom 16 41, Yaesu BC0, TS-2000 NT (not the manual notch above)
   bool setAutoNotch = false;
   // CAT tone squelch (CTCSS encode, or encode and decode), its tone, and the repeater shift. The
   // FT-8x7 has its own (radio_features_tone.cpp, Bank 6) and leaves these off.
@@ -221,6 +221,7 @@ enum class RadioModel : uint8_t {
   Ic7760,  // CI-V main/sub receiver selection
   Ic7100,  // CI-V menu addresses (VOX delay, transceive)
   Ts480,   // two-level NR
+  Ts2000,  // two-level NR, as the TS-480
   Ft817,   // FT-8x7 EEPROM map, VFO tracking and keypad layout
   Ft818,
   Ft857,   // FT-857 and FT-897
