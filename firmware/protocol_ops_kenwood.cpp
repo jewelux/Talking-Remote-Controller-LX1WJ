@@ -1,5 +1,7 @@
 #include "protocol_ops_kenwood.h"
 
+#include "cat_setting_codec.h"
+#include "ft8x7_codec.h"
 #include "kenwood_codec.h"
 #include "protocol_ascii.h"
 #include "protocol_ops_ascii.h"
@@ -159,4 +161,22 @@ bool kenwoodSetMonitorEnabled(const RadioProfile& sp, bool on) {
   if (!asciiSetRxLevel(sp, RxLevel::Monitor, 0)) return false;
   live.monitorOnLevel = level;
   return true;
+}
+
+// ---- DCS code ----
+
+bool kenwoodQueryDcsCode(const RadioProfile& sp, uint16_t& codeOut, uint32_t timeoutMs) {
+  if (sp.protocol != PROTO_KENWOOD_ASCII || !sp.caps.getDcs) return false;
+  AsciiReply line;
+  uint16_t index = 0;
+  return transactAsciiCommand("QC;", line, "QC", timeoutMs) && asciiDigitsDecode(line.c_str() + 2, 3, index) &&
+         index <= 255 && yaesuDcsCodeAt((uint8_t)index, codeOut);
+}
+
+bool kenwoodSetDcsCode(const RadioProfile& sp, uint16_t code) {
+  uint8_t index = 0;
+  if (sp.protocol != PROTO_KENWOOD_ASCII || !sp.caps.setDcs || !yaesuDcsCodeIndex(code, index)) return false;
+  char cmd[8];
+  snprintf(cmd, sizeof(cmd), "QC%03u;", (unsigned)index);
+  return asciiSendAndVerify(sp, cmd, kenwoodQueryDcsCode, code);
 }

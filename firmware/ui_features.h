@@ -35,6 +35,9 @@ void speakRxLevel(RxLevel level, uint16_t value);
 // "CTCSS 88.5 Hz"; "c t c s s 88.5".
 String ctcssText(uint16_t tenths);
 void speakCtcss(uint16_t tenths);
+// "DCS 023"; "d c s 0 2 3".
+String dcsText(uint16_t code);
+void speakDcs(uint16_t code);
 // "RPT PLUS", "RPT MINUS", "RPT SIMPLEX"; "repeater plus", "repeater off" (as Bank 6).
 const char* rptShiftName(RptShift shift);
 String rptShiftText(RptShift shift);

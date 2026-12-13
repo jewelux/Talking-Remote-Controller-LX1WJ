@@ -272,10 +272,21 @@
   the selected meter only, so the radio's meter switches to SWR), `RFGAIN` on `RG` 000..255, the
   low and high cut on its own steps (high cut 1400..5000 Hz), NR off, NR1, NR2, AGC off, fast, mid
   and slow, and auto notch.
-  Tone, CTCSS and DCS are not yet sent on Kenwood radios. Not yet tested on a radio
+  Not yet tested on a radio
 - TS-480 and TS-2000: VFO A and B, split and TX frequency (Bank 3), RIT and its offset (Bank 5), the
   antenna tuner and the TX monitor with its level (Bank 4), the dial lock and RX or TX (Bank 1), and
   the NR and NB levels (Bank 2); the same from the console. Not yet tested on a radio
+- TS-2000: tone squelch over CAT, the first Kenwood with it. `TONE` CTCSS both ways is `CT1`,
+  encode only `TO1`; `CTCSS` writes the tone to `TN` and `CN` alike, from the TS-2000's 38 EIA
+  tones (67.0 to 250.3 Hz, no 69.3; Bank 6 `B`/`C` skip the tones it lacks); `TONE DCS` switches
+  DCS on (`DQ1`) and `DCS <code>` sets its code (`QC`; Bank 6 `4`, `2` short then hold).
+  `RPT` sets the shift with `OS` (0 simplex, 1 plus, 2 minus). Bank 6 works as on the FTDX10. Not yet tested on a radio
+- TS-480: tone squelch over CAT too, with the same commands. Its tone numbers start at 00 and it has
+  42 tones (67.0 to 254.1 Hz, with 69.3, 206.5, 229.1 and 254.1), as its instruction manual's
+  tables and Hamlib's `kenwood42_ctcss_list` give them; its PC command reference has `TN` 00..42
+  (42 = 1750 Hz) and `CN` 00..41. FM only, on 29 and 51-54 MHz. No DCS and no `OS`, so `RPT` says
+  "not available". Untested: no tester with a TS-480 yet, and no second implementation (Hamlib
+  has none) to compare with
 - new profile 25: Icom IC-7100 on the CI-V jack (address 88h, 9600 baud; the radio's CI-V baud
   rate is Auto by default). Built from the CI-V table in the IC-7100 Advanced Instructions,
   chapter 20, and Hamlib: as the IC-7300, with the attenuator at 12 dB (`11 12`), `TRANSCEIVE`

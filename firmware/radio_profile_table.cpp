@@ -180,13 +180,17 @@ constexpr MeterCalPoint kKx2Swr[] = {{10, 100}, {999, 9990}};
 // Menu 56 offers 4800 to 115200; 9600 is the factory default.
 constexpr uint32_t kTs480Bauds[] = {4800, 9600, 19200, 38400, 57600, 115200};
 
-// PR, PL, MG, VX, VG and VD as in the TS-480 PC command reference and Hamlib kenwood.c.
+// PR, PL, MG, VX, VG and VD as in the TS-480 PC command reference and Hamlib kenwood.c. TO, TN,
+// CT and CN, the tone and CTCSS, in its PC command reference, FM only (instruction manual); Hamlib
+// has none for the TS-480. No OS: the reference has no repeater shift. Untested: no tester with a
+// TS-480 yet.
 constexpr RadioCapabilities kTs480Caps = {
     .getFreq = true, .setFreq = true, .getMode = true, .setMode = true,
     .getSmeter = true, .getRfPower = true, .setRfPower = true, .getSwr = true,
     .getRxTx = true, .getTxFreq = true,
     .getNr = true, .setNr = true, .getNrLevel = true, .setNrLevel = true,
     .getNb = true, .setNb = true, .getNbLevel = true, .setNbLevel = true,
+    .getTone = true, .setTone = true, .getCtcss = true, .setCtcss = true,
     .getDialLock = true, .setDialLock = true,
     .getMonitor = true, .setMonitor = true, .getMonitorLevel = true, .setMonitorLevel = true,
     .getTuner = true, .setTuner = true, .startTune = true,
@@ -214,6 +218,7 @@ constexpr SettingEncodings kTs480Settings = {
     .rfPowerMinWatts = 5,
     .cwSpeedMinWpm = 10, .cwSpeedMaxWpm = 60, .cwDelay = VoxDelayEncoding::Ms4, .cwDelayMinMs = 0,
     .cwDelayMaxMs = 1000, .cwDelayStepMs = 50, .rxFilter = RxFilterEncoding::KenwoodTs480,
+    .kenwoodTone = KenwoodToneTable::Ts480,
 };
 
 // The VFO choice, split, RIT and the monitor are in protocol_ops_kenwood.cpp. AC is the tuner in the
@@ -258,14 +263,19 @@ constexpr MeterCalPoint kTs480Swr[] = {{0, 100}, {4, 150}, {8, 200}, {12, 300}, 
 // answers 0..30 on the main band (SM1 0..15 on the sub band is not read). RM selects one meter
 // and answers only the selected one. RG is 000..255. GT is the AGC time constant, 000 off and
 // 001..020, not the TS-480's fast and slow. NT is the auto notch. SH has its
-// own high cuts (rx_filter_codec.h). NR0, NR1 and NR2 as the TS-480 (RadioModel::Ts2000). Tone,
-// CTCSS and DCS (TO, TN, CT, CN, DQ, QC) are not yet sent on Kenwood radios.
+// own high cuts (rx_filter_codec.h). NR0, NR1 and NR2 as the TS-480 (RadioModel::Ts2000). Tone
+// (TO, TN), CTCSS (CT, CN), DCS (DQ) and the repeater shift (OS) are in protocol_ops_ascii.cpp, the
+// DCS code (QC) in protocol_ops_kenwood.cpp.
 constexpr uint32_t kTs2000Bauds[] = {4800, 9600, 19200, 38400, 57600};
 
 constexpr RadioCapabilities kTs2000Caps = [] {
   RadioCapabilities caps = kTs480Caps;
   caps.getAutoNotch = true;
   caps.setAutoNotch = true;
+  caps.getDcs = true;
+  caps.setDcs = true;
+  caps.getRptShift = true;
+  caps.setRptShift = true;
   return caps;
 }();
 
@@ -276,6 +286,7 @@ constexpr SettingEncodings kTs2000Settings = [] {
   settings.agc = AgcEncoding::KenwoodGtTime;
   settings.rfGain = RfGainEncoding::KenwoodRg255;
   settings.rxFilter = RxFilterEncoding::KenwoodTs2000;
+  settings.kenwoodTone = KenwoodToneTable::Ts2000;
   return settings;
 }();
 
@@ -727,6 +738,15 @@ constexpr bool rfGainCapsHaveAnEncoding() {
   return true;
 }
 
+// A Kenwood's CTCSS tone is sent as its number in TN and CN, which only its table knows.
+constexpr bool kenwoodCtcssCapsHaveATable() {
+  for (const RadioProfile& p : kProfiles) {
+    const bool ctcss = p.caps.getCtcss || p.caps.setCtcss;
+    if (p.protocol == PROTO_KENWOOD_ASCII && ctcss && p.settings.kenwoodTone == KenwoodToneTable::None) return false;
+  }
+  return true;
+}
+
 static_assert(kProfileCount > 0, "no profiles");
 static_assert(slotsAscendAndAreUnique(), "kProfiles: slots must be unique, above 0 and in ascending order");
 static_assert(defaultBaudsAreOffered(), "kProfiles: a default baud is missing from that radio's bauds");
@@ -735,6 +755,7 @@ static_assert(asciiRadiosHaveFreqAndModeCommands(), "kProfiles: an ASCII radio l
 static_assert(codedRadiosHaveModeCodes(), "kProfiles: an ASCII or FT-8x7 radio lacks mode codes");
 static_assert(meterScalesAscend(), "kProfiles: a meter scale is not in ascending order");
 static_assert(swrRadiosHaveAScale(), "kProfiles: a radio with getSwr has no swrScale");
+static_assert(kenwoodCtcssCapsHaveATable(), "kProfiles: a Kenwood with CTCSS caps has no kenwoodTone table");
 static_assert(rfGainCapsHaveAnEncoding(), "kProfiles: an RF gain cap without an encoding for its protocol");
 
 }  // namespace

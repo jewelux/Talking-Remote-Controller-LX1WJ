@@ -30,3 +30,8 @@ bool kenwoodSetRitOffsetHz(const RadioProfile& sp, int32_t hz);
 // (RxLevel::Monitor). On takes the level it had when HamTRC switched it off, else 1 as Hamlib.
 bool kenwoodQueryMonitorEnabled(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs);
 bool kenwoodSetMonitorEnabled(const RadioProfile& sp, bool on);
+
+// QC, the TS-2000's DCS code (caps.getDcs, setDcs), sent as its place among the 104 standard codes:
+// 000 is 023, 103 is 754 (the command table, Hamlib ts2000.c). DCS on and off is asciiSetToneCode.
+bool kenwoodQueryDcsCode(const RadioProfile& sp, uint16_t& codeOut, uint32_t timeoutMs);
+bool kenwoodSetDcsCode(const RadioProfile& sp, uint16_t code);

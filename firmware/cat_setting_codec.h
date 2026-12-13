@@ -157,3 +157,12 @@ bool civToneDecode(const uint8_t* bcd, uint16_t& tenthsOut);
 // on the FTDX101; the Kenwoods answer two digits for two locks). False on anything but digits (the
 // ';' may be left out).
 bool asciiLockDecode(const char* digits, const char* offDigits, bool& onOut);
+
+// Kenwood TN and CN: the tone number of tenths in table (radio_setting_types.h), and back. TN's
+// 1750 Hz burst (TS-2000 39, TS-480 42) is not a CTCSS tone and is left out. False for a tone the
+// radio does not have, or table None.
+bool kenwoodCtcssToneNumber(KenwoodToneTable table, uint16_t tenths, uint8_t& numberOut);
+bool kenwoodCtcssToneAt(KenwoodToneTable table, uint8_t number, uint16_t& tenthsOut);
+// The next tone of table from tenths, up (dir > 0) or down, kept at the ends; tenths itself need
+// not be one of them. tenths for table None.
+uint16_t kenwoodCtcssToneStep(KenwoodToneTable table, uint16_t tenths, int8_t dir);

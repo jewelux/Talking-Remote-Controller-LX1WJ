@@ -884,10 +884,13 @@ static void printCatToneHelp() {
   if (currentProtocolType() == PROTO_YAESU_FT8X7) return;
   const RadioCapabilities& caps = currentProfile().caps;
   if (caps.getTone) {
-    helpLine(caps.setTone ? "TONE? | TONE OFF | CTCSS  (tone squelch)" : "TONE?  (tone squelch)");
+    helpLine(!caps.setTone  ? "TONE?  (tone squelch)"
+             : caps.setDcs ? "TONE? | TONE OFF | CTCSS | DCS  (tone squelch)"
+                           : "TONE? | TONE OFF | CTCSS  (tone squelch)");
     helpLine(caps.setTone ? "TONEDIR? | TONEDIR NEXT  (BOTH or encode only TX)" : "TONEDIR?");
   }
   if (caps.getCtcss) helpLine(caps.setCtcss ? "CTCSS? | CTCSS <Hz>  (a standard tone)" : "CTCSS?");
+  if (caps.getDcs) helpLine(caps.setDcs ? "DCS? | DCS <code>  (a standard code)" : "DCS?");
   if (caps.getRptShift) helpLine(caps.setRptShift ? "RPT? | RPT SIMPLEX | PLUS | MINUS  (repeater shift, FM)" : "RPT?");
 }
 
@@ -2061,10 +2064,11 @@ static bool handleConsoleSteppedLevels(const String& line, const String& upper) 
   return false;
 }
 
-// CTCSS? | CTCSS <Hz> and RPT? | RPT SIMPLEX | PLUS | MINUS on the CAT radios; the FT-8x7 has
-// its own (the FT-8x7 CTCSS and RPT commands, Bank 6). TONE and TONEDIR are shared.
+// CTCSS? | CTCSS <Hz>, DCS? | DCS <code> and RPT? | RPT SIMPLEX | PLUS | MINUS on the CAT radios;
+// the FT-8x7 has its own (the FT-8x7 CTCSS, DCS and RPT commands, Bank 6). TONE and TONEDIR are shared.
 static bool handleConsoleCatTone(const String& line, const String& upper) {
   uint16_t tenths = 0;
+  uint16_t code = 0;
   RptShift shift = RptShift::Simplex;
   if (upper == "CTCSS?") return replyFeature(ctcssToneQuery(tenths), "CTCSS?", tenths, ctcssText, speakCtcss);
   if (upper.startsWith("CTCSS ")) {
@@ -2076,6 +2080,16 @@ static bool handleConsoleCatTone(const String& line, const String& upper) {
       return true;
     }
     return replyFeature(status, "CTCSS", tenths, ctcssText, speakCtcss);
+  }
+  if (upper == "DCS?") return replyFeature(dcsCodeQuery(code), "DCS?", code, dcsText, speakDcs);
+  if (upper.startsWith("DCS ")) {
+    const long want = line.substring(4).toInt();
+    const FeatureStatus status = want > 0 && want <= 999 ? dcsCodeSet((uint16_t)want, code) : FeatureStatus::Invalid;
+    if (status == FeatureStatus::Invalid) {
+      Serial.println("DCS -> invalid (use a standard code, e.g. 023)");
+      return true;
+    }
+    return replyFeature(status, "DCS", code, dcsText, speakDcs);
   }
   if (upper == "RPT?") return replyFeature(rptShiftQuery(shift), "RPT?", shift, rptShiftText, speakRptShift);
   if (upper.startsWith("RPT ")) {

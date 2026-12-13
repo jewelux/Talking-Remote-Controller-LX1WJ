@@ -212,6 +212,23 @@ void speakCtcss(uint16_t tenths) {
   speakDigitsAndPoint(toneTenthsLabel(tenths));
 }
 
+// 23 -> "023".
+static String dcsDigits(uint16_t code) {
+  char digits[8] = "";
+  snprintf(digits, sizeof(digits), "%03u", (unsigned)code);
+  return digits;
+}
+
+String dcsText(uint16_t code) {
+  return "DCS " + dcsDigits(code);
+}
+
+void speakDcs(uint16_t code) {
+  if (!g_speechEnabled) return;
+  speakLabel("dcs");
+  speakDigitsAndPoint(dcsDigits(code));
+}
+
 const char* rptShiftName(RptShift shift) {
   switch (shift) {
     case RptShift::Plus: return "PLUS";
