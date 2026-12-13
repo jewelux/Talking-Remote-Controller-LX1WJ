@@ -86,13 +86,31 @@ void speakAgc(AgcMode mode) {
   speakToken(agcModeName(mode));
 }
 
+const char* rxLevelName(RxLevel level) {
+  switch (level) {
+    case RxLevel::Nr: return "NRLEVEL";
+    case RxLevel::Nb: return "NBLEVEL";
+    case RxLevel::Monitor: return "MONLEVEL";
+  }
+  return "";
+}
+
+static const char* rxLevelLabel(RxLevel level) {
+  switch (level) {
+    case RxLevel::Nr: return "noisereduction";
+    case RxLevel::Nb: return "noiseblanker";
+    case RxLevel::Monitor: return "monitor";
+  }
+  return "";
+}
+
 String rxLevelText(RxLevel level, uint16_t value) {
-  return String(level == RxLevel::Nr ? "NRLEVEL " : "NBLEVEL ") + String((int)value);
+  return String(rxLevelName(level)) + " " + String((int)value);
 }
 
 void speakRxLevel(RxLevel level, uint16_t value) {
   if (!g_speechEnabled) return;
-  speakLabel(level == RxLevel::Nr ? "noisereduction" : "noiseblanker");
+  speakLabel(rxLevelLabel(level));
   speakDigitsAndPoint(String((int)value));
 }
 

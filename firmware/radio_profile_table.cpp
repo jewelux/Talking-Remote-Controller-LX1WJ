@@ -159,8 +159,14 @@ constexpr uint32_t kTs480Bauds[] = {4800, 9600, 19200, 38400, 57600, 115200};
 constexpr RadioCapabilities kTs480Caps = {
     .getFreq = true, .setFreq = true, .getMode = true, .setMode = true,
     .getSmeter = true, .getRfPower = true, .setRfPower = true, .getSwr = true,
-    .getNr = true, .setNr = true, .getNb = true, .setNb = true,
+    .getRxTx = true, .getTxFreq = true,
+    .getNr = true, .setNr = true, .getNrLevel = true, .setNrLevel = true,
+    .getNb = true, .setNb = true, .getNbLevel = true, .setNbLevel = true,
     .getTone = true, .setTone = true, .getCtcss = true, .setCtcss = true,
+    .getDialLock = true, .setDialLock = true,
+    .getMonitor = true, .setMonitor = true, .getMonitorLevel = true, .setMonitorLevel = true,
+    .getTuner = true, .setTuner = true, .startTune = true,
+    .getVfo = true, .setVfo = true, .getSplit = true, .setSplit = true, .getRit = true, .setRit = true,
     .getAgc = true, .setAgc = true,
     .getAtt = true, .setAtt = true, .getPreamp = true, .setPreamp = true, .getRfGain = true, .setRfGain = true,
     .getCwSpeed = true, .setCwSpeed = true, .getCwDelay = true, .setCwDelay = true,
@@ -187,16 +193,24 @@ constexpr SettingEncodings kTs480Settings = {
     .kenwoodTone = KenwoodToneTable::Ts480,
 };
 
+// The VFO choice, split, RIT and the monitor are in protocol_ops_kenwood.cpp. AC is the tuner in the
+// receive path, in the transmit path and the start of a tune; LK the frequency and the tuning control
+// lock. Both as Hamlib sends them.
 constexpr AsciiCommandSet kTs480Commands = {
     .freqGet = "FA;", .freqSetFormat = "FA%011llu;",
     .modeGet = "MD;", .modeSetFormat = "MD%s;",
+    .vfoAGet = "FA;", .vfoASetFormat = "FA%011llu;",
+    .vfoBGet = "FB;", .vfoBSetFormat = "FB%011llu;",
+    .ifGet = "IF;", .idGet = "ID;",
     .smeterGet = "SM0;", .swrGet = "RM;",
     .nrGet = "NR;", .nrOnCmd = "NR1;", .nrOffCmd = "NR0;",
     .nbGet = "NB;", .nbOnCmd = "NB1;", .nbOffCmd = "NB0;",
+    .tunerGet = "AC;", .tunerOnCmd = "AC110;", .tunerOffCmd = "AC100;", .tuneStartCmd = "AC111;",
+    .lockGet = "LK;", .lockOnCmd = "LK11;", .lockOffCmd = "LK00;",
     .freqReplyPrefix = "FA", .modeReplyPrefix = "MD", .ifReplyPrefix = "IF",
     .idReplyPrefix = "ID", .omReplyPrefix = "OM", .smeterReplyPrefix = "SM0",
     .swrReplyPrefix = "RM1", .nrReplyPrefix = "NR",
-    .nbReplyPrefix = "NB",
+    .nbReplyPrefix = "NB", .tunerReplyPrefix = "AC", .lockReplyPrefix = "LK",
 };
 
 // 9 is FSK-R and 8 is no mode (Hamlib kenwood_mode_table, flrig TS480SAT). There is no DIGI.
@@ -220,7 +234,7 @@ constexpr MeterCalPoint kTs480Swr[] = {{0, 100}, {4, 150}, {8, 200}, {12, 300}, 
 // table and Hamlib ts2000.c): menu 56 offers 4800 to 57600, 9600 is the factory default. SM0
 // answers 0..30 on the main band (SM1 0..15 on the sub band is not read). RM selects one meter
 // and answers only the selected one. RG is 000..255. GT is the AGC time constant, 000 off and
-// 001..020, not the TS-480's fast and slow: AGC is off here until it has an encoding. SH has its
+// 001..020, not the TS-480's fast and slow. NT is the auto notch. SH has its
 // own high cuts (rx_filter_codec.h). NR0, NR1 and NR2 as the TS-480 (RadioModel::Ts2000). Tone
 // (TO, TN), CTCSS (CT, CN) and the repeater shift (OS) as protocol_ops_ascii.cpp sends them; a DCS
 // set on the radio (DQ) is read, but HamTRC does not set DCS or its code (QC).
@@ -228,8 +242,8 @@ constexpr uint32_t kTs2000Bauds[] = {4800, 9600, 19200, 38400, 57600};
 
 constexpr RadioCapabilities kTs2000Caps = [] {
   RadioCapabilities caps = kTs480Caps;
-  caps.getAgc = false;
-  caps.setAgc = false;
+  caps.getAutoNotch = true;
+  caps.setAutoNotch = true;
   caps.getRptShift = true;
   caps.setRptShift = true;
   return caps;
@@ -239,7 +253,7 @@ constexpr RadioCapabilities kTs2000Caps = [] {
 // RG 000..255 (the command table; Hamlib ts2000_set_level scales by 255).
 constexpr SettingEncodings kTs2000Settings = [] {
   SettingEncodings settings = kTs480Settings;
-  settings.agc = AgcEncoding::None;
+  settings.agc = AgcEncoding::KenwoodGtTime;
   settings.rfGain = RfGainEncoding::KenwoodRg255;
   settings.rxFilter = RxFilterEncoding::KenwoodTs2000;
   settings.kenwoodTone = KenwoodToneTable::Ts2000;

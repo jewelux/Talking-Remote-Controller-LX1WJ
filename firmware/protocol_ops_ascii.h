@@ -29,8 +29,11 @@ bool asciiSetRfPowerWatts(const RadioProfile& sp, uint16_t watts);
 // or off; the sets are read back.
 bool asciiQueryBreakIn(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs);
 bool asciiSetBreakIn(const RadioProfile& sp, bool on);
-// Yaesu RL0 (the NR level, 1..15) and NL0 (the NB level, 0..10), caps.getNrLevel, setNrLevel,
-// getNbLevel, setNbLevel; the set is read back.
+// The NR level (Yaesu RL0 1..15, Kenwood RL 0..9) and the NB level (Yaesu NL0 0..10, Kenwood NL
+// 1..10), caps.getNrLevel, setNrLevel, getNbLevel, setNbLevel, and the Kenwood TX monitor (ML, 0 off,
+// 1..9), caps.getMonitorLevel, setMonitorLevel; the set is read back.
+// The range to read a level, or with set to set it; false where the radio cannot.
+bool asciiRxLevelRange(const RadioProfile& sp, RxLevel level, bool set, uint16_t& minOut, uint16_t& maxOut);
 bool asciiQueryRxLevel(const RadioProfile& sp, RxLevel level, uint16_t& valueOut, uint32_t timeoutMs);
 bool asciiSetRxLevel(const RadioProfile& sp, RxLevel level, uint16_t value);
 // Yaesu CT0 (0 off, 1 CTCSS encode and decode, 2 CTCSS encode; the FT-891 answers 3 for DCS),
@@ -44,7 +47,7 @@ bool asciiQueryCtcssTenths(const RadioProfile& sp, uint16_t& tenthsOut, uint32_t
 bool asciiSetCtcssTenths(const RadioProfile& sp, uint16_t tenths);
 bool asciiQueryRptShift(const RadioProfile& sp, RptShift& out, uint32_t timeoutMs);
 bool asciiSetRptShift(const RadioProfile& sp, RptShift shift);
-// Yaesu BC0, the auto notch (caps.getAutoNotch, setAutoNotch); the set is read back.
+// Yaesu BC0 and TS-2000 NT, the auto notch (caps.getAutoNotch, setAutoNotch); the set is read back.
 bool asciiQueryAutoNotch(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs);
 bool asciiSetAutoNotch(const RadioProfile& sp, bool on);
 bool asciiQueryKeyer(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs);

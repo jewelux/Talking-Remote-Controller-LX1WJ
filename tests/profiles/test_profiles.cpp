@@ -230,13 +230,14 @@ TEST(every_vox_delay_encoding_is_complete) {
 // AGC: Icom 16 12, the ASCII radios by their GT encoding, the FT-8x7 from its EEPROM (set only
 // with EXPERIMENTAL on).
 TEST(agc_caps_and_encodings) {
-  const uint8_t settable[] = {1, 3, 17, 18, 6, 7, 11, 12, 13, 15};
+  const uint8_t settable[] = {1, 3, 17, 18, 6, 7, 11, 12, 13, 15, 19};
   for (uint8_t s : settable) CHECK(slot(s).caps.getAgc && slot(s).caps.setAgc);
   const uint8_t icom[] = {1, 3, 17, 18};
   for (uint8_t s : icom) CHECK(slot(s).settings.agc == AgcEncoding::None);
   const uint8_t yaesu[] = {11, 12, 13, 15};
   for (uint8_t s : yaesu) CHECK(slot(s).settings.agc == AgcEncoding::YaesuGt0);
   CHECK(slot(7).settings.agc == AgcEncoding::KenwoodGt);
+  CHECK(slot(19).settings.agc == AgcEncoding::KenwoodGtTime);
   CHECK(slot(6).settings.agc == AgcEncoding::ElecraftGt);
   const uint8_t ft8x7[] = {8, 9, 10, 14};
   for (uint8_t s : ft8x7) CHECK(slot(s).caps.getAgc && !slot(s).caps.setAgc);
@@ -411,22 +412,22 @@ TEST(alc_caps) {
   for (uint8_t s : none) CHECK(!slot(s).caps.getAlc);
 }
 
-// Auto notch: Icom 16 41, Yaesu BC0.
+// Auto notch: Icom 16 41, Yaesu BC0, TS-2000 NT.
 TEST(auto_notch_caps) {
-  const uint8_t yes[] = {1, 3, 17, 18, 11, 12, 13, 15};
+  const uint8_t yes[] = {1, 3, 17, 18, 11, 12, 13, 15, 19};
   for (uint8_t s : yes) CHECK(slot(s).caps.getAutoNotch && slot(s).caps.setAutoNotch);
   const uint8_t no[] = {2, 4, 5, 6, 7, 8, 9, 10, 14, 16};
   for (uint8_t s : no) CHECK(!slot(s).caps.getAutoNotch);
 }
 
-// NR and NB levels: CI-V 14 06 and 14 12 (IC-7300 family), Yaesu RL0 and NL0.
+// NR and NB levels: CI-V 14 06 and 14 12 (IC-7300 family), Yaesu RL0 and NL0, Kenwood RL and NL.
 TEST(nr_nb_level_caps) {
-  const uint8_t yes[] = {1, 3, 17, 18, 11, 12, 13, 15};
+  const uint8_t yes[] = {1, 3, 17, 18, 7, 11, 12, 13, 15, 19};
   for (uint8_t s : yes) {
     const RadioCapabilities& c = slot(s).caps;
     CHECK(c.getNrLevel && c.setNrLevel && c.getNbLevel && c.setNbLevel);
   }
-  const uint8_t no[] = {2, 4, 5, 6, 7, 8, 14, 16};
+  const uint8_t no[] = {2, 4, 5, 6, 8, 14, 16};
   for (uint8_t s : no) CHECK(!slot(s).caps.getNrLevel && !slot(s).caps.getNbLevel);
 }
 
@@ -496,6 +497,32 @@ TEST(ts480_model_and_nr) {
   CHECK_EQ(slot(7).commands->nrGet, "NR;");
 }
 
+// Both Kenwoods: VFO, split, RIT, the tuner, the lock, the TX monitor and the DSP levels.
+TEST(kenwood_operating_commands) {
+  const uint8_t kenwoods[] = {7, 19};
+  for (uint8_t s : kenwoods) {
+    const RadioCapabilities& caps = slot(s).caps;
+    const AsciiCommandSet& commands = *slot(s).commands;
+    CHECK(caps.getVfo && caps.setVfo && caps.getSplit && caps.setSplit && caps.getTxFreq && caps.getRxTx);
+    CHECK(caps.getRit && caps.setRit && caps.getTuner && caps.setTuner && caps.startTune);
+    CHECK(caps.getDialLock && caps.setDialLock && caps.getMonitor && caps.setMonitor);
+    CHECK(caps.getMonitorLevel && caps.setMonitorLevel);
+    CHECK(caps.getNrLevel && caps.setNrLevel && caps.getNbLevel && caps.setNbLevel);
+    // MD is the mode of the VFO in use, and the sources disagree on the scale of the ALC meter.
+    CHECK(!caps.getVfoMode && !caps.setVfoMode && !caps.getAlc);
+    CHECK_EQ(commands.vfoBGet, "FB;");
+    CHECK_EQ(commands.vfoBSetFormat, "FB%011llu;");
+    CHECK_EQ(commands.lockOnCmd, "LK11;");
+    CHECK_EQ(commands.lockOffCmd, "LK00;");
+    CHECK_EQ(commands.lockOffDigits, "0");
+    CHECK_EQ(commands.tunerOnCmd, "AC110;");
+    CHECK_EQ(commands.tunerOffCmd, "AC100;");
+    CHECK_EQ(commands.tuneStartCmd, "AC111;");
+  }
+  // NT is the TS-2000's alone.
+  CHECK(!slot(7).caps.getAutoNotch);
+}
+
 // The TS-2000: the TS-480's commands and settings, except what its command table gives otherwise.
 TEST(ts2000_profile) {
   const RadioProfile& ts2000 = slot(19);
@@ -512,8 +539,8 @@ TEST(ts2000_profile) {
   CHECK(ts2000.caps.setNr && ts2000.caps.setNb && ts2000.caps.setPreamp && ts2000.caps.setAtt);
   CHECK(ts2000.caps.setRfGain && ts2000.caps.setCwSpeed && ts2000.caps.setRxCut);
   // GT is a time constant 000..020 on the TS-2000, not the TS-480's fast and slow.
-  CHECK(!ts2000.caps.getAgc && !ts2000.caps.setAgc);
-  CHECK(ts2000.settings.agc == AgcEncoding::None);
+  CHECK(ts2000.settings.agc == AgcEncoding::KenwoodGtTime);
+  CHECK(ts2000.caps.getAutoNotch && ts2000.caps.setAutoNotch);
   // Tone (TO, TN), CTCSS (CT, CN) on its own tone table, and the shift (OS), which the TS-480 lacks.
   CHECK(ts2000.caps.getTone && ts2000.caps.setTone && ts2000.caps.getCtcss && ts2000.caps.setCtcss);
   CHECK(ts2000.caps.getRptShift && ts2000.caps.setRptShift && !ts2000.caps.setToneDecodeOnly);

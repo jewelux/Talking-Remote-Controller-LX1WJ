@@ -1,0 +1,32 @@
+#pragma once
+
+// The TS-480 and TS-2000 commands that differ from the other ASCII radios (the TS-480 PC command
+// reference, the TS-2000 command table, Hamlib ts480.c, ts2000.c and kenwood.c). Every set but
+// the start of a tune is read back. Not yet tested on a radio.
+
+#include "radio_globals.h"
+
+// FR and FT pick the VFO that receives and the one that transmits; split is two different ones.
+// Picking a VFO keeps split. False while the radio is on a memory channel, for a split set and
+// the TX frequency.
+bool kenwoodSelectVfoA(const RadioProfile& sp);
+bool kenwoodSelectVfoB(const RadioProfile& sp);
+bool kenwoodQuerySplit(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs);
+bool kenwoodSetSplit(const RadioProfile& sp, bool on);
+bool kenwoodQueryTxFrequency(const RadioProfile& sp, uint64_t& hzOut, uint32_t timeoutMs);
+
+bool kenwoodQueryRxTxStatus(const RadioProfile& sp, bool& txOut, uint32_t timeoutMs);
+
+bool kenwoodQueryTuner(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs);
+bool kenwoodSetTuner(const RadioProfile& sp, bool on);
+
+bool kenwoodQueryRitEnabled(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs);
+bool kenwoodSetRitEnabled(const RadioProfile& sp, bool on);
+bool kenwoodQueryRitOffsetHz(const RadioProfile& sp, int32_t& hzOut, uint32_t timeoutMs);
+// -9999..9999 Hz. The radio may round it to its 10 Hz steps. RIT stays on or off as it was.
+bool kenwoodSetRitOffsetHz(const RadioProfile& sp, int32_t hz);
+
+// The TX monitor is one setting on the radio, ML000 off and 001..009 the level
+// (RxLevel::Monitor). On takes the level it had when HamTRC switched it off, else 1 as Hamlib.
+bool kenwoodQueryMonitorEnabled(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs);
+bool kenwoodSetMonitorEnabled(const RadioProfile& sp, bool on);

@@ -16,8 +16,9 @@ enum class BreakInMode : uint8_t { Off, On, Semi, Full };
 // in ms (0 is full break-in where the radio has it).
 enum class CwLevel : uint8_t { Speed, Pitch, Delay };
 
-// The receive DSP levels: noise reduction and noise blanker.
-enum class RxLevel : uint8_t { Nr, Nb };
+// The receive DSP levels, noise reduction and noise blanker, and the TX monitor's, which the
+// Kenwoods set the same way.
+enum class RxLevel : uint8_t { Nr, Nb, Monitor };
 
 // The receive filter values (rx_filter_codec.h, radio_features.h rxFilterLevel*): the IF shift,
 // the width, the manual notch, contour and APF frequencies and the low and high cut in Hz, the
@@ -55,6 +56,8 @@ enum class AgcEncoding : uint8_t {
   None,
   YaesuGt0,    // GT0n: 0 off, 1 fast, 2 mid, 3 slow, 4 auto; read 4..6 is auto (FTDX10/101, FT-891)
   KenwoodGt,   // GTnnn: 000 off, 001 fast, 002 slow (TS-480)
+  // GTnnn: 000 off, 001..020 the time constant (TS-2000)
+  KenwoodGtTime,
   ElecraftGt,  // GTnnn: 002 fast, 004 slow (KX2)
 };
 

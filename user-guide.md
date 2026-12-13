@@ -120,7 +120,7 @@ Bank 4), the keyer with its speed, break-in, the sidetone, CW pitch, weight, key
 break-in delay, and on the FT-857/897 the QSK time and the keyer type (Bank 7). From the console it
 can also set the FT-817/818 antenna jack (`ANT`). With experimental mode off, these say "experimental". On the IC-7300, IC-705, IC-7760, FTDX10, FTDX101, FT-891, TS-480 and TS-2000 the
 console and Bank 4 set the speech processor, mic gain and VOX without experimental mode (the FTDX101 and
-IC-7760 not all of them), and on these and the KX2 the AGC (not on the TS-2000), also from Bank 2 `7`, and the preamp
+IC-7760 not all of them), and on these and the KX2 the AGC, also from Bank 2 `7`, and the preamp
 and attenuator (`PREAMP`, `ATT`, Bank 2 `8` and `9`), the RF gain in percent of the radio's range
 (`RFGAIN`, Bank 2 `7` double press) and, but on the FTDX101MP, the RF power
 (`RFPOWER`, Bank 1 `6`). The Icoms and these Yaesus also set break-in (`BK`) and the Yaesus the

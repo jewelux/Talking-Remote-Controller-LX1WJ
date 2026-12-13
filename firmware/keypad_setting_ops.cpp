@@ -182,7 +182,7 @@ void speakDcs(int32_t value) {
   speakDigitsAndPoint(dcsDigits(value));
 }
 
-// ---- RIT offset in Hz: CI-V ----
+// ---- RIT offset in Hz: CI-V and the Kenwoods ----
 
 bool ritOffsetAvailable() { return protocolSupportsRit(); }
 
@@ -310,6 +310,16 @@ FeatureStatus levelSettingLimits(ValueSpec& spec, int32_t min, int32_t max, cons
   spec.maxDigits = 3;
   spec.step = max <= 9 ? 1 : 5;
   spec.unit = unit;
+  return FeatureStatus::Ok;
+}
+
+FeatureStatus steppedLevelLimits(ValueSpec& spec, RxLevel level) {
+  uint16_t min = 0;
+  uint16_t max = 0;
+  if (!steppedLevelSetRange(level, min, max)) return FeatureStatus::Unsupported;
+  spec.min = min;
+  spec.max = max;
+  spec.maxDigits = max > 9 ? 2 : 1;
   return FeatureStatus::Ok;
 }
 

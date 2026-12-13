@@ -30,7 +30,8 @@ The TS-2000 speaks the TS-480's commands. The profile is the TS-480 entry with t
 | S-meter `SM0` | 0–20, S9 = 11 | 0–30, S9 = 15, S9+60 dB = 30 (Hamlib `TS2000_STR_CAL`) |
 | SWR | `RM;` answers all three meters | `RM1;RM;`: selects the SWR meter, then reads it (the TS-2000 answers only the selected meter); the radio's own meter switches to SWR |
 | RF gain `RG` | 000–100 | 000–255 |
-| AGC `GT` | 000 off, 001 fast, 002 slow | not offered: `GT` is a time constant 000 off, 001–020 |
+| AGC `GT` | 000 off, 001 fast, 002 slow | a time constant, 000 off, 001–020: fast 5, mid 10, slow 20 (as Hamlib) |
+| Auto notch `NT` | – | on/off |
 | High cut `SH` (SSB, FM) | 1000–5000 Hz, 14 steps | 1400–5000 Hz, 12 steps |
 | Low cut `SL`, AM cuts | | as the TS-480 |
 | NR | off, NR1, NR2 | as the TS-480 (`RadioModel::Ts2000`) |
@@ -50,16 +51,26 @@ Tone squelch (Bank 6, `TONE`, `TONEDIR`, `CTCSS`, `RPT`), new for Kenwood:
 
 Also as the TS-480: frequency (`FA`), mode (`MD`, 1 LSB … 9 FSK-R, no DIGI), RF power `PC`
 5–100 W, NB, preamp `PA` and attenuator `RA` on/off, CW speed `KS` 10–60 WPM, break-in delay
-`SD`, `PR`/`PL` processor, mic gain `MG`, VOX `VX`/`VG`/`VD`.
+`SD`, `PR`/`PL` processor, mic gain `MG`, VOX `VX`/`VG`/`VD`, and:
+
+- VFO A and B (`FA`, `FB`), VFO select, split and TX frequency (`FR`, `FT`). Selecting a VFO keeps
+  split on or off.
+- RIT on/off and its offset (`RT`, `RC`, `RU`, `RD`). `RC` clears the offset only with RIT or XIT on,
+  so HamTRC switches RIT on for a moment to set it while RIT is off.
+- Antenna tuner on/off and tune (`AC`), lock (`LK`, both locks), TX monitor and its level (`ML`,
+  0 off, 1–9), NR level (`RL` 0–9, with NR1 0 is automatic) and NB level (`NL` 1–10).
+- RX or TX, split and RIT are read from the status answer (`IF`).
 
 ## Not yet
 
 - **DCS** on and its code (`DQ1`, `QC`): a DCS switched on at the radio is read, and tone off
   switches it off.
 - The offset itself (`OF`) and the 1750 Hz burst (`TN39`).
-- **AGC**, until there is an encoding for the 000–020 time constant.
 - **Sub receiver** (VFO C, `FC`, `SM1` 0–15) and the satellite mode.
-- **VFO B entry**, VFO select, split, RIT/XIT, lock, tuner: not in the TS-480 entry either.
+- **The frequency key and `FREQ` with VFO B selected**: they read and set VFO A. Use the VFO B keys
+  on Bank 3.
+- **Mode of VFO A or B** on its own (`MD` is the mode in use), **XIT** and the beat cancel (`BC`).
+- **ALC meter** (`RM3`): the manual's scale goes to 30, Hamlib's to 20.
 - **Menus** (`EX`): see the discussion of templates instead of a menu browser.
 
 ## Test list (on the radio)
@@ -82,4 +93,12 @@ Also as the TS-480: frequency (`FA`), mode (`MD`, 1 LSB … 9 FSK-R, no DIGI), R
     with `B`/`C` past 69.3 Hz. Switch DCS on at the radio: `2` short says DCS, `2` double
     switches it off. Does the tone apply to the main band or the TX band (CTRL)?
 13. Repeater shift: off, minus, plus; is `OS3` ever answered on 70 cm?
-14. Does HamTRC disturb the VS-3 (both speak at once)?
+14. VFO A and B: select each, read and enter both frequencies. Does split stay as it was?
+15. Split on and off with VFO A and with VFO B selected; TX frequency; the same on a memory channel
+    (expected: error).
+16. RIT on/off, offset up and down, entry, clear; also with RIT off: is RIT still off afterwards?
+17. Tuner on/off and tune (HF, 6 m); lock on/off, and does it lock both the dial and the keys?
+18. TX monitor on/off and level; NR level with NR off, NR1 and NR2; NB level.
+19. AGC off, fast, mid and slow; compare with the radio's own setting. In FM it should say error.
+20. Auto notch on/off in SSB.
+21. Does HamTRC disturb the VS-3 (both speak at once)?

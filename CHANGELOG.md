@@ -141,8 +141,8 @@
   nothing
 - a frequency or mode the radio did not take says "error" on Icom, Kenwood, Elecraft and FTDX
   radios too. Before, only the FT-8x7 said it; the others stayed silent
-- TS-480 and KX2: the Bank 3 VFO A/B frequency and mode set keys say "not available" at once
-  instead of asking for the entry and then staying silent
+- KX2: the Bank 3 VFO A/B frequency and mode set keys, and TS-480: the mode set keys, say "not
+  available" at once instead of asking for the entry and then staying silent
 - FT-8x7: a CTCSS tone or DCS code that is not a standard one says "error". Before, it was silent.
 - a key whose radio command fails always answers: "timeout" when the radio does not reply, "error"
   when it refuses or answers wrongly, and "not available" when the radio or profile has no such
@@ -270,9 +270,12 @@
   from the TS-2000's PC control command table and Hamlib `ts2000.c`: as the TS-480, with the
   S-meter on its 0..30 scale (S9 at 15), SWR read with `RM1;RM;` (the TS-2000 answers `RM` with
   the selected meter only, so the radio's meter switches to SWR), `RFGAIN` on `RG` 000..255, the
-  low and high cut on its own steps (high cut 1400..5000 Hz), NR off, NR1, NR2. `AGC` says "not
-  available": the TS-2000's `GT` is a time constant 000..020, not the TS-480's fast and slow.
+  low and high cut on its own steps (high cut 1400..5000 Hz), NR off, NR1, NR2, AGC off, fast, mid
+  and slow, and auto notch.
   Not yet tested on a radio
+- TS-480 and TS-2000: VFO A and B, split and TX frequency (Bank 3), RIT and its offset (Bank 5), the
+  antenna tuner and the TX monitor with its level (Bank 4), the dial lock and RX or TX (Bank 1), and
+  the NR and NB levels (Bank 2); the same from the console. Not yet tested on a radio
 - TS-2000: tone squelch over CAT, the first Kenwood with it. `TONE` CTCSS both ways is `CT1`,
   encode only `TO1`; `CTCSS` writes the tone to `TN` and `CN` alike, from the TS-2000's 38 EIA
   tones (67.0 to 250.3 Hz, no 69.3; Bank 6 `B`/`C` skip the tones it lacks); a DCS switched on at
