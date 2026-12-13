@@ -115,8 +115,8 @@ highest; back to `OFF` only by setting it. `WIDTH NORMAL` has no place among the
 | FTDX10 | `SH0`: SSB 300–4000 Hz, CW, RTTY, DATA 50–3000, `NORMAL`; not AM, FM | `NA0` | `IS0` ±1200 Hz, 20 Hz steps | `BP01` 10–3200 Hz | `CO00`, `CO01` 10–3200 Hz | `CO02`, `CO03` ±250 Hz | EX menu of the mode: 100–1000 and 700–4000 Hz, `OFF`, 6 or 18 dB/oct | CAT manual, Hamlib, flrig; cuts CAT manual |
 | FTDX101D/MP | as FTDX10, SSB 300–3200 Hz | `NA0` | as FTDX10 | as FTDX10 | as FTDX10 | as FTDX10 | as FTDX10, its own menu numbers | CAT manuals, Hamlib, flrig; cuts CAT manuals |
 | FT-891 | – | `NA0` | `IS0`, on digit | `BP01` | as FTDX10 | as FTDX10 | its EX menus, no FM | CAT manual, Hamlib, flrig; cuts CAT manual |
-| TS-480 | – | – | – | – | – | – | `SL`, `SH` in SSB, FM and AM: low 0–1000 Hz, high 1000–5000 Hz | PC command reference, Hamlib |
-| TS-2000 | – | – | – | `BP` 200–3350 Hz, 50 Hz steps (about) | – | – | `SL`, `SH` in SSB, FM and AM: low 0–1000 Hz, high 1400–5000 Hz (AM 2500–5000) | PC control command table, Hamlib |
+| TS-480 | `FW`: CW 50–2000 Hz, FSK 250–1500 Hz | – | – | – | – | – | `SL`, `SH` in SSB, FM and AM: low 0–1000 Hz, high 1000–5000 Hz | PC command reference, Hamlib; width also flrig |
+| TS-2000 | as TS-480 | – | – | `BP` 200–3350 Hz, 50 Hz steps (about) | – | – | `SL`, `SH` in SSB, FM and AM: low 0–1000 Hz, high 1400–5000 Hz (AM 2500–5000) | PC control command table, Hamlib |
 | FT-857/897 | – | `NAR?` (read) | – | – | – | – | `HPF`, `LPF`, menus 46 and 47 (experimental) | EEPROM map |
 
 The FTDX10 SSB widths 12–14 are 2250, 2400 and 2450 Hz in its CAT manual and flrig; Hamlib uses

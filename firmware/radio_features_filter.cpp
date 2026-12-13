@@ -77,12 +77,13 @@ FeatureStatus setIn(RxFilterLevel level, FilterModeGroup group, int16_t value, i
 }
 
 // The value of scale nearest value: 0 for the zero code, Invalid outside its values. A slope takes
-// only its exact values.
+// only its exact values. Unsupported for the width NORMAL (0) on a radio without one.
 FeatureStatus scaleValue(RxFilterLevel level, const RxFilterScale& scale, int16_t value, int16_t& out) {
   if (value == 0 && scale.hasZero()) {
     out = 0;
     return FeatureStatus::Ok;
   }
+  if (value == 0 && level == RxFilterLevel::Width) return FeatureStatus::Unsupported;
   if (value < (int16_t)scale.valueOf(scale.firstValueCode()) || value > (int16_t)scale.valueOf(scale.last)) {
     return FeatureStatus::Invalid;
   }

@@ -60,6 +60,11 @@ constexpr uint16_t kTs480HighCutsAm[] = {2500, 3000, 4000, 5000};
 constexpr uint16_t kTs2000HighCutsSsbFm[] = {1400, 1600, 1800, 2000, 2200, 2400,
                                              2600, 2800, 3000, 3400, 4000, 5000};
 
+// --- TS-480 and TS-2000 FW (the PC command reference, the PC control command table; Hamlib
+// ts480_filter_width and ts2000_filter_width, flrig) ---
+constexpr uint16_t kKenwoodCwWidths[] = {50, 80, 100, 150, 200, 300, 400, 500, 600, 1000, 2000};
+constexpr uint16_t kKenwoodFskWidths[] = {250, 500, 1000, 1500};
+
 // --- Icom 1A 03 (the IC-7300 / IC-9700 / IC-7760 CI-V guides; Hamlib icom.c) ---
 // SSB, CW and RTTY: 00..09 = 50..500 Hz in 50 Hz steps, 10..40 = 600..3600 Hz in 100 Hz steps
 // (RTTY to 31, 2700 Hz). AM: 00..49 = 200..10000 Hz in 200 Hz steps.
@@ -224,6 +229,11 @@ bool rxFilterScaleFor(RxFilterEncoding encoding, RxFilterLevel level, FilterMode
         if (group == FilterModeGroup::Ssb || group == FilterModeGroup::Cw) {
           return scaleOf(kIcomWidths, RxFilterZero::None, out);
         }
+        return false;
+      case RxFilterEncoding::KenwoodTs480:
+      case RxFilterEncoding::KenwoodTs2000:
+        if (group == FilterModeGroup::Cw) return scaleOf(kKenwoodCwWidths, RxFilterZero::None, out);
+        if (group == FilterModeGroup::Rtty) return scaleOf(kKenwoodFskWidths, RxFilterZero::None, out);
         return false;
       default: return false;
     }
@@ -480,6 +490,14 @@ bool kenwoodCutEncode(RxFilterLevel level, uint8_t code, char* out, size_t size)
   if (level == RxFilterLevel::LowCut) return fits(snprintf(out, size, "SL%02u;", (unsigned)code), size);
   if (level == RxFilterLevel::HighCut) return fits(snprintf(out, size, "SH%02u;", (unsigned)code), size);
   return false;
+}
+
+bool kenwoodWidthDecode(const char* digits, uint16_t& hzOut) {
+  return digits && asciiDigitsDecode(digits, 4, hzOut);
+}
+
+bool kenwoodWidthEncode(uint16_t hz, char* out, size_t size) {
+  return hz <= 9999 && fits(snprintf(out, size, "FW%04u;", (unsigned)hz), size);
 }
 
 bool kenwoodNotchFreqDecode(const char* digits, int16_t& hzOut) {

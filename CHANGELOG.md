@@ -266,6 +266,8 @@
   their levels. FT-891 and FTDX101D/MP: RX or TX (`RXTX?`, Bank 1 `1`). Not yet tested on a radio
 - TS-480: auto notch (`ANOTCH`, Bank 2 `3`), the radio's beat canceller: off, BC1 or BC2 (`ANOTCH 1`,
   `ANOTCH 2`). Not yet tested on a radio
+- TS-480 and TS-2000: the filter width in CW (50–2000 Hz) and FSK (250–1500 Hz), `WIDTH`, on the keypad
+  Bank 2 `5`. Not yet tested on a radio
 - TS-2000: the manual notch, on the radio the manual beat cancel: `NOTCH` and `NOTCHFREQ`
   (200–3350 Hz), on the keypad Bank 2 `3` double press, then `B`/`C` move it. New `BEATCANCEL`
   (`?`, `OFF`, `ON`, `TOGGLE`) is the radio's auto beat cancel; the radio runs one of the two at a

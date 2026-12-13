@@ -36,6 +36,7 @@ The TS-2000 speaks the TS-480's commands. The profile is the TS-480 entry with t
 | Auto beat cancel (`BEATCANCEL`, console only) | – (its auto notch, above) | `BC1` |
 | High cut `SH` (SSB, FM) | 1000–5000 Hz, 14 steps | 1400–5000 Hz, 12 steps |
 | Low cut `SL`, AM cuts | | as the TS-480 |
+| Width `FW` in CW and FSK (`WIDTH`, Bank 2 `5`) | CW 50, 80, 100, 150, 200, 300, 400, 500, 600, 1000, 2000 Hz; FSK 250, 500, 1000, 1500 Hz | as the TS-480 |
 | NR | off, NR1, NR2 | as the TS-480 (`RadioModel::Ts2000`) |
 | Preamp `PA`, attenuator `RA` answers | the setting, then zeros | the main receiver's setting, then the sub receiver's, which HamTRC ignores |
 
@@ -115,3 +116,6 @@ Also as the TS-480: frequency (`FA`), mode (`MD`, 1 LSB … 9 FSK-R, no DIGI), R
     tone is gone. Does `NOTCHFREQ?` give about the tone's pitch? Is `NOTCHFREQ` accepted with the
     notch off? Does the radio's MANUAL BC knob take it over?
 23. `BEATCANCEL ON` in SSB: is the manual notch off then? What does it answer in CW?
+24. Filter width in CW and FSK: step it with `B` and `C` from the narrowest to the widest, by ear and
+    against the radio's own filter setting. With the Packet filter (menu 50A) on the radio takes no
+    width (expected: error). In SSB: "not available".

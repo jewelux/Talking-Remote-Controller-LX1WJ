@@ -60,7 +60,7 @@ KeypadTraits traitsFor(uint16_t family) {
          S::Narrow, S::Contour, S::ContourFreq, S::Apf, S::ApfFreq});
   }
   // The FT-891 has no width over CAT.
-  if (family == FTDX10) add({S::RxWidth});
+  if (family == FTDX10 || family == TS480) add({S::RxWidth});
   if (family == FT817) add({S::Agc});
   if (family == FT857) add({S::NrLevel, S::NbLevel, S::RxLowCut, S::RxHighCut, S::BpfWidth, S::Narrow, S::Agc, S::Att});
   if (family == IC7300 || family == TS480 || family == FTDX10 || family == FT891) add({S::Monitor, S::MonitorLevel});

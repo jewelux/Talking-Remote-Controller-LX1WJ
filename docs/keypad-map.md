@@ -130,8 +130,8 @@ row: AGC, preamp, attenuator.
 | `3` short, then hold | notch off, narrow, mid, wide (IC-706: free) | notch on/off | notch on/off (FTDX101, FT-891, TS-2000) | free | free |
 | `4` short | PBT inner | low cut | low cut (FTDX101, FT-891, TS-480, TS-2000); KX2, KX3: not available | not available | low cut |
 | `4` long | PBT inner entry | low cut entry | low cut entry | not available | low cut entry (experimental) |
-| `5` short | filter (1-3) | filter width | filter width (FTDX101); FT-891: narrow; Kenwood and Elecraft: not available | not available | DSP bandpass filter |
-| `5` long | next filter | filter width entry | filter width entry (FTDX101); FT-891: narrow on/off | free | DSP bandpass filter on/off (experimental) |
+| `5` short | filter (1-3) | filter width | filter width (FTDX101, TS-480, TS-2000); FT-891: narrow; KX2, KX3: not available | not available | DSP bandpass filter |
+| `5` long | next filter | filter width entry | filter width entry (FTDX101, TS-480, TS-2000); FT-891: narrow on/off | free | DSP bandpass filter on/off (experimental) |
 | `5` double | filter shape | narrow | narrow (FTDX101) | free | CW filter width |
 | `5` short, then hold | filter shape soft/sharp | narrow on/off | narrow on/off (FTDX101) | free | CW filter width select (experimental) |
 | `6` short | PBT outer | high cut | high cut (FTDX101, FT-891, TS-480, TS-2000); KX2, KX3: not available | not available | high cut |
@@ -166,7 +166,9 @@ An entry goes to the radio's nearest value.
   TS-480 they are its slope tune, in SSB, FM and AM, in its own steps.
 - **Filter width**: steps through the radio's widths. `0` typed or `A` double is NORMAL, the
   radio's default width. Since NORMAL has no place among the widths, `B` and `C` say "not
-  available" from it: type a width first.
+  available" from it: type a width first. The TS-480 and TS-2000 have a width in CW (50-2000 Hz) and
+  FSK (250-1500 Hz) only; in SSB, FM and AM use the low and high cut. They have no NORMAL: `A` double
+  says "not available".
 - **Contour and notch frequency**: `B` and `C` step 50 Hz.
 - **APF offset** (Bank 7 `6`): 10 Hz steps from the CW pitch.
 

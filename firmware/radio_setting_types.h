@@ -37,8 +37,8 @@ enum class RxFilterEncoding : uint8_t {
   YaesuFtdx10,   // SH00nn, IS00+nnnn, NA0, BP0, CO0, the EX cut menus of the FTDX10
   YaesuFtdx101,  // the same but the SSB width table and the EX menu numbers (main band)
   YaesuFt891,    // IS0 with an on digit, its 4-digit EX cut menus; no width (it depends on NA)
-  KenwoodTs480,  // SL and SH, the slope tune cuts in SSB, FM and AM
-  KenwoodTs2000, // the same commands, but the TS-2000's high cuts (1400..5000 Hz in SSB and FM)
+  KenwoodTs480,  // SL and SH, the slope tune cuts in SSB, FM and AM; FW, the width in CW and FSK
+  KenwoodTs2000, // the same commands, but the TS-2000's high cuts (1400..5000 Hz in SSB and FM), and BP
 };
 
 // How a Kenwood numbers the CTCSS tones in TN and CN (cat_setting_codec.h kenwoodCtcssTone*).

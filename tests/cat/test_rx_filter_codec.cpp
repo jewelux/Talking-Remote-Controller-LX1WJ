@@ -1,4 +1,6 @@
 // Tests for the receive filter encodings (firmware/rx_filter_codec.*).
+#include <initializer_list>
+
 #include "rx_filter_codec.h"
 #include "test_runner.h"
 
@@ -281,6 +283,41 @@ TEST(ts480_cut_scales) {
   CHECK_EQ(cmd, "SL04;");
   CHECK(kenwoodCutEncode(RxFilterLevel::HighCut, 13, cmd, sizeof(cmd)));
   CHECK_EQ(cmd, "SH13;");
+}
+
+// FW on both Kenwoods (their command tables, Hamlib, flrig): the width in CW and FSK, in Hz.
+TEST(kenwood_width) {
+  for (RxFilterEncoding encoding : {RxFilterEncoding::KenwoodTs480, RxFilterEncoding::KenwoodTs2000}) {
+    const RxFilterScale cw = scaleOf(encoding, RxFilterLevel::Width, FilterModeGroup::Cw);
+    CHECK(!cw.hasZero());
+    CHECK_EQ(cw.last, 10);
+    const uint16_t widths[] = {50, 80, 100, 150, 200, 300, 400, 500, 600, 1000, 2000};
+    for (uint8_t i = 0; i <= cw.last; ++i) CHECK_EQ(cw.valueOf(i), widths[i]);
+    const RxFilterScale fsk = scaleOf(encoding, RxFilterLevel::Width, FilterModeGroup::Rtty);
+    CHECK_EQ(fsk.last, 3);
+    CHECK_EQ(fsk.valueOf(0), 250);
+    CHECK_EQ(fsk.valueOf(3), 1500);
+    for (FilterModeGroup group : {FilterModeGroup::Ssb, FilterModeGroup::Am, FilterModeGroup::Fm}) {
+      CHECK(!hasScale(encoding, RxFilterLevel::Width, group));
+    }
+    // One width up and down, kept within the table.
+    uint16_t next = 0;
+    CHECK(rxFilterScaleNext(cw, 600, 1, next) && next == 1000);
+    CHECK(rxFilterScaleNext(cw, 100, -1, next) && next == 80);
+    CHECK(rxFilterScaleNext(cw, 2000, 1, next) && next == 2000);
+    CHECK(rxFilterScaleNext(cw, 50, -1, next) && next == 50);
+  }
+  uint16_t hz = 0;
+  CHECK(kenwoodWidthDecode("0080;", hz) && hz == 80);
+  CHECK(kenwoodWidthDecode("2000;", hz) && hz == 2000);
+  CHECK(!kenwoodWidthDecode("80;", hz));
+  CHECK(!kenwoodWidthDecode("", hz));
+  char cmd[8];
+  CHECK(kenwoodWidthEncode(50, cmd, sizeof(cmd)));
+  CHECK_EQ(cmd, "FW0050;");
+  CHECK(kenwoodWidthEncode(2000, cmd, sizeof(cmd)));
+  CHECK_EQ(cmd, "FW2000;");
+  CHECK(!kenwoodWidthEncode(10000, cmd, sizeof(cmd)));
 }
 
 // TS-2000 SL and SH (its command table, Hamlib): the TS-480's low cuts and AM, its own SSB/FM high cuts.

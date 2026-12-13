@@ -225,7 +225,7 @@ constexpr RadioCapabilities kTs480Caps = {
     .getAtt = true, .setAtt = true, .getPreamp = true, .setPreamp = true, .getRfGain = true, .setRfGain = true,
     .getCwSpeed = true, .setCwSpeed = true, .getCwDelay = true, .setCwDelay = true,
     .getProc = true, .setProc = true, .getMicGain = true, .setMicGain = true,
-    .getVox = true, .setVox = true, .getRxCut = true, .setRxCut = true,
+    .getVox = true, .setVox = true, .getRxWidth = true, .setRxWidth = true, .getRxCut = true, .setRxCut = true,
 };
 
 // VD 0..3000 ms in 150 ms steps, VG 0..9, GT 000 off, 001 fast, 002 slow, PA0/PA1 and
@@ -234,7 +234,8 @@ constexpr RadioCapabilities kTs480Caps = {
 // which is not offered); Hamlib and flrig agree. KS 10..60 WPM, SD 0..1000 ms in 50 ms steps, 0
 // full break-in (the reference; Hamlib agrees). No pitch: the sources disagree on its scale. SL and
 // SH the slope tune cuts in SSB, FM and AM (the reference and Hamlib; Hamlib has RTTY too, the
-// reference not), as they are with menu 45 (the data filter) off. No IS: the reference gives no
+// reference not), as they are with menu 45 (the data filter) off. FW the width in CW and FSK (the
+// reference, Hamlib and flrig). No IS: the reference gives no
 // unit, Hamlib has none. RGnnn the RF gain, 000..100 (the reference, Hamlib ts480.c and flrig; Hamlib's
 // generic kenwood.c 0..255 is not used for the TS-480).
 constexpr SettingEncodings kTs480Settings = {

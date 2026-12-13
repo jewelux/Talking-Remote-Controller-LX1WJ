@@ -1,5 +1,5 @@
 // The receive filter settings over ASCII CAT: the Yaesu newcat SH, IS, NA, BP0, CO0 and the EX cut
-// menus, the TS-480 and TS-2000 SL and SH, the TS-2000 BP. The encodings are in rx_filter_codec.h;
+// menus, the TS-480 and TS-2000 SL, SH and FW, the TS-2000 BP. The encodings are in rx_filter_codec.h;
 // each set is read back.
 
 #include "protocol_ops_ascii.h"
@@ -27,7 +27,23 @@ bool transactAfterPrefix(const char* cmd, const char* prefix, AsciiReply& line, 
   return true;
 }
 
-// The code of a level read as a code (width, cuts), on the radio's scale.
+// The Kenwood width, which the radio gives in Hz: Unknown for one that is not on scale.
+RxFilterRead queryKenwoodWidth(const RxFilterScale& scale, int16_t& valueOut, uint32_t timeoutMs) {
+  AsciiReply rest;
+  uint16_t hz = 0;
+  if (!transactAfterPrefix("FW;", "FW", rest, timeoutMs) || !kenwoodWidthDecode(rest.c_str(), hz)) {
+    return RxFilterRead::NoReply;
+  }
+  if (scale.valueOf(rxFilterScaleCodeOf(scale, hz)) != hz) return RxFilterRead::Unknown;
+  valueOut = (int16_t)hz;
+  return RxFilterRead::Ok;
+}
+
+bool isKenwoodWidth(const RadioProfile& sp, RxFilterLevel level) {
+  return level == RxFilterLevel::Width && isKenwoodFilter(sp);
+}
+
+// The code of a level read as a code (the Yaesu width, the cuts), on the radio's scale.
 bool queryCode(const RadioProfile& sp, RxFilterLevel level, FilterModeGroup group, uint8_t& codeOut,
                uint32_t timeoutMs) {
   AsciiReply rest;
@@ -115,9 +131,9 @@ RxFilterRead asciiQueryRxFilterLevel(const RadioProfile& sp, RxFilterLevel level
   }
   RxFilterScale scale;
   uint8_t code = 0;
-  if (!rxFilterScaleFor(sp.settings.rxFilter, level, group, scale) || !queryCode(sp, level, group, code, timeoutMs)) {
-    return RxFilterRead::NoReply;
-  }
+  if (!rxFilterScaleFor(sp.settings.rxFilter, level, group, scale)) return RxFilterRead::NoReply;
+  if (isKenwoodWidth(sp, level)) return queryKenwoodWidth(scale, valueOut, timeoutMs);
+  if (!queryCode(sp, level, group, code, timeoutMs)) return RxFilterRead::NoReply;
   if (!scale.has(code)) return RxFilterRead::Unknown;
   valueOut = (int16_t)scale.valueOf(code);
   return RxFilterRead::Ok;
@@ -132,7 +148,10 @@ bool asciiSetRxFilterLevel(const RadioProfile& sp, RxFilterLevel level, FilterMo
     RxFilterScale scale;
     if (value < 0 || !rxFilterScaleFor(sp.settings.rxFilter, level, group, scale)) return false;
     const uint8_t code = rxFilterScaleCodeOf(scale, (uint16_t)value);
-    if (scale.valueOf(code) != (uint16_t)value || !encodeCode(sp, level, group, code, cmd, sizeof(cmd))) return false;
+    if (scale.valueOf(code) != (uint16_t)value) return false;
+    const bool encoded = isKenwoodWidth(sp, level) ? kenwoodWidthEncode((uint16_t)value, cmd, sizeof(cmd))
+                                                   : encodeCode(sp, level, group, code, cmd, sizeof(cmd));
+    if (!encoded) return false;
   }
   if (!asciiSendSimpleCommand(cmd)) return false;
   int16_t readBack = 0;

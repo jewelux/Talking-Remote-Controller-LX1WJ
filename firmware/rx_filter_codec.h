@@ -64,7 +64,8 @@ struct RxFilterScale {
 enum class RxFilterRead : uint8_t { Ok, NoReply, Unknown };
 
 // The scale of level (Width, LowCut, HighCut and the slopes) in group on a radio of encoding;
-// false where it has none (a Yaesu width in AM or FM, a TS-480 cut in CW, FM on the FT-891).
+// false where it has none (a Yaesu width in AM or FM, a TS-480 cut in CW or width in SSB, FM on the
+// FT-891).
 bool rxFilterScaleFor(RxFilterEncoding encoding, RxFilterLevel level, FilterModeGroup group,
                       RxFilterScale& out);
 // The code of value: 0 is the zero code where the scale has one; any other value goes to the
@@ -135,6 +136,10 @@ uint8_t yaesuCutDigits(RxFilterLevel level);
 // "SH;", the reply prefix without ';'. Codes as the radio's scales give them.
 bool kenwoodCutDecode(const char* digits, uint8_t& codeOut);
 bool kenwoodCutEncode(RxFilterLevel level, uint8_t code, char* out, size_t size);
+// FWnnnn, the width in CW and FSK, in Hz: the values of the scale. Read "FW;", reply prefix "FW". In
+// the other modes FW is something else (narrow, normal) or refused, and is not used.
+bool kenwoodWidthDecode(const char* digits, uint16_t& hzOut);
+bool kenwoodWidthEncode(uint16_t hz, char* out, size_t size);
 // BPnnn, the TS-2000's manual beat cancel frequency, nnn = 000..063 (its command table). The table
 // gives no Hz: 200 Hz and 50 Hz a step, 200..3350, is flrig's scale; the manual says approx.
 // 300..3000. Read "BP;", reply prefix "BP". The encoder takes only a multiple of 50 Hz.
