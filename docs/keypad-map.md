@@ -176,8 +176,8 @@ slow; TS-2000 off, fast, mid and slow; KX2 fast and slow; FT-8x7 off, auto, fast
 IC-706 and G106 say "not available".
 
 Preamp and attenuator: a hold goes to the next level and from the last one to off. Preamp: IC-7300,
-IC-705, IC-7760, IC-7100, FTDX10 and FTDX101 off, 1, 2; FT-891, TS-480, TS-2000 and KX2 off and on. Attenuator:
-IC-7300 and IC-705 20 dB; IC-7100 12 dB; IC-7760, FTDX10 and FTDX101 6, 12 and 18 dB; KX2 10 dB;
+IC-705, IC-7760, IC-7100, IC-7110, FTDX10 and FTDX101 off, 1, 2; FT-891, TS-480, TS-2000 and KX2 off and on. Attenuator:
+IC-7300, IC-705 and IC-7110 20 dB; IC-7100 12 dB; IC-7760, FTDX10 and FTDX101 6, 12 and 18 dB; KX2 10 dB;
 FT-891 and TS-480 on. The FT-857/897 preamp and attenuator are read only; the IC-706, G106 and FT-817 say "not
 available".
 
@@ -217,7 +217,7 @@ On the FT-817 and FT-857/897, `1` is the VFO in use and `2` the other one.
 
 The IC-7100 profile has no VFO, TX frequency or band stack commands: of this bank only split (`0`
 short and long) and RX or TX (`6`) work. The other keys say "not available", and so does the TX
-frequency on Bank 1 `2`.
+frequency on Bank 1 `2`. On the IC-7110 only the band stack keys say "not available".
 
 ## Bank 4 - Phone Transmit
 
@@ -251,7 +251,7 @@ equalizer, high side. Bottom row: mic gain, RF power, VOX delay.
 | `7` long | mic gain entry | mic gain entry | mic gain entry | mic gain entry (experimental) | mic gain entry (experimental) |
 | `8` short | RF power setting (IC-706: free) | RF power setting | RF power setting (FTDX101MP: free) | RF power setting | RF power setting |
 | `8` long | RF power entry | RF power entry | RF power entry | RF power level select (experimental) | RF power entry (experimental) |
-| `9` short | VOX delay (IC-7300, IC-705, IC-7100) | VOX delay | VOX delay (FT-891, TS-480, TS-2000) | VOX delay | VOX delay |
+| `9` short | VOX delay (IC-7300, IC-705, IC-7100, IC-7110) | VOX delay | VOX delay (FT-891, TS-480, TS-2000) | VOX delay | VOX delay |
 | `9` long | VOX delay entry | VOX delay entry | VOX delay entry | VOX delay entry (experimental) | VOX delay entry (experimental) |
 | `A` `B` `C` | focus | focus | focus | focus | focus |
 
@@ -294,9 +294,9 @@ the KX2 and KX3 say "not available".
 
 | Key | Icom | FTDX10 | Kenwood, Elecraft, other FTDX | FT-8x7 |
 |---|---|---|---|---|
-| `0` short | repeater shift off (IC-705, IC-7100; others: not available) | repeater shift off | repeater shift off | repeater shift off |
-| `0` long | repeater shift minus (IC-705, IC-7100) | repeater shift minus | repeater shift minus | repeater shift minus |
-| `0` double | repeater shift plus (IC-705, IC-7100) | repeater shift plus | repeater shift plus | repeater shift plus |
+| `0` short | repeater shift off (IC-705, IC-7100, IC-7110; others: not available) | repeater shift off | repeater shift off | repeater shift off |
+| `0` long | repeater shift minus (IC-705, IC-7100, IC-7110) | repeater shift minus | repeater shift minus | repeater shift minus |
+| `0` double | repeater shift plus (IC-705, IC-7100, IC-7110) | repeater shift plus | repeater shift plus | repeater shift plus |
 | `1` short | not available | not available | not available | repeater offset preset 1 (0.6 MHz) |
 | `1` long | free | free | free | repeater offset preset 2 (7.6 MHz) |
 | `1` double | free | free | free | repeater offset entry in kHz |
