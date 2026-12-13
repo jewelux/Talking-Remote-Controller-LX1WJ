@@ -1420,6 +1420,8 @@ static bool cmdBstackQueryArg(const ConsoleInput& in) {
     reportNotAvailable("BSTACK? -> hidden on FTDX10 (hamTRC internal, not Yaesu CAT)");
     return true;
   }
+  // Before the frequency is read, which would make this an error.
+  if (!protocolSupportsBandStack()) { reportNotAvailable("BSTACK? -> not available"); return true; }
   int reg = line.substring(8).toInt();
   uint64_t hz = 0;
   uint8_t bandCode = 0;
@@ -1452,6 +1454,7 @@ static bool cmdBstackArg(const ConsoleInput& in) {
     reportNotAvailable("BSTACK -> hidden on FTDX10 (hamTRC internal, not Yaesu CAT)");
     return true;
   }
+  if (!protocolSupportsBandStack()) { reportNotAvailable("BSTACK -> not available"); return true; }
   int reg = line.substring(7).toInt();
   uint64_t hz = 0;
   uint8_t bandCode = 0;
