@@ -234,21 +234,21 @@ KEYMAP_ROW(ALL,             5, 'C', "focusStep(-1)",         "focusBigStep(-1)",
 // ---- Bank 6 ----------------------------------------------------------------
 // The CAT radios: fixed, the keys were unassigned before Bank 6 came to them. The shift
 // where the profile sets it (FTDX10, FT-891), CTCSS and the tone where it has them (also
-// the IC-7300); the rest says "not available". '6' (split tone) stays FT-8x7 only.
+// the IC-7300 and the Kenwoods); the rest says "not available". '6' (split tone) stays FT-8x7 only.
 KEYMAP_ROW(FT8X7 | FTDX10 | FT891, 6, '0', "setBank6RepeaterOff", "setBank6RepeaterMinus", "setBank6RepeaterPlus", "none", "-")
 KEYMAP_ROW(IC7300 | IC706 | TS480, 6, '0', "settingSay(RPT)",   "none",                   "-", "none", "-")
 KEYMAP_ROW(FT8X7,           6, '1', "setBank6RepeaterOffsetPreset(1)", "setBank6RepeaterOffsetPreset(2)", "beginBank6RepeaterOffsetEntry", "none", "-")
 KEYMAP_ROW(NOT(FT8X7),      6, '1', "setBank6RepeaterOffsetPreset(1)", "none",           "-", "none", "-")
 // '2' double hold (a short press, then a hold): setBank6ToneModeDcs, checked in test_keymap.cpp.
 KEYMAP_ROW(FT8X7,           6, '2', "queryBank6Tone",        "setBank6ToneModeCtcss",  "setBank6ToneOff", "setBank6ToneModeDcs", "-")
-KEYMAP_ROW(IC7300 | FTDX10 | FT891, 6, '2', "queryBank6Tone", "setBank6ToneModeCtcss",  "setBank6ToneOff", "none", "-")
-KEYMAP_ROW(IC706 | TS480,   6, '2', "queryBank6Tone",        "none",                   "-", "none", "-")
-KEYMAP_ROW(FT8X7 | IC7300 | FTDX10 | FT891, 6, '3', "settingSay(CTCSS)", "settingEntry(CTCSS)", "-", "none", "CTCSS")
-KEYMAP_ROW(IC706 | TS480,   6, '3', "settingSay(CTCSS)",     "none",                   "-", "none", "-")
+KEYMAP_ROW(IC7300 | TS480 | FTDX10 | FT891, 6, '2', "queryBank6Tone", "setBank6ToneModeCtcss",  "setBank6ToneOff", "none", "-")
+KEYMAP_ROW(IC706,           6, '2', "queryBank6Tone",        "none",                   "-", "none", "-")
+KEYMAP_ROW(FT8X7 | IC7300 | TS480 | FTDX10 | FT891, 6, '3', "settingSay(CTCSS)", "settingEntry(CTCSS)", "-", "none", "CTCSS")
+KEYMAP_ROW(IC706,           6, '3', "settingSay(CTCSS)",     "none",                   "-", "none", "-")
 KEYMAP_ROW(FT8X7,           6, '4', "settingSay(DCS)",       "settingEntry(DCS)",      "-", "none", "DCS")
 KEYMAP_ROW(NOT(FT8X7),      6, '4', "settingSay(DCS)",       "none",                   "-", "none", "-")
-KEYMAP_ROW(FT8X7 | IC7300 | FTDX10 | FT891, 6, '5', "queryBank6ToneDir", "stepBank6ToneDir", "-", "none", "-")
-KEYMAP_ROW(IC706 | TS480,   6, '5', "queryBank6ToneDir",     "none",                   "-", "none", "-")
+KEYMAP_ROW(FT8X7 | IC7300 | TS480 | FTDX10 | FT891, 6, '5', "queryBank6ToneDir", "stepBank6ToneDir", "-", "none", "-")
+KEYMAP_ROW(IC706,           6, '5', "queryBank6ToneDir",     "none",                   "-", "none", "-")
 KEYMAP_ROW(FT8X7,           6, '6', "queryBank6SplitTone",   "none",                   "-", "none", "-")
 KEYMAP_ROW(NOT(FT8X7),      6, '6', "unassigned",            "none",                   "-", "none", "-")
 KEYMAP_ROW(ALL,             6, 'A', "focusSay",              "focusEntry",             "-", "none", "-")

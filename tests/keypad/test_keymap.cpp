@@ -79,7 +79,7 @@ KeypadTraits traitsFor(uint16_t family) {
   if (family == FT857) add({S::Qsk, S::Paddle});
   // Bank 6.
   if (family & (FT8X7 | FTDX10 | FT891)) add({S::RptShift, S::ToneType, S::Ctcss});
-  if (family == IC7300) add({S::ToneType, S::Ctcss});
+  if (family == IC7300 || family == TS480) add({S::ToneType, S::Ctcss});
   if (family & FT8X7) add({S::Dcs});
   return t;
 }
@@ -343,6 +343,17 @@ TEST(keymap_bank2_7_double_focus_is_rf_gain) {
   CHECK(ic7300.focusFor(true) == Setting::RfGain);
   const KeyBinding ft857 = keymapLookup(traitsFor(FT857), 2, '7');
   CHECK(ft857.focusFor(true) == Setting::Agc);
+}
+
+// A CAT radio that sets DCS (the TS-2000) has the FT-8x7's DCS keys.
+TEST(keymap_dcs_over_cat) {
+  KeypadTraits t = traitsFor(TS480);
+  CHECK(!keymapLookup(t, 6, '2').doubleHoldAction);
+  CHECK(!keymapLookup(t, 6, '4').holdAction);
+  t.settings.add(Setting::Dcs);
+  CHECK(keymapLookup(t, 6, '2').doubleHoldAction != nullptr);
+  CHECK(keymapLookup(t, 6, '4').shortAction && keymapLookup(t, 6, '4').holdAction);
+  CHECK(keymapLookup(t, 6, '4').focusFor(false) == Setting::Dcs);
 }
 
 // A waits for a double only when the focus has a centre; the bank's own focus is passed in.

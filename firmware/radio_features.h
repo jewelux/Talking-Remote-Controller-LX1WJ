@@ -406,7 +406,8 @@ FeatureStatus ft8x7MicEqSet(YaesuFt857MicEq eq, Ft8x7SettingState& out);
 FeatureStatus ft8x7CwBfoSet(Ft857CwBfo bfo, Ft8x7SettingState& out);
 
 // Tone squelch. Over CAT (caps.getTone): Icom 16 42 and 16 43, Yaesu CT0, CTCSS only, both
-// (encode and decode) or TX (encode only); the FT-891 also reads DCS. On the FT-8x7:
+// (encode and decode) or TX (encode only); the FT-891 also reads DCS, the TS-2000 sets it, both
+// only. On the FT-8x7:
 // FT-8x7 tone squelch. The FT-857/897 reads it from the current band in the EEPROM, live;
 // the FT-817/818 cannot, so there it is the mode HamTRC last set. Unsupported on other radios,
 // outside the amateur bands, on the FT-817/818 before HamTRC has set a mode, and for a mode the
@@ -429,6 +430,10 @@ FeatureStatus splitToneQuery(bool& on);
 // squelch tone 1B 01 too), Yaesu CN00. Invalid for a tone outside the 50 standard ones.
 FeatureStatus ctcssToneQuery(uint16_t& tenthsOut);
 FeatureStatus ctcssToneSet(uint16_t tenths, uint16_t& tenthsOut);
+// The DCS code over CAT (caps.getDcs): the TS-2000 QC. Invalid for a code outside the 104 standard
+// ones. The FT-8x7 has its own (yaesuCatSetDcsCode).
+FeatureStatus dcsCodeQuery(uint16_t& codeOut);
+FeatureStatus dcsCodeSet(uint16_t code, uint16_t& codeOut);
 // The repeater shift over CAT (caps.getRptShift): the IC-705 0F, Yaesu OS0 (FM only).
 FeatureStatus rptShiftQuery(RptShift& out);
 FeatureStatus rptShiftSet(RptShift shift);

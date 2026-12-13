@@ -5,6 +5,7 @@
 #include "protocol_ascii.h"
 #include "protocol_ops_ascii.h"
 #include "protocol_ops_civ.h"
+#include "protocol_ops_kenwood.h"
 #include "radio_catalog.h"
 #include "radio_globals.h"
 #include "radio_prefs.h"
@@ -15,9 +16,14 @@
 
 // ---- Tone squelch over CAT ----
 
-static bool isCatTone() {
+// The ASCII radios whose tone commands protocol_ops_ascii.cpp sends: Yaesu FTDX, Kenwood.
+static bool isAsciiToneProtocol() {
   const ProtocolType pt = currentProtocolType();
-  return currentProfile().caps.getTone && (pt == PROTO_CIV || pt == PROTO_YAESU_FTDX_ASCII);
+  return pt == PROTO_YAESU_FTDX_ASCII || pt == PROTO_KENWOOD_ASCII;
+}
+
+static bool isCatTone() {
+  return currentProfile().caps.getTone && (currentProtocolType() == PROTO_CIV || isAsciiToneProtocol());
 }
 
 static YaesuToneMode ctcssMode(bool tx, bool rx) {
@@ -77,10 +83,18 @@ static FeatureStatus catToneQuery(YaesuToneMode& out) {
   return FeatureStatus::Ok;
 }
 
-// Off, CTCSS both or CTCSS TX only; Unsupported for any other mode.
+// The TS-2000 sets DCS and its code.
+static bool canSetCatDcs() {
+  return currentProtocolType() == PROTO_KENWOOD_ASCII && currentProfile().caps.setDcs;
+}
+
+// Off, CTCSS both, CTCSS TX only or, where the radio has it, DCS both; Unsupported for any other mode.
 static FeatureStatus catToneSet(const YaesuToneMode& mode) {
   const RadioProfile& sp = currentProfile();
   if (!sp.caps.setTone) return FeatureStatus::Unsupported;
+  if (mode.tx == YaesuToneType::Dcs && mode.rx == YaesuToneType::Dcs && canSetCatDcs()) {
+    return asciiSetToneCode(sp, 3) ? FeatureStatus::Ok : failure(FeatureStatus::Failed);
+  }
   if (!mode.isOff() && (mode.type() != YaesuToneType::Ctcss || mode.mixed() || mode.rxOnly())) {
     return FeatureStatus::Unsupported;
   }
@@ -97,7 +111,7 @@ FeatureStatus ctcssToneQuery(uint16_t& tenthsOut) {
   if (!sp.caps.getCtcss) return FeatureStatus::Unsupported;
   bool ok = false;
   if (currentProtocolType() == PROTO_CIV) ok = civQueryCtcssTenths(sp, tenthsOut, kCatReplyTimeoutMs);
-  else if (currentProtocolType() == PROTO_YAESU_FTDX_ASCII) ok = asciiQueryCtcssTenths(sp, tenthsOut, kCatReplyTimeoutMs);
+  else if (isAsciiToneProtocol()) ok = asciiQueryCtcssTenths(sp, tenthsOut, kCatReplyTimeoutMs);
   else return FeatureStatus::Unsupported;
   return ok ? FeatureStatus::Ok : failure(FeatureStatus::NoReply);
 }
@@ -105,13 +119,32 @@ FeatureStatus ctcssToneQuery(uint16_t& tenthsOut) {
 FeatureStatus ctcssToneSet(uint16_t tenths, uint16_t& tenthsOut) {
   const RadioProfile& sp = currentProfile();
   const ProtocolType pt = currentProtocolType();
-  if (!sp.caps.getCtcss || !sp.caps.setCtcss || (pt != PROTO_CIV && pt != PROTO_YAESU_FTDX_ASCII)) {
+  if (!sp.caps.getCtcss || !sp.caps.setCtcss || (pt != PROTO_CIV && !isAsciiToneProtocol())) {
     return FeatureStatus::Unsupported;
   }
   if (!yaesuCtcssTenthsValid(tenths)) return FeatureStatus::Invalid;
+  // A Kenwood has the tones of its own table only.
+  uint8_t number = 0;
+  if (pt == PROTO_KENWOOD_ASCII && !kenwoodCtcssToneNumber(sp.settings.kenwoodTone, tenths, number)) {
+    return FeatureStatus::Invalid;
+  }
   const bool ok = pt == PROTO_CIV ? civSetCtcssTenths(sp, tenths) : asciiSetCtcssTenths(sp, tenths);
   if (!ok) return failure(FeatureStatus::Failed);
   tenthsOut = tenths;
+  return FeatureStatus::Ok;
+}
+
+FeatureStatus dcsCodeQuery(uint16_t& codeOut) {
+  const RadioProfile& sp = currentProfile();
+  if (currentProtocolType() != PROTO_KENWOOD_ASCII || !sp.caps.getDcs) return FeatureStatus::Unsupported;
+  return kenwoodQueryDcsCode(sp, codeOut, kCatReplyTimeoutMs) ? FeatureStatus::Ok : failure(FeatureStatus::NoReply);
+}
+
+FeatureStatus dcsCodeSet(uint16_t code, uint16_t& codeOut) {
+  if (!canSetCatDcs()) return FeatureStatus::Unsupported;
+  if (!yaesuDcsCodeValid(code)) return FeatureStatus::Invalid;
+  if (!kenwoodSetDcsCode(currentProfile(), code)) return failure(FeatureStatus::Failed);
+  codeOut = code;
   return FeatureStatus::Ok;
 }
 
@@ -120,7 +153,7 @@ FeatureStatus rptShiftQuery(RptShift& out) {
   if (!sp.caps.getRptShift) return FeatureStatus::Unsupported;
   bool ok = false;
   if (currentProtocolType() == PROTO_CIV) ok = civQueryRptShift(sp, out, kCatReplyTimeoutMs);
-  else if (currentProtocolType() == PROTO_YAESU_FTDX_ASCII) ok = asciiQueryRptShift(sp, out, kCatReplyTimeoutMs);
+  else if (isAsciiToneProtocol()) ok = asciiQueryRptShift(sp, out, kCatReplyTimeoutMs);
   else return FeatureStatus::Unsupported;
   return ok ? FeatureStatus::Ok : failure(FeatureStatus::NoReply);
 }
@@ -130,7 +163,7 @@ FeatureStatus rptShiftSet(RptShift shift) {
   if (!sp.caps.getRptShift || !sp.caps.setRptShift) return FeatureStatus::Unsupported;
   bool ok = false;
   if (currentProtocolType() == PROTO_CIV) ok = civSetRptShift(sp, shift);
-  else if (currentProtocolType() == PROTO_YAESU_FTDX_ASCII) ok = asciiSetRptShift(sp, shift);
+  else if (isAsciiToneProtocol()) ok = asciiSetRptShift(sp, shift);
   else return FeatureStatus::Unsupported;
   return ok ? FeatureStatus::Ok : failure(FeatureStatus::Failed);
 }
@@ -176,7 +209,7 @@ FeatureStatus toneModeQuery(YaesuToneMode& out) {
 }
 
 // Unsupported for a mode the radio has no command for, and for decode only unless the profile
-// has it. Over CAT off, CTCSS both and CTCSS TX only.
+// has it. Over CAT off, CTCSS both, CTCSS TX only and DCS both (catToneSet).
 static FeatureStatus toneModeSet(const YaesuToneMode& mode, uint64_t hz) {
   if (mode.rxOnly() && !currentProfile().caps.setToneDecodeOnly) return FeatureStatus::Unsupported;
   if (isCatTone()) return catToneSet(mode);

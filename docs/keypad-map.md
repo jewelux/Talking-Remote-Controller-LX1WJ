@@ -287,9 +287,10 @@ offset in 10 Hz steps, so the 1 Hz keys may not move it.
 
 ## Bank 6 - Repeater and Tone
 
-The same keys on every radio that has the commands. Over CAT the tone is CTCSS only: no DCS and no
-repeater offset. Kenwood, Elecraft, other FTDX: the FT-891 has the FTDX10's keys; the TS-480, KX2
-and KX3 say "not available".
+The same keys on every radio that has the commands. Over CAT the tone is CTCSS, on the
+TS-2000 also DCS, and there is no repeater offset. Kenwood, Elecraft, other FTDX: the FT-891 and
+the TS-2000 have the FTDX10's keys; the TS-480 too, but no repeater shift. The TS-2000 steps through its 38 tones, the TS-480 its 42;
+the KX2 and KX3 say "not available".
 
 | Key | Icom | FTDX10 | Kenwood, Elecraft, other FTDX | FT-8x7 |
 |---|---|---|---|---|
@@ -299,16 +300,16 @@ and KX3 say "not available".
 | `1` short | not available | not available | not available | repeater offset preset 1 (0.6 MHz) |
 | `1` long | free | free | free | repeater offset preset 2 (7.6 MHz) |
 | `1` double | free | free | free | repeater offset entry in kHz |
-| `2` short | tone type: off or CTCSS (IC-706: not available) | tone type: off or CTCSS | tone type: off or CTCSS | tone type: off, CTCSS or DCS |
+| `2` short | tone type: off or CTCSS (IC-706: not available) | tone type: off or CTCSS | tone type: off or CTCSS; TS-2000 also DCS | tone type: off, CTCSS or DCS |
 | `2` long | CTCSS | CTCSS | CTCSS | CTCSS |
 | `2` double | tone off | tone off | tone off | tone off |
-| `2` short, then hold | free | free | free | DCS |
+| `2` short, then hold | free | free | DCS (TS-2000); others: free | DCS |
 | `3` short | CTCSS tone (IC-706: not available) | CTCSS tone | CTCSS tone | CTCSS tone (the last set, or 88.5 Hz) |
 | `3` long | CTCSS tone entry | CTCSS tone entry | CTCSS tone entry | CTCSS tone entry |
-| `4` short | not available | not available | not available | DCS code (the last set, or 023) |
-| `4` long | free | free | free | DCS code entry |
+| `4` short | not available | not available | DCS code (TS-2000); others: not available | DCS code (the last set, or 023) |
+| `4` long | free | free | DCS code entry (TS-2000) | DCS code entry |
 | `5` short | encode only (TX) or encode and decode (both) | the same | the same | encode only (TX), encode and decode (both), or split |
-| `5` long | step between both and TX | step between both and TX | step between both and TX | step between both and TX (FT-817/818: CTCSS only) |
+| `5` long | step between both and TX | step between both and TX | step between both and TX (CTCSS only) | step between both and TX (FT-817/818: CTCSS only) |
 | `6` short | free | free | free | split tone on or off (FT-857/897 menu 79; FT-817/818: not available) |
 | `A` `B` `C` | focus | focus | focus | focus |
 
