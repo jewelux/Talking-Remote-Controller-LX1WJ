@@ -4,9 +4,12 @@
 //
 // To add a radio: copy the entry of the closest radio in kProfiles, give it a
 // free slot, and change what differs. The checks at the end of this file stop
-// the build on a duplicate slot or a default baud the radio does not offer.
+// the build on a duplicate slot, a default baud the radio does not offer or a
+// reserved CI-V address.
 
 #include "radio_profile_table.h"
+
+#include "civ_frame.h"
 
 namespace {
 
@@ -198,7 +201,13 @@ constexpr uint32_t kTs480Bauds[] = {4800, 9600, 19200, 38400, 57600, 115200};
 constexpr RadioCapabilities kTs480Caps = {
     .getFreq = true, .setFreq = true, .getMode = true, .setMode = true,
     .getSmeter = true, .getRfPower = true, .setRfPower = true, .getSwr = true,
-    .getNr = true, .setNr = true, .getNb = true, .setNb = true,
+    .getRxTx = true, .getTxFreq = true,
+    .getNr = true, .setNr = true, .getNrLevel = true, .setNrLevel = true,
+    .getNb = true, .setNb = true, .getNbLevel = true, .setNbLevel = true,
+    .getDialLock = true, .setDialLock = true,
+    .getMonitor = true, .setMonitor = true, .getMonitorLevel = true, .setMonitorLevel = true,
+    .getTuner = true, .setTuner = true, .startTune = true,
+    .getVfo = true, .setVfo = true, .getSplit = true, .setSplit = true, .getRit = true, .setRit = true,
     .getAgc = true, .setAgc = true,
     .getAtt = true, .setAtt = true, .getPreamp = true, .setPreamp = true, .getRfGain = true, .setRfGain = true,
     .getCwSpeed = true, .setCwSpeed = true, .getCwDelay = true, .setCwDelay = true,
@@ -224,16 +233,24 @@ constexpr SettingEncodings kTs480Settings = {
     .cwDelayMaxMs = 1000, .cwDelayStepMs = 50, .rxFilter = RxFilterEncoding::KenwoodTs480,
 };
 
+// The VFO choice, split, RIT and the monitor are in protocol_ops_kenwood.cpp. AC is the tuner in the
+// receive path, in the transmit path and the start of a tune; LK the frequency and the tuning control
+// lock. Both as Hamlib sends them.
 constexpr AsciiCommandSet kTs480Commands = {
     .freqGet = "FA;", .freqSetFormat = "FA%011llu;",
     .modeGet = "MD;", .modeSetFormat = "MD%s;",
+    .vfoAGet = "FA;", .vfoASetFormat = "FA%011llu;",
+    .vfoBGet = "FB;", .vfoBSetFormat = "FB%011llu;",
+    .ifGet = "IF;", .idGet = "ID;",
     .smeterGet = "SM0;", .swrGet = "RM;",
     .nrGet = "NR;", .nrOnCmd = "NR1;", .nrOffCmd = "NR0;",
     .nbGet = "NB;", .nbOnCmd = "NB1;", .nbOffCmd = "NB0;",
+    .tunerGet = "AC;", .tunerOnCmd = "AC110;", .tunerOffCmd = "AC100;", .tuneStartCmd = "AC111;",
+    .lockGet = "LK;", .lockOnCmd = "LK11;", .lockOffCmd = "LK00;",
     .freqReplyPrefix = "FA", .modeReplyPrefix = "MD", .ifReplyPrefix = "IF",
     .idReplyPrefix = "ID", .omReplyPrefix = "OM", .smeterReplyPrefix = "SM0",
     .swrReplyPrefix = "RM1", .nrReplyPrefix = "NR",
-    .nbReplyPrefix = "NB",
+    .nbReplyPrefix = "NB", .tunerReplyPrefix = "AC", .lockReplyPrefix = "LK",
 };
 
 // 9 is FSK-R and 8 is no mode (Hamlib kenwood_mode_table, flrig TS480SAT). There is no DIGI.
@@ -252,6 +269,48 @@ constexpr MeterCalPoint kTs480SMeter[] = {
 // RM1 0..20 (RM; answers RM1, RM2 and RM3 at once): Hamlib's TS480_SWR_CAL, "approximately on
 // LCD display bars". Kenwood's command reference was not at hand.
 constexpr MeterCalPoint kTs480Swr[] = {{0, 100}, {4, 150}, {8, 200}, {12, 300}, {20, 1000}};
+
+// The TS-2000 speaks the TS-480's commands, with these differences (its PC control command
+// table and Hamlib ts2000.c): menu 56 offers 4800 to 57600, 9600 is the factory default. SM0
+// answers 0..30 on the main band (SM1 0..15 on the sub band is not read). RM selects one meter
+// and answers only the selected one. RG is 000..255. GT is the AGC time constant, 000 off and
+// 001..020, not the TS-480's fast and slow. NT is the auto notch. SH has its
+// own high cuts (rx_filter_codec.h). NR0, NR1 and NR2 as the TS-480 (RadioModel::Ts2000). Tone,
+// CTCSS and DCS (TO, TN, CT, CN, DQ, QC) are not yet sent on Kenwood radios.
+constexpr uint32_t kTs2000Bauds[] = {4800, 9600, 19200, 38400, 57600};
+
+constexpr RadioCapabilities kTs2000Caps = [] {
+  RadioCapabilities caps = kTs480Caps;
+  caps.getAutoNotch = true;
+  caps.setAutoNotch = true;
+  return caps;
+}();
+
+// As the TS-480: VD, VG, PA0/PA1, RA00/RA01, PC 5..100 W (AM 25), KS 10..60, SD 0..1000 ms.
+// RG 000..255 (the command table; Hamlib ts2000_set_level scales by 255).
+constexpr SettingEncodings kTs2000Settings = [] {
+  SettingEncodings settings = kTs480Settings;
+  settings.agc = AgcEncoding::KenwoodGtTime;
+  settings.rfGain = RfGainEncoding::KenwoodRg255;
+  settings.rxFilter = RxFilterEncoding::KenwoodTs2000;
+  return settings;
+}();
+
+// RM1; selects the SWR meter, then RM; reads it: the TS-2000 answers RM with the selected meter
+// only (Hamlib ts2000_read_meter). Selecting it also switches the radio's own meter to SWR.
+constexpr AsciiCommandSet kTs2000Commands = [] {
+  AsciiCommandSet cmds = kTs480Commands;
+  cmds.swrGet = "RM1;RM;";
+  return cmds;
+}();
+
+// SM0 0..30: Hamlib's TS2000_STR_CAL, S9 at 15 and S9+60 dB at 30.
+constexpr MeterCalPoint kTs2000SMeter[] = {
+    {0, -54}, {3, -48}, {6, -36}, {9, -24}, {12, -12}, {15, 0}, {20, 20}, {25, 40}, {30, 60},
+};
+
+// RM1 0..20: Hamlib's TS2000_SWR_CAL, the same points as the TS-480.
+constexpr MeterCalPoint kTs2000Swr[] = {{0, 100}, {4, 150}, {8, 200}, {12, 300}, {20, 1000}};
 
 // --- Yaesu FT-817, FT-818, FT-857, FT-897 (5-byte CAT) -----------------------
 
@@ -510,7 +569,7 @@ constexpr MeterCalPoint kFt891Swr[] = {{12, 100}, {39, 135}, {65, 150}, {89, 200
 // --- The profiles, in slot order ---------------------------------------------
 //
 // Free slots, and what they are kept for:
-//   19-20   Kenwood and Elecraft (TS-590, K3/K3S)
+//   20      Kenwood and Elecraft (TS-590, K3/K3S; 19 is the TS-2000)
 //   21-22   Xiegu and other compact radios (G90, X6200)
 //   23-24   experimental and protocol test profiles
 //   26, 28  Icom: IC-7100 USB, IC-7110 USB (25 IC-7100 CI-V, 27 IC-7110 CI-V)
@@ -600,6 +659,11 @@ constexpr RadioProfile kProfiles[] = {
      .link = {.port = RadioPort::CivJack, .baud = 19200, .bauds = kCivBauds, .civAddr = 0xB2},
      .caps = kIc7760Caps, .settings = kIc7760Settings, .rfPowerMaxWatts = 200,
      .swrScale = kIcomSwr},
+    {.slot = 19, .name = "Kenwood TS-2000", .vendor = VoiceVendor::Kenwood, .voiceDigits = "2000",
+     .model = RadioModel::Ts2000, .protocol = PROTO_KENWOOD_ASCII,
+     .link = {.port = RadioPort::Rs232, .baud = 9600, .bauds = kTs2000Bauds},
+     .caps = kTs2000Caps, .commands = &kTs2000Commands, .modes = &kTs480Modes, .settings = kTs2000Settings,
+     .smeterScale = kTs2000SMeter, .swrScale = kTs2000Swr},
     // The CI-V jack ([REMOTE], 3.5 mm). Address 88h, the radio's default; its CI-V baud rate is
     // Auto by default, so it follows HamTRC.
     {.slot = 25, .name = "Icom IC-7100", .vendor = VoiceVendor::Icom, .voiceDigits = "7100",
@@ -633,9 +697,9 @@ constexpr bool defaultBaudsAreOffered() {
   return true;
 }
 
-constexpr bool civRadiosHaveAnAddress() {
+constexpr bool civRadiosHaveARadioAddress() {
   for (const RadioProfile& p : kProfiles) {
-    if (p.protocol == PROTO_CIV && p.link.civAddr == 0) return false;
+    if (p.protocol == PROTO_CIV && !civIsRadioAddress(p.link.civAddr)) return false;
   }
   return true;
 }
@@ -689,7 +753,7 @@ constexpr bool rfGainCapsHaveAnEncoding() {
 static_assert(kProfileCount > 0, "no profiles");
 static_assert(slotsAscendAndAreUnique(), "kProfiles: slots must be unique, above 0 and in ascending order");
 static_assert(defaultBaudsAreOffered(), "kProfiles: a default baud is missing from that radio's bauds");
-static_assert(civRadiosHaveAnAddress(), "kProfiles: a CI-V radio has no CI-V address");
+static_assert(civRadiosHaveARadioAddress(), "kProfiles: a CI-V radio's address is missing or reserved");
 static_assert(asciiRadiosHaveFreqAndModeCommands(), "kProfiles: an ASCII radio lacks freq or mode commands");
 static_assert(codedRadiosHaveModeCodes(), "kProfiles: an ASCII or FT-8x7 radio lacks mode codes");
 static_assert(meterScalesAscend(), "kProfiles: a meter scale is not in ascending order");
@@ -736,6 +800,7 @@ const char* radioModelName(RadioModel model) {
     case RadioModel::Ic7100: return "IC-7100";
     case RadioModel::Ic7110: return "IC-7110";
     case RadioModel::Ts480: return "TS-480";
+    case RadioModel::Ts2000: return "TS-2000";
     case RadioModel::Ft817: return "FT-817";
     case RadioModel::Ft818: return "FT-818";
     case RadioModel::Ft857: return "FT-857/897";

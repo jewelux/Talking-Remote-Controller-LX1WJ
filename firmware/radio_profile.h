@@ -16,7 +16,8 @@ void speakCurrentProfile();
 // link. False for a rate the radio does not offer (link.bauds).
 bool setCurrentBaud(uint32_t baud);
 // Sets the CI-V address of the active profile, saves it for its slot and
-// reopens the link. False when the active profile is not a CI-V one.
+// reopens the link. False when the active profile is not a CI-V one, or for an
+// address no radio can have (civIsRadioAddress).
 bool setCurrentCivAddress(uint8_t civAddr);
 // PROFILE RESET: forgets the baud and CI-V address saved for the active slot,
 // so its profile's defaults apply, and reopens the link.

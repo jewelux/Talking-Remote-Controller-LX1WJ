@@ -26,6 +26,9 @@ FilterModeGroup civFilterModeGroup(uint8_t mode);
 // Whether encoding is one of the Yaesu newcat radios (FTDX10, FTDX101, FT-891).
 bool rxFilterEncodingIsYaesu(RxFilterEncoding encoding);
 
+// Whether encoding is a Kenwood's SL and SH (TS-480, TS-2000).
+bool rxFilterEncodingIsKenwood(RxFilterEncoding encoding);
+
 // Whether level's values depend on the mode (the width, the cuts and their slopes).
 bool rxFilterLevelByMode(RxFilterLevel level);
 // Whether level is a cut slope (6 or 18 dB/oct), which takes only its exact values.
@@ -127,9 +130,9 @@ bool yaesuCutMenu(RxFilterEncoding encoding, RxFilterLevel level, FilterModeGrou
                   size_t size);
 uint8_t yaesuCutDigits(RxFilterLevel level);
 
-// --- Kenwood TS-480 ---
+// --- Kenwood TS-480 and TS-2000 ---
 // SL and SH, the slope tune: the low cut and the high cut as a code of two digits. Read "SL;" and
-// "SH;", the reply prefix without ';'. Codes as kenwoodTs480 scales give them.
+// "SH;", the reply prefix without ';'. Codes as the radio's scales give them.
 bool kenwoodCutDecode(const char* digits, uint8_t& codeOut);
 bool kenwoodCutEncode(RxFilterLevel level, uint8_t code, char* out, size_t size);
 

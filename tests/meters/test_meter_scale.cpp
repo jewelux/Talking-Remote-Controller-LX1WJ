@@ -1,6 +1,6 @@
 // Tests for the meter scales (firmware/meter_scale.*) and the tables the built-in profiles
 // carry (firmware/radio_profile_table.cpp). S-meter: FTDX10 and FT-891 S9 = 130, FTDX101 S9 =
-// 160, all S9+60 dB = 255; TS-480 S9 = 11, S9+60 dB = 19; KX2 S9 = 6, S9+60 dB = 15. SWR: each
+// 160, all S9+60 dB = 255; TS-480 S9 = 11, S9+60 dB = 19; TS-2000 S9 = 15, S9+60 dB = 30; KX2 S9 = 6, S9+60 dB = 15. SWR: each
 // radio's own scale (Icom, KX2 tenths, TS-480 0..20, FTDX, FT-891, FT-8x7 bars).
 #include "radio_profile_table.h"
 #include "meter_scale.h"
@@ -137,6 +137,16 @@ TEST(ts480_matches_its_voice_guide) {
   CHECK_EQ(decode(scale, 30).db, 60);  // past the end
 }
 
+// Hamlib's TS2000_STR_CAL: S9 at 15, S9+20 at 20, S9+60 dB at 30.
+TEST(ts2000_points) {
+  const MeterScale& scale = scaleOfSlot(19);
+  CHECK_EQ(decode(scale, 0).s, 0);
+  CHECK_EQ(decode(scale, 15).s, 9);
+  CHECK_EQ(decode(scale, 15).db, 0);
+  CHECK_EQ(decode(scale, 20).db, 20);
+  CHECK_EQ(decode(scale, 30).db, 60);
+}
+
 TEST(kx2_points) {
   const MeterScale& scale = scaleOfSlot(6);
   CHECK_EQ(decode(scale, 0).s, 0);
@@ -208,6 +218,13 @@ TEST(ts480_swr_points) {
   CHECK_EQ(swrOfSlot(7, 12), 30);  // the old Icom curve said 1.1
   CHECK_EQ(swrOfSlot(7, 16), 65);
   CHECK_EQ(swrOfSlot(7, 20), 100);
+}
+
+// Hamlib's TS2000_SWR_CAL, the TS-480's points.
+TEST(ts2000_swr_points) {
+  CHECK_EQ(swrOfSlot(19, 0), 10);
+  CHECK_EQ(swrOfSlot(19, 8), 20);
+  CHECK_EQ(swrOfSlot(19, 20), 100);
 }
 
 TEST(ftdx_swr_points) {

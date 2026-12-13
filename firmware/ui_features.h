@@ -26,6 +26,8 @@ const char* agcModeName(AgcMode mode);
 String agcText(AgcMode mode);
 void speakAgc(AgcMode mode);
 
+// The console command of the level: "NRLEVEL", "NBLEVEL" or "MONLEVEL".
+const char* rxLevelName(RxLevel level);
 // "NRLEVEL 8", "NBLEVEL 5": a level in the radio's own steps; "noise reduction 8".
 String rxLevelText(RxLevel level, uint16_t value);
 void speakRxLevel(RxLevel level, uint16_t value);

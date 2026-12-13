@@ -39,7 +39,7 @@ back to its starting focus.
 | 1 | `6` RF power, `9` mode | none |
 | 2 | `0` contour frequency, `1` NR level, `2` NB level, `3` notch frequency (Icom: notch width), `4` low cut or PBT inner, `5` filter width, CW filter width or filter, `6` high cut or PBT outer, `7` AGC, or the RF gain after a double press or a short press then hold (FT-8x7: AGC only), `8` preamp, `9` attenuator | none |
 | 3 | none yet | none |
-| 4 | `1` processor level, `2` VOX gain, `3` monitor level (Icom), `5` TX equalizer, `7` mic gain, `8` RF power, `9` VOX delay | none |
+| 4 | `1` processor level, `2` VOX gain, `3` monitor level (Icom, Kenwood), `5` TX equalizer, `7` mic gain, `8` RF power, `9` VOX delay | none |
 | 5 | `1`-`5` RIT offset | RIT offset |
 | 6 | `3` CTCSS tone, `4` DCS code (FT-8x7) | none |
 | 7 | `1` keyer speed, `2` QSK time (FT-857/897) or break-in (Icom), `3` sidetone, `5` pitch, `6` weight or APF offset, `8` RF power, `9` break-in delay | none |
@@ -89,8 +89,8 @@ ends help mode.
 | `0` short | frequency | frequency | frequency | frequency | frequency |
 | `0` long | frequency entry | frequency entry | frequency entry | frequency entry | frequency entry |
 | `0` double | round to 500 Hz | round to 500 Hz | round to 500 Hz | round to 500 Hz | round to 500 Hz |
-| `1` short | RX or TX | RX or TX | RX or TX; Kenwood and Elecraft: not available | RX or TX | RX or TX |
-| `2` short | TX frequency | TX frequency | TX frequency; Kenwood and Elecraft: not available | the frequency (the radio gives no TX frequency) | the frequency when split is off, otherwise not available |
+| `1` short | RX or TX | RX or TX | RX or TX; KX2, KX3: not available | RX or TX | RX or TX |
+| `2` short | TX frequency | TX frequency | TX frequency; KX2, KX3: not available | the frequency (the radio gives no TX frequency) | the frequency when split is off, otherwise not available |
 | `3` short | lock | lock | lock | lock | lock |
 | `3` long | lock on/off | lock on/off | lock on/off | lock on/off | lock on/off |
 | `3` double | free | free | free | AM&FM dial: whether the main dial tunes in AM and FM (menu 04) | AM&FM dial: whether the main dial tunes in AM and FM (menu 04) |
@@ -117,24 +117,24 @@ row: AGC, preamp, attenuator.
 | `0` short | free | contour | contour (FTDX101, FT-891); Kenwood and Elecraft: free | antenna jack of the band | free |
 | `0` long | free | contour on/off | contour on/off (FTDX101, FT-891) | antenna jack front/rear (experimental) | free |
 | `1` short | noise reduction | noise reduction | noise reduction | not available | noise reduction |
-| `1` long | noise reduction on/off | noise reduction on/off | noise reduction on/off; TS-480 off, NR1, NR2 | not available | noise reduction on/off (experimental) |
-| `1` double | NR level | NR level | NR level (FTDX101, FT-891); Kenwood and Elecraft: free | free | NR level |
-| `1` short, then hold | NR level entry | NR level entry | NR level entry (FTDX101, FT-891) | free | NR level entry (experimental) |
+| `1` long | noise reduction on/off | noise reduction on/off | noise reduction on/off; TS-480, TS-2000 off, NR1, NR2 | not available | noise reduction on/off (experimental) |
+| `1` double | NR level | NR level | NR level; KX2, KX3: free | free | NR level |
+| `1` short, then hold | NR level entry | NR level entry | NR level entry; KX2, KX3: free | free | NR level entry (experimental) |
 | `2` short | noise blanker | noise blanker | noise blanker | noise blanker | noise blanker |
 | `2` long | noise blanker on/off | noise blanker on/off | noise blanker on/off | noise blanker on/off (experimental) | noise blanker on/off (experimental) |
-| `2` double | NB level | NB level | NB level (FTDX101, FT-891); Kenwood and Elecraft: free | free | NB level |
-| `2` short, then hold | NB level entry | NB level entry | NB level entry (FTDX101, FT-891) | free | NB level entry (experimental) |
-| `3` short | auto notch (IC-706: not available) | auto notch | auto notch (FTDX101, FT-891); Kenwood and Elecraft: not available | not available | auto notch |
+| `2` double | NB level | NB level | NB level; KX2, KX3: free | free | NB level |
+| `2` short, then hold | NB level entry | NB level entry | NB level entry; KX2, KX3: free | free | NB level entry (experimental) |
+| `3` short | auto notch (IC-706: not available) | auto notch | auto notch (FTDX101, FT-891, TS-2000); TS-480, KX2, KX3: not available | not available | auto notch |
 | `3` long | auto notch on/off (IC-706: free) | auto notch on/off | auto notch on/off | not available | auto notch on/off (experimental) |
 | `3` double | notch (IC-706: free) | notch | notch (FTDX101, FT-891) | free | free |
 | `3` short, then hold | notch off, narrow, mid, wide (IC-706: free) | notch on/off | notch on/off (FTDX101, FT-891) | free | free |
-| `4` short | PBT inner | low cut | low cut (FTDX101, FT-891, TS-480); KX2, KX3: not available | not available | low cut |
+| `4` short | PBT inner | low cut | low cut (FTDX101, FT-891, TS-480, TS-2000); KX2, KX3: not available | not available | low cut |
 | `4` long | PBT inner entry | low cut entry | low cut entry | not available | low cut entry (experimental) |
 | `5` short | filter (1-3) | filter width | filter width (FTDX101); FT-891: narrow; Kenwood and Elecraft: not available | not available | DSP bandpass filter |
 | `5` long | next filter | filter width entry | filter width entry (FTDX101); FT-891: narrow on/off | free | DSP bandpass filter on/off (experimental) |
 | `5` double | filter shape | narrow | narrow (FTDX101) | free | CW filter width |
 | `5` short, then hold | filter shape soft/sharp | narrow on/off | narrow on/off (FTDX101) | free | CW filter width select (experimental) |
-| `6` short | PBT outer | high cut | high cut (FTDX101, FT-891, TS-480); KX2, KX3: not available | not available | high cut |
+| `6` short | PBT outer | high cut | high cut (FTDX101, FT-891, TS-480, TS-2000); KX2, KX3: not available | not available | high cut |
 | `6` long | PBT outer entry | high cut entry | high cut entry | not available | high cut entry (experimental) |
 | `7` short | AGC | AGC | AGC | AGC | AGC |
 | `7` long | AGC select | AGC select | AGC select | AGC select (experimental) | AGC select (experimental) |
@@ -172,11 +172,11 @@ An entry goes to the radio's nearest value.
 
 AGC select: `0` off, `1` auto, `2` fast, `3` slow, `4` mid, then `D`. Only the radio's own speeds
 are taken: Icom fast, mid and slow; FTDX10, FTDX101 and FT-891 all five; TS-480 off, fast and
-slow; KX2 fast and slow; FT-8x7 off, auto, fast and slow. The IC-706 and G106 say "not
-available".
+slow; TS-2000 off, fast, mid and slow; KX2 fast and slow; FT-8x7 off, auto, fast and slow. The
+IC-706 and G106 say "not available".
 
 Preamp and attenuator: a hold goes to the next level and from the last one to off. Preamp: IC-7300,
-IC-705, IC-7760, IC-7100, IC-7110, FTDX10 and FTDX101 off, 1, 2; FT-891, TS-480 and KX2 off and on. Attenuator:
+IC-705, IC-7760, IC-7100, IC-7110, FTDX10 and FTDX101 off, 1, 2; FT-891, TS-480, TS-2000 and KX2 off and on. Attenuator:
 IC-7300, IC-705 and IC-7110 20 dB; IC-7100 12 dB; IC-7760, FTDX10 and FTDX101 6, 12 and 18 dB; KX2 10 dB;
 FT-891 and TS-480 on. The FT-857/897 preamp and attenuator are read only; the IC-706, G106 and FT-817 say "not
 available".
@@ -192,20 +192,20 @@ On the FT-817 and FT-857/897, `1` is the VFO in use and `2` the other one.
 |---|---|---|---|---|---|
 | `0` short | split | split | split | split | split |
 | `0` long | split on/off | split on/off | split on/off | split on/off | split on/off |
-| `0` double | TX frequency | TX frequency | TX frequency; Kenwood and Elecraft: not available | the frequency when split is off, otherwise not available | the frequency when split is off, otherwise not available |
+| `0` double | TX frequency | TX frequency | TX frequency; KX2, KX3: not available | the frequency when split is off, otherwise not available | the frequency when split is off, otherwise not available |
 | `1` short | VFO A frequency | VFO A frequency | VFO A frequency | current VFO frequency | current VFO frequency |
 | `1` long | select VFO A | select VFO A | select VFO A | switch VFO A/B | switch VFO A/B |
-| `1` double | VFO A frequency entry | VFO A frequency entry | VFO A frequency entry; TS-480, KX2: not available | current VFO frequency entry | current VFO frequency entry |
+| `1` double | VFO A frequency entry | VFO A frequency entry | VFO A frequency entry; KX2, KX3: not available | current VFO frequency entry | current VFO frequency entry |
 | `2` short | VFO B frequency | VFO B frequency | VFO B frequency | other VFO frequency | other VFO frequency |
 | `2` long | select VFO B | select VFO B | select VFO B | copy to the other VFO (A=B) | not available |
-| `2` double | VFO B frequency entry | VFO B frequency entry | VFO B frequency entry; TS-480, KX2: not available | other VFO frequency entry | other VFO frequency entry |
+| `2` double | VFO B frequency entry | VFO B frequency entry | VFO B frequency entry; KX2, KX3: not available | other VFO frequency entry | other VFO frequency entry |
 | `3` short | free | free | free | VFO A mode | free |
 | `3` long | free | free | free | VFO A mode select | free |
 | `4` short | VFO A mode | VFO A mode | VFO A mode; Kenwood and Elecraft: not available | sync: VFO A is in use | free |
 | `4` long | VFO A mode select | VFO A mode select | VFO A mode select; Kenwood and Elecraft: not available | sync: VFO B is in use | free |
 | `5` short | VFO B mode | VFO B mode | VFO B mode; Kenwood and Elecraft: not available | RIT | RIT |
 | `5` long | VFO B mode select | VFO B mode select | VFO B mode select; Kenwood and Elecraft: not available | RIT on/off | RIT on/off |
-| `6` short | RX or TX | RX or TX | RX or TX; Kenwood and Elecraft: not available | select VFO A | PTT off (receive) |
+| `6` short | RX or TX | RX or TX | RX or TX; KX2, KX3: not available | select VFO A | PTT off (receive) |
 | `6` long | free | free | free | select VFO B | PTT on (transmit) |
 | `7` short | band stack 1 | not available | not available | not available | not available |
 | `7` long | recall band stack 1 | not available | not available | not available | not available |
@@ -229,33 +229,34 @@ equalizer, high side. Bottom row: mic gain, RF power, VOX delay.
 | `0` short | tuner | tuner | tuner | not available | not available |
 | `0` long | tuner on/off | tuner on/off | tuner on/off | not available | not available |
 | `0` double | tune | tune | tune | not available | not available |
-| `1` short | speech processor (IC-706: not available) | speech processor | speech processor (FT-891, TS-480); others: not available | not available | speech processor |
-| `1` long | processor on/off | processor on/off | processor on/off (FT-891, TS-480) | free | processor on/off (experimental) |
-| `1` double | processor level | processor level | processor level (FT-891, TS-480) | free | processor level |
-| `1` short, then hold | processor level entry | processor level entry | processor level entry (FT-891, TS-480) | free | processor level entry (experimental) |
-| `2` short | VOX (IC-706: not available) | VOX | VOX (FTDX101, FT-891, TS-480); others: not available | VOX | VOX |
+| `1` short | speech processor (IC-706: not available) | speech processor | speech processor (FT-891, TS-480, TS-2000); others: not available | not available | speech processor |
+| `1` long | processor on/off | processor on/off | processor on/off (FT-891, TS-480, TS-2000) | free | processor on/off (experimental) |
+| `1` double | processor level | processor level | processor level (FT-891, TS-480, TS-2000) | free | processor level |
+| `1` short, then hold | processor level entry | processor level entry | processor level entry (FT-891, TS-480, TS-2000) | free | processor level entry (experimental) |
+| `2` short | VOX (IC-706: not available) | VOX | VOX (FTDX101, FT-891, TS-480, TS-2000); others: not available | VOX | VOX |
 | `2` long | VOX on/off | VOX on/off | VOX on/off | VOX on/off (experimental) | VOX on/off (experimental) |
 | `2` double | VOX gain | VOX gain | VOX gain | VOX gain | VOX gain |
 | `2` short, then hold | VOX gain entry | VOX gain entry | VOX gain entry | VOX gain entry (experimental) | VOX gain entry (experimental) |
-| `3` short | monitor (IC-706: not available) | not available | not available | not available | not available |
-| `3` long | monitor on/off | free | free | free | free |
-| `3` double | monitor level | free | free | free | free |
-| `3` short, then hold | monitor level entry | free | free | free | free |
+| `3` short | monitor (IC-706: not available) | not available | monitor (TS-480, TS-2000); others: not available | not available | not available |
+| `3` long | monitor on/off | free | monitor on/off (TS-480, TS-2000) | free | free |
+| `3` double | monitor level | free | monitor level (TS-480, TS-2000) | free | free |
+| `3` short, then hold | monitor level entry | free | monitor level entry (TS-480, TS-2000) | free | free |
 | `4` short | not available | not available | not available | not available | TX low cut (the equalizer's HPF) |
 | `4` long | free | free | free | free | TX low cut on/off (experimental) |
 | `5` short | not available | not available | not available | not available | TX equalizer |
 | `5` long | free | free | free | free | TX equalizer select (experimental) |
 | `6` short | not available | not available | not available | not available | TX high cut (the equalizer's LPF) |
 | `6` long | free | free | free | free | TX high cut on/off (experimental) |
-| `7` short | mic gain (IC-706: not available) | mic gain | mic gain (FTDX101, FT-891, TS-480); others: not available | mic gain of the mode | mic gain of the mode |
+| `7` short | mic gain (IC-706: not available) | mic gain | mic gain (FTDX101, FT-891, TS-480, TS-2000); others: not available | mic gain of the mode | mic gain of the mode |
 | `7` long | mic gain entry | mic gain entry | mic gain entry | mic gain entry (experimental) | mic gain entry (experimental) |
 | `8` short | RF power setting (IC-706: free) | RF power setting | RF power setting (FTDX101MP: free) | RF power setting | RF power setting |
 | `8` long | RF power entry | RF power entry | RF power entry | RF power level select (experimental) | RF power entry (experimental) |
-| `9` short | VOX delay (IC-7300, IC-705, IC-7100, IC-7110) | VOX delay | VOX delay (FT-891, TS-480) | VOX delay | VOX delay |
+| `9` short | VOX delay (IC-7300, IC-705, IC-7100, IC-7110) | VOX delay | VOX delay (FT-891, TS-480, TS-2000) | VOX delay | VOX delay |
 | `9` long | VOX delay entry | VOX delay entry | VOX delay entry | VOX delay entry (experimental) | VOX delay entry (experimental) |
 | `A` `B` `C` | focus | focus | focus | focus | focus |
 
-The levels are 0-100 (TS-480 VOX gain 0-9, FT-8x7 VOX gain 1-100); `B`/`C` step them by 5. The
+The levels are 0-100 (TS-480 and TS-2000 VOX gain and monitor level 0-9, where monitor 0 is off;
+FT-8x7 VOX gain 1-100); `B`/`C` step them by 5, those of 0-9 by 1. The
 VOX delay steps by the radio's own step: 100 ms on Icom and the FT-8x7, the radio's table on the
 FTDX10, 150 ms on the TS-480. The FT-8x7 mic gain is that of the mode in use when the key is
 pressed, and an entry sets that mode's gain even if the mode changes before `D`.
@@ -267,10 +268,11 @@ Transceive is on Bank 8 `3`.
 
 ## Bank 5 - RIT
 
-RIT offsets work on Icom only, and not on the IC-7100; every other radio says "not available" on
-these keys. The FT-8x7 switches RIT on Bank 3 `5`.
+RIT offsets work on Icom (not on the IC-7100), the TS-480 and the TS-2000; every other radio says
+"not available" on these keys. The FT-8x7 switches RIT on Bank 3 `5`. The TS-480 and TS-2000 move the
+offset in 10 Hz steps, so the 1 Hz keys may not move it.
 
-| Key | Icom |
+| Key | Icom, TS-480, TS-2000 |
 |---|---|
 | `0` short | RIT on/off and offset |
 | `0` long | RIT on/off |
@@ -323,8 +325,8 @@ keyer type, pitch, weight. Bottom row: paddle reverse, RF power, break-in delay.
 | `0` short | tuner | tuner | tuner | not available | not available |
 | `0` long | tuner on/off | tuner on/off | tuner on/off | not available | not available |
 | `0` double | tune | tune | tune | not available | not available |
-| `1` short | not available | keyer | keyer (FTDX101, FT-891); TS-480, KX2: keyer speed | keyer | keyer |
-| `1` long | free | keyer on/off | keyer on/off; TS-480, KX2: keyer speed entry | keyer on/off (experimental) | keyer on/off (experimental) |
+| `1` short | not available | keyer | keyer (FTDX101, FT-891); TS-480, TS-2000, KX2: keyer speed | keyer | keyer |
+| `1` long | free | keyer on/off | keyer on/off; TS-480, TS-2000, KX2: keyer speed entry | keyer on/off (experimental) | keyer on/off (experimental) |
 | `1` double | free | keyer speed | keyer speed (FTDX101, FT-891) | keyer speed | keyer speed |
 | `1` short, then hold | free | keyer speed entry | keyer speed entry (FTDX101, FT-891) | keyer speed entry (experimental) | keyer speed entry (experimental) |
 | `2` short | break-in (IC-706: not available) | break-in | break-in (FTDX101, FT-891); Kenwood and Elecraft: not available | break-in | break-in |
@@ -343,7 +345,7 @@ keyer type, pitch, weight. Bottom row: paddle reverse, RF power, break-in delay.
 | `7` long | free | free | free | paddle reverse on/off (experimental) | paddle reverse on/off (experimental) |
 | `8` short | RF power setting (IC-706: free) | RF power setting | RF power setting (FTDX101MP: free) | RF power setting | RF power setting |
 | `8` long | RF power entry | RF power entry | RF power entry | RF power level select (experimental) | RF power entry (experimental) |
-| `9` short | not available | break-in delay | break-in delay (FT-891, TS-480) | break-in delay | break-in delay |
+| `9` short | not available | break-in delay | break-in delay (FT-891, TS-480, TS-2000) | break-in delay | break-in delay |
 | `9` long | free | break-in delay entry | break-in delay entry | break-in delay entry (experimental) | break-in delay entry (experimental) |
 | `A` `B` `C` | focus | focus | focus | focus | focus |
 
@@ -374,6 +376,8 @@ the step below the shortest delay is FULL. The weight is typed with `*` as its p
 | `8` short | free | free | free | last menu item | last menu item |
 | `8` long | free | free | free | menu item entry (experimental) | menu item entry (experimental) |
 | `A` `B` `C` | focus: baud rate | focus: baud rate | focus: baud rate | focus: baud rate, row or menu item | focus: baud rate, row or menu item |
+
+`1` long takes the CI-V address in decimal: `148` for 94 hex.
 
 `2` long opens a pick of the rates the radio offers (see the
 [radio support matrix](radio-support-matrix.md)): `1` the slowest, `2` the next and so on, `D` sets

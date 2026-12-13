@@ -45,8 +45,8 @@
 //   FT857   PROTO_YAESU_FT8X7, RadioModel::Ft857 (FT-857, FT-897)
 //   FT8X7_OTHER  PROTO_YAESU_FT8X7 with no known model (no built-in profile
 //           today): the generic keys plus Bank 6
-// Monitor, transceive, band stack and RIT support are PROTO_CIV only
-// (radio_protocol.cpp), so they follow the family and need no trait of their own.
+// Monitor and RIT support are PROTO_CIV and PROTO_KENWOOD_ASCII only, transceive and band
+// stack PROTO_CIV only (radio_protocol.cpp), so they follow the family and need no trait of their own.
 //
 // Actions are named after the existing function where one exists, with its
 // arguments. Inline code in the old dispatchers gets a name here:
@@ -116,10 +116,10 @@ KEYMAP_ROW(FT817,           2, '0', "queryBank2Ft817Antenna", "toggleBank2Ft817A
 // fixed: auto notch moved to '3' (2026-11-23); '0' is the contour where the radio has one.
 KEYMAP_ROW(FTDX10 | FT891,  2, '0', "settingSay(CONTOUR)",   "settingNext(CONTOUR)",   "-", "none", "CONTOURFREQ")
 KEYMAP_ROW(CIV | TS480 | FT857 | FT8X7_OTHER, 2, '0', "unassigned", "none",            "-", "none", "-")
-KEYMAP_ROW(IC7300 | FTDX10 | FT891 | FT857, 2, '1', "queryBank2Nr", "toggleBank2Nr", "settingSay(NRLEVEL)", "settingEntry(NRLEVEL)", "NRLEVEL")
-KEYMAP_ROW(IC706 | TS480 | FT817 | FT8X7_OTHER, 2, '1', "queryBank2Nr", "toggleBank2Nr", "-", "none", "-")
-KEYMAP_ROW(IC7300 | FTDX10 | FT891 | FT857, 2, '2', "queryBank2Nb", "toggleBank2Nb", "settingSay(NBLEVEL)", "settingEntry(NBLEVEL)", "NBLEVEL")
-KEYMAP_ROW(IC706 | TS480 | FT817 | FT8X7_OTHER, 2, '2', "queryBank2Nb", "toggleBank2Nb", "-", "none", "-")
+KEYMAP_ROW(IC7300 | TS480 | FTDX10 | FT891 | FT857, 2, '1', "queryBank2Nr", "toggleBank2Nr", "settingSay(NRLEVEL)", "settingEntry(NRLEVEL)", "NRLEVEL")
+KEYMAP_ROW(IC706 | FT817 | FT8X7_OTHER, 2, '1', "queryBank2Nr", "toggleBank2Nr", "-", "none", "-")
+KEYMAP_ROW(IC7300 | TS480 | FTDX10 | FT891 | FT857, 2, '2', "queryBank2Nb", "toggleBank2Nb", "settingSay(NBLEVEL)", "settingEntry(NBLEVEL)", "NBLEVEL")
+KEYMAP_ROW(IC706 | FT817 | FT8X7_OTHER, 2, '2', "queryBank2Nb", "toggleBank2Nb", "-", "none", "-")
 // fixed: the auto notch on the short and hold, the manual notch on the double (2026-11-23).
 KEYMAP_ROW(IC7300,          2, '3', "queryBank2AutoNotch",   "toggleBank2AutoNotch",   "queryBank2Notch", "toggleBank2Notch", "NOTCH")
 KEYMAP_ROW(FTDX10 | FT891,  2, '3', "queryBank2AutoNotch",   "toggleBank2AutoNotch",   "queryBank2Notch", "toggleBank2Notch", "NOTCHFREQ")
@@ -201,8 +201,8 @@ KEYMAP_ROW(IC7300 | TS480 | FTDX10 | FT891 | FT857, 4, '1', "settingSay(PROC)", 
 KEYMAP_ROW(IC706 | FT817 | FT8X7_OTHER, 4, '1', "settingSay(PROC)", "none",              "-", "none", "-")
 KEYMAP_ROW(IC7300 | TS480 | FTDX10 | FT891 | FT817 | FT857, 4, '2', "settingSay(VOX)", "settingNext(VOX)", "settingSay(VOXGAIN)", "settingEntry(VOXGAIN)", "VOXGAIN")
 KEYMAP_ROW(IC706 | FT8X7_OTHER, 4, '2', "settingSay(VOX)",    "none",                   "-", "none", "-")
-KEYMAP_ROW(IC7300,          4, '3', "settingSay(MONITOR)",   "settingNext(MONITOR)",   "settingSay(MONLEVEL)", "settingEntry(MONLEVEL)", "MONLEVEL")
-KEYMAP_ROW(NOT(IC7300),     4, '3', "settingSay(MONITOR)",   "none",                   "-", "none", "-")
+KEYMAP_ROW(IC7300 | TS480,  4, '3', "settingSay(MONITOR)",   "settingNext(MONITOR)",   "settingSay(MONLEVEL)", "settingEntry(MONLEVEL)", "MONLEVEL")
+KEYMAP_ROW(NOT(IC7300 | TS480), 4, '3', "settingSay(MONITOR)",   "none",                   "-", "none", "-")
 KEYMAP_ROW(FT857,           4, '4', "settingSay(TXLOWCUT)",  "settingNext(TXLOWCUT)",  "-", "none", "-")
 KEYMAP_ROW(NOT(FT857),      4, '4', "settingSay(TXLOWCUT)",  "none",                   "-", "none", "-")
 KEYMAP_ROW(FT857,           4, '5', "settingSay(MICEQ)",     "settingEntry(MICEQ)",    "-", "none", "MICEQ")

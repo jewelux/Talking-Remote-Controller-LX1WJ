@@ -1,5 +1,5 @@
 // The receive filter settings over ASCII CAT: the Yaesu newcat SH, IS, NA, BP0, CO0 and the EX cut
-// menus, the TS-480 SL and SH. The encodings are in rx_filter_codec.h; each set is read back.
+// menus, the TS-480 and TS-2000 SL and SH. The encodings are in rx_filter_codec.h; each set is read back.
 
 #include "protocol_ops_ascii.h"
 
@@ -15,7 +15,7 @@ bool isYaesuFilter(const RadioProfile& sp) {
 }
 
 bool isKenwoodFilter(const RadioProfile& sp) {
-  return sp.protocol == PROTO_KENWOOD_ASCII && sp.settings.rxFilter == RxFilterEncoding::KenwoodTs480;
+  return sp.protocol == PROTO_KENWOOD_ASCII && rxFilterEncodingIsKenwood(sp.settings.rxFilter);
 }
 
 // cmd, then the reply that starts with prefix: what follows the prefix.

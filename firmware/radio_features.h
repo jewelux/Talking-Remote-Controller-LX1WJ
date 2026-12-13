@@ -62,14 +62,17 @@ FeatureStatus notchSetWidth(NotchWidth width);
 // On CI-V off -> NAR -> MID -> WIDE -> off; elsewhere on, off.
 FeatureStatus notchToggle(NotchState& out);
 
-// The Yaesu ASCII NR and NB levels (caps.getNrLevel, getNbLevel) in the radio's steps: RL0 1..15,
-// NL0 0..10. CI-V keeps its own level path in percent (queryNrLevel), the FT-857/897 its menus.
-bool yaesuRxLevelRange(RxLevel level, uint16_t& minOut, uint16_t& maxOut);
-FeatureStatus yaesuRxLevelQuery(RxLevel level, uint16_t& valueOut);
+// The ASCII radios' NR and NB levels and the Kenwood TX monitor level (caps.getNrLevel, getNbLevel,
+// getMonitorLevel) in the radio's steps (asciiRxLevelRange). CI-V keeps its own level path in
+// percent (queryNrLevel), the FT-857/897 its menus.
+bool steppedLevelRange(RxLevel level, uint16_t& minOut, uint16_t& maxOut);
+// The same, where the level can be set.
+bool steppedLevelSetRange(RxLevel level, uint16_t& minOut, uint16_t& maxOut);
+FeatureStatus steppedLevelQuery(RxLevel level, uint16_t& valueOut);
 // Invalid outside the range.
-FeatureStatus yaesuRxLevelSet(RxLevel level, uint16_t value, uint16_t& valueOut);
+FeatureStatus steppedLevelSet(RxLevel level, uint16_t value, uint16_t& valueOut);
 // delta steps from the level read, kept within the range.
-FeatureStatus yaesuRxLevelStep(RxLevel level, int delta, uint16_t& valueOut);
+FeatureStatus steppedLevelStep(RxLevel level, int delta, uint16_t& valueOut);
 
 // The receive filter (radio_features_filter.cpp): levels in Hz (the cut slopes in dB/oct) and
 // switches. Icom 1A 03 (the width), the Yaesu newcat radios and the TS-480 as settings.rxFilter
@@ -113,7 +116,7 @@ FeatureStatus rxFilterSwitchSet(RxFilterSwitch sw, bool on, bool& out);
 // Off -> on -> off, from the state read.
 FeatureStatus rxFilterSwitchToggle(RxFilterSwitch sw, bool& out);
 
-// Auto notch (caps.getAutoNotch): Icom 16 41, Yaesu BC0. Not the manual notch above.
+// Auto notch (caps.getAutoNotch): Icom 16 41, Yaesu BC0, TS-2000 NT. Not the manual notch above.
 FeatureStatus autoNotchQuery(bool& on);
 FeatureStatus autoNotchSet(bool on);
 // Off -> on -> off, from the state read.

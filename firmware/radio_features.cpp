@@ -21,8 +21,10 @@ static bool isFt817WithoutDsp() {
   return currentIsFt817Family();
 }
 
-static bool isTs480() {
-  return currentRadioModel() == RadioModel::Ts480;
+// The TS-480 and TS-2000: NR0 off, NR1 and NR2 the two levels.
+static bool hasKenwoodTwoLevelNr() {
+  const RadioModel model = currentRadioModel();
+  return model == RadioModel::Ts480 || model == RadioModel::Ts2000;
 }
 
 // ---- AGC ----
@@ -98,49 +100,45 @@ FeatureStatus agcSet(AgcMode mode, AgcMode& out) {
   return status;
 }
 
-// ---- Yaesu ASCII NR and NB levels ----
+// ---- ASCII levels in the radio's steps ----
 
-bool yaesuRxLevelRange(RxLevel level, uint16_t& minOut, uint16_t& maxOut) {
-  if (currentProtocolType() != PROTO_YAESU_FTDX_ASCII) return false;
-  const RadioCapabilities& caps = currentProfile().caps;
-  if (level == RxLevel::Nr ? !caps.getNrLevel : !caps.getNbLevel) return false;
-  minOut = level == RxLevel::Nr ? 1 : 0;
-  maxOut = level == RxLevel::Nr ? 15 : 10;
-  return true;
+bool steppedLevelRange(RxLevel level, uint16_t& minOut, uint16_t& maxOut) {
+  return asciiRxLevelRange(currentProfile(), level, false, minOut, maxOut);
 }
 
-FeatureStatus yaesuRxLevelQuery(RxLevel level, uint16_t& valueOut) {
+bool steppedLevelSetRange(RxLevel level, uint16_t& minOut, uint16_t& maxOut) {
+  return asciiRxLevelRange(currentProfile(), level, true, minOut, maxOut);
+}
+
+FeatureStatus steppedLevelQuery(RxLevel level, uint16_t& valueOut) {
   uint16_t min = 0;
   uint16_t max = 0;
-  if (!yaesuRxLevelRange(level, min, max)) return FeatureStatus::Unsupported;
+  if (!steppedLevelRange(level, min, max)) return FeatureStatus::Unsupported;
   return asciiQueryRxLevel(currentProfile(), level, valueOut, kCatReplyTimeoutMs) ? FeatureStatus::Ok
                                                                      : failure(FeatureStatus::NoReply);
 }
 
-FeatureStatus yaesuRxLevelSet(RxLevel level, uint16_t value, uint16_t& valueOut) {
+FeatureStatus steppedLevelSet(RxLevel level, uint16_t value, uint16_t& valueOut) {
   uint16_t min = 0;
   uint16_t max = 0;
-  const RadioCapabilities& caps = currentProfile().caps;
-  if (!yaesuRxLevelRange(level, min, max) || (level == RxLevel::Nr ? !caps.setNrLevel : !caps.setNbLevel)) {
-    return FeatureStatus::Unsupported;
-  }
+  if (!steppedLevelSetRange(level, min, max)) return FeatureStatus::Unsupported;
   if (value < min || value > max) return FeatureStatus::Invalid;
   if (!asciiSetRxLevel(currentProfile(), level, value)) return failure(FeatureStatus::Failed);
   valueOut = value;
   return FeatureStatus::Ok;
 }
 
-FeatureStatus yaesuRxLevelStep(RxLevel level, int delta, uint16_t& valueOut) {
+FeatureStatus steppedLevelStep(RxLevel level, int delta, uint16_t& valueOut) {
   uint16_t min = 0;
   uint16_t max = 0;
-  if (!yaesuRxLevelRange(level, min, max)) return FeatureStatus::Unsupported;
+  if (!steppedLevelRange(level, min, max)) return FeatureStatus::Unsupported;
   uint16_t now = 0;
-  const FeatureStatus status = yaesuRxLevelQuery(level, now);
+  const FeatureStatus status = steppedLevelQuery(level, now);
   if (status != FeatureStatus::Ok) return status;
   int next = (int)now + delta;
   if (next < min) next = min;
   if (next > max) next = max;
-  return yaesuRxLevelSet(level, (uint16_t)next, valueOut);
+  return steppedLevelSet(level, (uint16_t)next, valueOut);
 }
 
 // ---- Auto notch ----
@@ -150,7 +148,7 @@ FeatureStatus autoNotchQuery(bool& on) {
   if (!sp.caps.getAutoNotch) return FeatureStatus::Unsupported;
   bool ok = false;
   if (currentProtocolType() == PROTO_CIV) ok = civQueryAutoNotch(sp, on, kCatReplyTimeoutMs);
-  else if (currentProtocolType() == PROTO_YAESU_FTDX_ASCII) ok = asciiQueryAutoNotch(sp, on, kCatReplyTimeoutMs);
+  else if (isAsciiProtocol(currentProtocolType())) ok = asciiQueryAutoNotch(sp, on, kCatReplyTimeoutMs);
   else return FeatureStatus::Unsupported;
   return ok ? FeatureStatus::Ok : failure(FeatureStatus::NoReply);
 }
@@ -160,7 +158,7 @@ FeatureStatus autoNotchSet(bool on) {
   if (!sp.caps.getAutoNotch || !sp.caps.setAutoNotch) return FeatureStatus::Unsupported;
   bool ok = false;
   if (currentProtocolType() == PROTO_CIV) ok = civSetAutoNotch(sp, on);
-  else if (currentProtocolType() == PROTO_YAESU_FTDX_ASCII) ok = asciiSetAutoNotch(sp, on);
+  else if (isAsciiProtocol(currentProtocolType())) ok = asciiSetAutoNotch(sp, on);
   else return FeatureStatus::Unsupported;
   return ok ? FeatureStatus::Ok : failure(FeatureStatus::Failed);
 }
@@ -364,7 +362,7 @@ FeatureStatus rfGainStep(int deltaPercent, uint8_t& percentOut) {
 
 // ---- Noise reduction ----
 
-// The TS-480 NR has two levels, which the plain on/off commands cannot reach.
+// The TS-480 and TS-2000 NR has two levels, which the plain on/off commands cannot reach.
 static constexpr uint8_t kTs480NrLevels = 2;
 
 static bool ts480ReadNrLevel(uint8_t& level) {
@@ -399,7 +397,7 @@ static FeatureStatus ts480NrStep(NrState& out) {
 
 FeatureStatus nrQuery(NrState& out) {
   if (!currentProfile().caps.getNr || isFt817WithoutDsp()) return FeatureStatus::Unsupported;
-  if (isTs480()) {
+  if (hasKenwoodTwoLevelNr()) {
     uint8_t level = 0;
     if (!ts480ReadNrLevel(level)) return failure(FeatureStatus::NoReply);
     rememberLiveNr(level != 0, millis());
@@ -421,7 +419,7 @@ FeatureStatus nrSet(bool on) {
 }
 
 uint8_t nrLevelCount() {
-  return isTs480() ? kTs480NrLevels : 0;
+  return hasKenwoodTwoLevelNr() ? kTs480NrLevels : 0;
 }
 
 FeatureStatus nrSetLevel(uint8_t level, NrState& out) {
@@ -432,7 +430,7 @@ FeatureStatus nrSetLevel(uint8_t level, NrState& out) {
 FeatureStatus nrToggle(NrState& out) {
   if (isFt817WithoutDsp()) return FeatureStatus::Unsupported;
   if (!currentProfile().caps.setNr) return capWriteAccess(&RadioCapabilities::setNr);
-  if (isTs480()) return ts480NrStep(out);
+  if (hasKenwoodTwoLevelNr()) return ts480NrStep(out);
   bool next = false;
   if (isFt8x7()) {
     const FeatureStatus status = ft8x7ToggleFlag(Ft8x7Flag::Dnr, next);

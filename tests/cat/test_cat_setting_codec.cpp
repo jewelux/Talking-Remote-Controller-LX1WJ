@@ -101,6 +101,7 @@ TEST(rf_gain_scales) {
   CHECK(rfGainScaleFor(RfGainEncoding::YaesuRg0, s) && s.rawMin == 0 && s.rawMax == 255);
   CHECK(rfGainScaleFor(RfGainEncoding::YaesuRg0Ft891, s) && s.rawMin == 0 && s.rawMax == 30);
   CHECK(rfGainScaleFor(RfGainEncoding::KenwoodRg, s) && s.rawMin == 0 && s.rawMax == 100);
+  CHECK(rfGainScaleFor(RfGainEncoding::KenwoodRg255, s) && s.rawMin == 0 && s.rawMax == 255);
   CHECK(rfGainScaleFor(RfGainEncoding::ElecraftRg, s) && s.rawMin == 190 && s.rawMax == 250);
   CHECK(!rfGainScaleFor(RfGainEncoding::None, s));
 }
@@ -126,6 +127,8 @@ TEST(rf_gain_decode) {
   CHECK(!rfGainDecode(RfGainEncoding::YaesuRg0Ft891, "031;", raw));
   CHECK(rfGainDecode(RfGainEncoding::KenwoodRg, "100;", raw) && raw == 100);
   CHECK(!rfGainDecode(RfGainEncoding::KenwoodRg, "101;", raw));
+  CHECK(rfGainDecode(RfGainEncoding::KenwoodRg255, "255;", raw) && raw == 255);
+  CHECK(!rfGainDecode(RfGainEncoding::KenwoodRg255, "256;", raw));
   CHECK(rfGainDecode(RfGainEncoding::ElecraftRg, "250;", raw) && raw == 250);
   CHECK(rfGainDecode(RfGainEncoding::ElecraftRg, "190;", raw) && raw == 190);
   CHECK(!rfGainDecode(RfGainEncoding::ElecraftRg, "189;", raw));
@@ -151,6 +154,9 @@ TEST(rf_gain_encode) {
   CHECK(!rfGainEncode(RfGainEncoding::YaesuRg0Ft891, 31, out, sizeof(out)));
   CHECK(rfGainEncode(RfGainEncoding::KenwoodRg, 50, out, sizeof(out)));
   CHECK_EQ(out, "RG050;");
+  CHECK(rfGainEncode(RfGainEncoding::KenwoodRg255, 200, out, sizeof(out)));
+  CHECK_EQ(out, "RG200;");
+  CHECK_EQ(rfGainReadCommand(RfGainEncoding::KenwoodRg255), "RG;");
   CHECK(rfGainEncode(RfGainEncoding::ElecraftRg, 190, out, sizeof(out)));
   CHECK_EQ(out, "RG190;");
   CHECK(!rfGainEncode(RfGainEncoding::ElecraftRg, 189, out, sizeof(out)));
@@ -325,6 +331,33 @@ TEST(kenwood_agc_gt) {
   CHECK(!asciiAgcDecode(AgcEncoding::KenwoodGt, "   ;", mode));
 }
 
+// TS-2000: GT is a time constant, 000 off, 001..020.
+TEST(ascii_agc_kenwood_time) {
+  constexpr AgcEncoding kEncoding = AgcEncoding::KenwoodGtTime;
+  char cmd[8];
+  CHECK_EQ(asciiAgcReadCommand(kEncoding), "GT;");
+  CHECK(asciiAgcEncode(kEncoding, AgcMode::Off, cmd, sizeof(cmd)));
+  CHECK_EQ(cmd, "GT000;");
+  CHECK(asciiAgcEncode(kEncoding, AgcMode::Fast, cmd, sizeof(cmd)));
+  CHECK_EQ(cmd, "GT005;");
+  CHECK(asciiAgcEncode(kEncoding, AgcMode::Mid, cmd, sizeof(cmd)));
+  CHECK_EQ(cmd, "GT010;");
+  CHECK(asciiAgcEncode(kEncoding, AgcMode::Slow, cmd, sizeof(cmd)));
+  CHECK_EQ(cmd, "GT020;");
+  CHECK(!asciiAgcEncode(kEncoding, AgcMode::Auto, cmd, sizeof(cmd)));
+  AgcMode mode = AgcMode::Auto;
+  CHECK(asciiAgcDecode(kEncoding, "000;", mode) && mode == AgcMode::Off);
+  CHECK(asciiAgcDecode(kEncoding, "001;", mode) && mode == AgcMode::Fast);
+  CHECK(asciiAgcDecode(kEncoding, "005;", mode) && mode == AgcMode::Fast);
+  CHECK(asciiAgcDecode(kEncoding, "006;", mode) && mode == AgcMode::Mid);
+  CHECK(asciiAgcDecode(kEncoding, "010;", mode) && mode == AgcMode::Mid);
+  CHECK(asciiAgcDecode(kEncoding, "011;", mode) && mode == AgcMode::Slow);
+  CHECK(asciiAgcDecode(kEncoding, "020;", mode) && mode == AgcMode::Slow);
+  CHECK(!asciiAgcDecode(kEncoding, "021;", mode));
+  // In FM it answers three spaces.
+  CHECK(!asciiAgcDecode(kEncoding, "   ;", mode));
+}
+
 TEST(elecraft_agc_gt) {
   char cmd[8];
   CHECK(asciiAgcEncode(AgcEncoding::ElecraftGt, AgcMode::Fast, cmd, sizeof(cmd)));
@@ -398,16 +431,22 @@ TEST(kenwood_pa_ra) {
   CHECK(asciiAttEncode(FrontEndEncoding::Kenwood, 1, 0, cmd, sizeof(cmd)));
   CHECK_EQ(cmd, "RA00;");
   uint8_t value = 9;
-  // KX2: PAn, RAnn. TS-480: PAn0, RAnn00.
+  // KX2: PAn, RAnn. TS-480: PAn0, RAnn00. TS-2000: PA and RA with the sub receiver's value second.
   CHECK(asciiPreampDecode(FrontEndEncoding::Kenwood, 1, "1;", value) && value == 1);
   CHECK(asciiPreampDecode(FrontEndEncoding::Kenwood, 1, "10;", value) && value == 1);
   CHECK(asciiPreampDecode(FrontEndEncoding::Kenwood, 1, "00;", value) && value == 0);
-  CHECK(!asciiPreampDecode(FrontEndEncoding::Kenwood, 1, "11;", value));
+  CHECK(asciiPreampDecode(FrontEndEncoding::Kenwood, 1, "01;", value) && value == 0);
+  CHECK(asciiPreampDecode(FrontEndEncoding::Kenwood, 1, "11;", value) && value == 1);
+  CHECK(!asciiPreampDecode(FrontEndEncoding::Kenwood, 1, "20;", value));
+  CHECK(!asciiPreampDecode(FrontEndEncoding::Kenwood, 1, "100;", value));
   CHECK(!asciiPreampDecode(FrontEndEncoding::Kenwood, 1, "2;", value));
   CHECK(asciiAttDecode(FrontEndEncoding::Kenwood, 1, "01;", value) && value == 1);
   CHECK(asciiAttDecode(FrontEndEncoding::Kenwood, 1, "0100;", value) && value == 1);
   CHECK(asciiAttDecode(FrontEndEncoding::Kenwood, 1, "0000", value) && value == 0);
-  CHECK(!asciiAttDecode(FrontEndEncoding::Kenwood, 1, "0101;", value));
+  CHECK(asciiAttDecode(FrontEndEncoding::Kenwood, 1, "0001;", value) && value == 0);
+  CHECK(asciiAttDecode(FrontEndEncoding::Kenwood, 1, "0101;", value) && value == 1);
+  CHECK(!asciiAttDecode(FrontEndEncoding::Kenwood, 1, "0200;", value));
+  CHECK(!asciiAttDecode(FrontEndEncoding::Kenwood, 1, "010;", value));
   CHECK(!asciiAttDecode(FrontEndEncoding::Kenwood, 1, "1;", value));
   CHECK(!asciiAttDecode(FrontEndEncoding::None, 1, "01;", value));
   CHECK(asciiPreampReadCommand(FrontEndEncoding::None) == nullptr);
@@ -586,13 +625,21 @@ TEST(civ_tone_is_three_bcd_bytes) {
 
 // ---- ASCII lock ----
 
-TEST(lock_digit_decodes_with_the_profile_off_digits) {
+TEST(lock_decodes_with_the_profile_off_digits) {
   bool on = false;
-  CHECK(asciiLockDigitDecode('1', "0", on) && on);
-  CHECK(asciiLockDigitDecode('0', "0", on) && !on);
+  CHECK(asciiLockDecode("1;", "0", on) && on);
+  CHECK(asciiLockDecode("0;", "0", on) && !on);
   // FTDX101: LK7 locks main and sub; 0 and 4 are unlocked.
-  CHECK(asciiLockDigitDecode('7', "04", on) && on);
-  CHECK(asciiLockDigitDecode('4', "04", on) && !on);
-  CHECK(asciiLockDigitDecode('0', "04", on) && !on);
-  CHECK(!asciiLockDigitDecode(';', "0", on));
+  CHECK(asciiLockDecode("7;", "04", on) && on);
+  CHECK(asciiLockDecode("4;", "04", on) && !on);
+  CHECK(asciiLockDecode("0;", "04", on) && !on);
+  // The Kenwoods answer two digits for two locks.
+  CHECK(asciiLockDecode("00;", "0", on) && !on);
+  CHECK(asciiLockDecode("10;", "0", on) && on);
+  CHECK(asciiLockDecode("01;", "0", on) && on);
+  CHECK(asciiLockDecode("20", "0", on) && on);
+  CHECK(!asciiLockDecode(nullptr, "0", on));
+  CHECK(!asciiLockDecode("", "0", on));
+  CHECK(!asciiLockDecode(";", "0", on));
+  CHECK(!asciiLockDecode("1x;", "0", on));
 }
