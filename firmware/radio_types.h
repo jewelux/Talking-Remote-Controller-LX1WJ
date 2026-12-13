@@ -142,4 +142,5 @@ struct LiveState {
   bool activeVfoA = true;
   bool lockKnown = false;
   bool lockOn = false;
+  uint16_t monitorOnLevel = 0;  // Kenwood: the level HamTRC last switched the monitor off at; 0 none
 };

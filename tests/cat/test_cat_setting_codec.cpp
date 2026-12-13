@@ -331,6 +331,33 @@ TEST(kenwood_agc_gt) {
   CHECK(!asciiAgcDecode(AgcEncoding::KenwoodGt, "   ;", mode));
 }
 
+// TS-2000: GT is a time constant, 000 off, 001..020.
+TEST(ascii_agc_kenwood_time) {
+  constexpr AgcEncoding kEncoding = AgcEncoding::KenwoodGtTime;
+  char cmd[8];
+  CHECK_EQ(asciiAgcReadCommand(kEncoding), "GT;");
+  CHECK(asciiAgcEncode(kEncoding, AgcMode::Off, cmd, sizeof(cmd)));
+  CHECK_EQ(cmd, "GT000;");
+  CHECK(asciiAgcEncode(kEncoding, AgcMode::Fast, cmd, sizeof(cmd)));
+  CHECK_EQ(cmd, "GT005;");
+  CHECK(asciiAgcEncode(kEncoding, AgcMode::Mid, cmd, sizeof(cmd)));
+  CHECK_EQ(cmd, "GT010;");
+  CHECK(asciiAgcEncode(kEncoding, AgcMode::Slow, cmd, sizeof(cmd)));
+  CHECK_EQ(cmd, "GT020;");
+  CHECK(!asciiAgcEncode(kEncoding, AgcMode::Auto, cmd, sizeof(cmd)));
+  AgcMode mode = AgcMode::Auto;
+  CHECK(asciiAgcDecode(kEncoding, "000;", mode) && mode == AgcMode::Off);
+  CHECK(asciiAgcDecode(kEncoding, "001;", mode) && mode == AgcMode::Fast);
+  CHECK(asciiAgcDecode(kEncoding, "005;", mode) && mode == AgcMode::Fast);
+  CHECK(asciiAgcDecode(kEncoding, "006;", mode) && mode == AgcMode::Mid);
+  CHECK(asciiAgcDecode(kEncoding, "010;", mode) && mode == AgcMode::Mid);
+  CHECK(asciiAgcDecode(kEncoding, "011;", mode) && mode == AgcMode::Slow);
+  CHECK(asciiAgcDecode(kEncoding, "020;", mode) && mode == AgcMode::Slow);
+  CHECK(!asciiAgcDecode(kEncoding, "021;", mode));
+  // In FM it answers three spaces.
+  CHECK(!asciiAgcDecode(kEncoding, "   ;", mode));
+}
+
 TEST(elecraft_agc_gt) {
   char cmd[8];
   CHECK(asciiAgcEncode(AgcEncoding::ElecraftGt, AgcMode::Fast, cmd, sizeof(cmd)));
@@ -598,13 +625,21 @@ TEST(civ_tone_is_three_bcd_bytes) {
 
 // ---- ASCII lock ----
 
-TEST(lock_digit_decodes_with_the_profile_off_digits) {
+TEST(lock_decodes_with_the_profile_off_digits) {
   bool on = false;
-  CHECK(asciiLockDigitDecode('1', "0", on) && on);
-  CHECK(asciiLockDigitDecode('0', "0", on) && !on);
+  CHECK(asciiLockDecode("1;", "0", on) && on);
+  CHECK(asciiLockDecode("0;", "0", on) && !on);
   // FTDX101: LK7 locks main and sub; 0 and 4 are unlocked.
-  CHECK(asciiLockDigitDecode('7', "04", on) && on);
-  CHECK(asciiLockDigitDecode('4', "04", on) && !on);
-  CHECK(asciiLockDigitDecode('0', "04", on) && !on);
-  CHECK(!asciiLockDigitDecode(';', "0", on));
+  CHECK(asciiLockDecode("7;", "04", on) && on);
+  CHECK(asciiLockDecode("4;", "04", on) && !on);
+  CHECK(asciiLockDecode("0;", "04", on) && !on);
+  // The Kenwoods answer two digits for two locks.
+  CHECK(asciiLockDecode("00;", "0", on) && !on);
+  CHECK(asciiLockDecode("10;", "0", on) && on);
+  CHECK(asciiLockDecode("01;", "0", on) && on);
+  CHECK(asciiLockDecode("20", "0", on) && on);
+  CHECK(!asciiLockDecode(nullptr, "0", on));
+  CHECK(!asciiLockDecode("", "0", on));
+  CHECK(!asciiLockDecode(";", "0", on));
+  CHECK(!asciiLockDecode("1x;", "0", on));
 }

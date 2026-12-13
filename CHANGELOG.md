@@ -141,8 +141,8 @@
   nothing
 - a frequency or mode the radio did not take says "error" on Icom, Kenwood, Elecraft and FTDX
   radios too. Before, only the FT-8x7 said it; the others stayed silent
-- TS-480 and KX2: the Bank 3 VFO A/B frequency and mode set keys say "not available" at once
-  instead of asking for the entry and then staying silent
+- KX2: the Bank 3 VFO A/B frequency and mode set keys, and TS-480: the mode set keys, say "not
+  available" at once instead of asking for the entry and then staying silent
 - FT-8x7: a CTCSS tone or DCS code that is not a standard one says "error". Before, it was silent.
 - a key whose radio command fails always answers: "timeout" when the radio does not reply, "error"
   when it refuses or answers wrongly, and "not available" when the radio or profile has no such
@@ -270,9 +270,12 @@
   from the TS-2000's PC control command table and Hamlib `ts2000.c`: as the TS-480, with the
   S-meter on its 0..30 scale (S9 at 15), SWR read with `RM1;RM;` (the TS-2000 answers `RM` with
   the selected meter only, so the radio's meter switches to SWR), `RFGAIN` on `RG` 000..255, the
-  low and high cut on its own steps (high cut 1400..5000 Hz), NR off, NR1, NR2. `AGC` says "not
-  available": the TS-2000's `GT` is a time constant 000..020, not the TS-480's fast and slow.
+  low and high cut on its own steps (high cut 1400..5000 Hz), NR off, NR1, NR2, AGC off, fast, mid
+  and slow, and auto notch.
   Tone, CTCSS and DCS are not yet sent on Kenwood radios. Not yet tested on a radio
+- TS-480 and TS-2000: VFO A and B, split and TX frequency (Bank 3), RIT and its offset (Bank 5), the
+  antenna tuner and the TX monitor with its level (Bank 4), the dial lock and RX or TX (Bank 1), and
+  the NR and NB levels (Bank 2); the same from the console. Not yet tested on a radio
 - the baud rate can be set on every radio, not only on CI-V radios. Bank 8 `2` short says it
   ("baud 4 8 0 0"), `2` long picks one, Bank 8 `B` and `C` step up and down through the rates
   the radio offers (FT-817/818/857/897: 4800, 9600, 38400; FTDX10, FTDX101 and FT-891: 4800 to

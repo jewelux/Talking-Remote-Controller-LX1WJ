@@ -5,6 +5,7 @@
 #include "protocol_ascii.h"
 #include "protocol_ops_ascii.h"
 #include "protocol_ops_civ.h"
+#include "protocol_ops_kenwood.h"
 #include "protocol_ft847.h"
 #include "protocol_ops_yaesu.h"
 #include "radio_protocol.h"
@@ -392,7 +393,7 @@ static constexpr ProtocolOps kCivOps = {
     .setRitOffsetHz = civSetRitOffsetHz,
 };
 
-// Kenwood and Elecraft.
+// Elecraft, and the base of the other ASCII radios.
 static constexpr ProtocolOps kAsciiOps = {
     .queryFrequency = asciiQueryFrequency,
     .setFrequency = asciiSetFrequency,
@@ -432,6 +433,26 @@ static constexpr ProtocolOps kYaesuFtdxOps = [] {
   ops.queryVfoMode = ftdxQueryVfoMode;
   ops.setVfoMode = ftdxSetVfoMode;
   ops.canSetVfoMode = capsCanSetVfoMode;
+  return ops;
+}();
+
+// Kenwood: its own VFO and split commands, status line, tuner, RIT and TX monitor.
+static constexpr ProtocolOps kKenwoodOps = [] {
+  ProtocolOps ops = kAsciiOps;
+  ops.selectVfoA = kenwoodSelectVfoA;
+  ops.selectVfoB = kenwoodSelectVfoB;
+  ops.querySplit = kenwoodQuerySplit;
+  ops.setSplit = kenwoodSetSplit;
+  ops.queryTxFrequency = kenwoodQueryTxFrequency;
+  ops.queryRxTxStatus = kenwoodQueryRxTxStatus;
+  ops.queryTuner = kenwoodQueryTuner;
+  ops.setTuner = kenwoodSetTuner;
+  ops.queryRitEnabled = kenwoodQueryRitEnabled;
+  ops.setRitEnabled = kenwoodSetRitEnabled;
+  ops.queryRitOffsetHz = kenwoodQueryRitOffsetHz;
+  ops.setRitOffsetHz = kenwoodSetRitOffsetHz;
+  ops.queryMonitorEnabled = kenwoodQueryMonitorEnabled;
+  ops.setMonitorEnabled = kenwoodSetMonitorEnabled;
   return ops;
 }();
 
@@ -485,7 +506,7 @@ static const ProtocolOps& currentOps() {
   static constexpr ProtocolOps kNoOps = {};
   switch (currentProtocolType()) {
     case PROTO_CIV: return kCivOps;
-    case PROTO_KENWOOD_ASCII:
+    case PROTO_KENWOOD_ASCII: return kKenwoodOps;
     case PROTO_ELECRAFT_ASCII: return kAsciiOps;
     case PROTO_YAESU_FTDX_ASCII: return kYaesuFtdxOps;
     case PROTO_YAESU_FT8X7: return kFt8x7Ops;
