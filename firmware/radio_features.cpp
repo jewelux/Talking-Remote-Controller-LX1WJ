@@ -238,6 +238,73 @@ FeatureStatus autoBeatCancelToggle(bool& on) {
   return set;
 }
 
+// ---- Panel lock ----
+
+// By protocol and model too: with EXPERIMENTAL every cap is on.
+static bool hasPanelLock() {
+  return (isCiv() || currentRadioModel() == RadioModel::Ts2000) && currentProfile().caps.getPanelLock;
+}
+
+FeatureStatus panelLockQuery(bool& on) {
+  if (!hasPanelLock()) return FeatureStatus::Unsupported;
+  return queryPanelLock(on, kCatReplyTimeoutMs) ? FeatureStatus::Ok : failure(FeatureStatus::NoReply);
+}
+
+// now: the panel lock read before.
+static FeatureStatus panelLockChange(bool now, bool on) {
+  if (!currentProfile().caps.setPanelLock) return FeatureStatus::Unsupported;
+  if (!setPanelLock(on)) return failure(FeatureStatus::Failed);
+  if (on || now) rememberDialLockState(on);
+  return FeatureStatus::Ok;
+}
+
+FeatureStatus panelLockSet(bool on) {
+  bool now = false;
+  const FeatureStatus status = panelLockQuery(now);
+  return status == FeatureStatus::Ok ? panelLockChange(now, on) : status;
+}
+
+FeatureStatus panelLockToggle(bool& on) {
+  bool now = false;
+  FeatureStatus status = panelLockQuery(now);
+  if (status == FeatureStatus::Ok) status = panelLockChange(now, !now);
+  if (status == FeatureStatus::Ok) on = !now;
+  return status;
+}
+
+// ---- RF/SQL knob ----
+
+static bool hasRfSqlKnob() {
+  return (isCiv() || currentProtocolType() == PROTO_YAESU_FTDX_ASCII) && currentProfile().caps.getRfSqlKnob;
+}
+
+FeatureStatus rfSqlKnobQuery(RfSqlKnob& out) {
+  if (!hasRfSqlKnob()) return FeatureStatus::Unsupported;
+  return queryRfSqlKnob(out, kCatReplyTimeoutMs) ? FeatureStatus::Ok : failure(FeatureStatus::NoReply);
+}
+
+bool rfSqlKnobHas(RfSqlKnob knob) {
+  uint8_t code = 0;
+  return hasRfSqlKnob() && rfSqlKnobCode(isCiv(), knob, code);
+}
+
+FeatureStatus rfSqlKnobSet(RfSqlKnob knob) {
+  if (!rfSqlKnobHas(knob) || !currentProfile().caps.setRfSqlKnob) return FeatureStatus::Unsupported;
+  return setRfSqlKnob(knob) ? FeatureStatus::Ok : failure(FeatureStatus::Failed);
+}
+
+FeatureStatus rfSqlKnobNext(RfSqlKnob& out) {
+  RfSqlKnob knob = RfSqlKnob::RfGain;
+  FeatureStatus status = rfSqlKnobQuery(knob);
+  if (status != FeatureStatus::Ok) return status;
+  uint8_t code = 0;
+  rfSqlKnobCode(isCiv(), knob, code);
+  rfSqlKnobAt(isCiv(), (uint8_t)((code + 1) % rfSqlKnobCount(isCiv())), knob);
+  status = rfSqlKnobSet(knob);
+  if (status == FeatureStatus::Ok) out = knob;
+  return status;
+}
+
 // ---- Attenuator ----
 
 // The ASCII radios with a PA/RA encoding in their profile.

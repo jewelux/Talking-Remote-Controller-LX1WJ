@@ -27,6 +27,10 @@ enum class RxFilterLevel : uint8_t {
   IfShift, Width, NotchFreq, ContourFreq, ApfFreq, LowCut, HighCut, LowCutSlope, HighCutSlope,
 };
 
+// What the radio's RF/SQL knob does: RF gain, squelch, both, or (Icom) Auto: RF gain in SSB, CW and
+// RTTY, squelch in AM and FM.
+enum class RfSqlKnob : uint8_t { RfGain, Squelch, Auto, Both };
+
 // The receive filter switches: narrow, contour and APF (audio peak filter).
 enum class RxFilterSwitch : uint8_t { Narrow, Contour, Apf };
 

@@ -80,7 +80,8 @@ On the TS-480 and TS-2000 (the PC command reference, the PC control command tabl
   `TXFREQ?` answer an error. `FREQ` reads and sets VFO A, also while VFO B is selected
 - `RIT`: `RT`, `RC`, `RU`, `RD`, offset ±9999 Hz. Setting the offset with RIT off switches RIT on
   for a moment, as the radio clears the offset only with RIT or XIT on
-- `TUNER`, `TUNE`: `AC`; `LOCK`: `LK`, both of the radio's locks
+- `TUNER`, `TUNE`: `AC`; `LOCK`: `LK11`, on the TS-480 both of its locks, on the TS-2000 its frequency
+  lock. `PANELLOCK` (below) is the TS-2000's Lock All
 - `MONITOR`, `MONLEVEL`: `ML`, 0 off, 1–9. `MONITOR ON` takes the level it had when HamTRC switched
   it off, otherwise 1
 - `RXTX?`, `SPLIT?` and RIT are read from the status answer `IF`
@@ -98,6 +99,28 @@ manual beat cancel, is `NOTCH`, and BC1, the auto beat cancel, is `BEATCANCEL` (
 switches the other off. `NOTCH OFF | ON` on the FTDX10,
 FTDX101D/MP and FT-891 sends `BP00000;` and `BP00001;` (three digits, as the CAT manuals, Hamlib
 and flrig have it) and is read back.
+
+### Panel lock and RF/SQL knob
+
+`PANELLOCK? | OFF | ON | TOGGLE` locks the radio's keys and controls too. `KNOB?`, `KNOB TOGGLE` and
+the choices below set what its RF/SQL knob does. Each set is read back. Keys: Bank 1 `3` and Bank 2
+`9`, double press and short then hold. Not yet tested on a radio.
+
+| Radio | `PANELLOCK` | `KNOB` | Sources |
+|---|---|---|---|
+| IC-7300 | `16 50` with the Lock Function `1A 05 0045` on PANEL | `1A 05 0025`: `AUTO`, `SQL`, `RFSQL` | full manual, CI-V table |
+| IC-705 | the same, `1A 05 0063` | not in its guide | CI-V guide |
+| IC-7100 | the same, `1A 05 0025` | `1A 05 0007`, as the IC-7300 | manual, CI-V table |
+| IC-7760 | the same, `1A 05 0077` | `1A 05 0030`, as the IC-7300 | reference manual |
+| IC-7110 | menu address not known yet | menu address not known yet | – |
+| FTDX10 | – (`LK` is the dial) | `EX030104`: `RFGAIN`, `SQL` | CAT manual |
+| FTDX101D/MP | – (`LK` is the dials) | `EX030107`, as the FTDX10 | CAT manuals |
+| FT-891 | – (`LK` is the dial) | `EX0505`, as the FTDX10 | CAT manual |
+| TS-2000 | `LK21`, Lock All | – | PC control command table |
+
+These menu addresses are only in the makers' manuals, not in Hamlib or flrig. `PANELLOCK OFF` on an
+Icom puts the Lock Function back to MAIN DIAL; a lock of the dial alone stays on, as on the TS-2000.
+The FT-817/818 and FT-857/897 have `KNOB` in their EEPROM (`docs/radios/yaesu-ft8x7-status.md`).
 
 ### Receive filter
 

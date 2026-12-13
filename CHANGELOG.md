@@ -266,6 +266,13 @@
   their levels. FT-891 and FTDX101D/MP: RX or TX (`RXTX?`, Bank 1 `1`). Not yet tested on a radio
 - TS-480: auto notch (`ANOTCH`, Bank 2 `3`), the radio's beat canceller: off, BC1 or BC2 (`ANOTCH 1`,
   `ANOTCH 2`). Not yet tested on a radio
+- new `PANELLOCK` (`?`, `OFF`, `ON`, `TOGGLE`): locks the radio's keys and controls too, not only the
+  dial, on the IC-7300, IC-705, IC-7760, IC-7100 and TS-2000. On the keypad Bank 1 `3`: a double press
+  says it, a short press then hold switches it. Not yet tested on a radio
+- `KNOB`, what the radio's RF/SQL knob does, also works on the IC-7300, IC-7760 and IC-7100 (`AUTO`,
+  `SQL`, `RFSQL`) and on the FTDX10, FTDX101D/MP and FT-891 (`RFGAIN`, `SQL`). On the keypad Bank 2 `9`:
+  a double press says it, a short press then hold goes to the next choice. Not yet tested on these
+  radios. On the FT-817/818 and FT-857/897 it moved from Bank 2 `7` to `9` too
 - TS-480 and TS-2000: the filter width in CW (50–2000 Hz) and FSK (250–1500 Hz), `WIDTH`, on the keypad
   Bank 2 `5`. Not yet tested on a radio
 - TS-2000: the manual notch, on the radio the manual beat cancel: `NOTCH` and `NOTCHFREQ`

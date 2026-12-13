@@ -125,7 +125,8 @@ void printActiveProfileDetails() {
   Serial.print(" filter=");
   Serial.print(sp.caps.getFilterShape ? "S" : "-");
   Serial.print(sp.caps.getFilterWidth ? "W" : "-");
-  // The receive filter (IF shift, width, narrow, notch frequency, contour, APF, cuts), the RF gain.
+  // The receive filter (IF shift, width, narrow, notch frequency, contour, APF, cuts), the RF gain, the
+  // RF/SQL knob and the panel lock.
   struct NamedCaps {
     const char* name;
     bool RadioCapabilities::*get;
@@ -141,6 +142,8 @@ void printActiveProfileDetails() {
       {"apf", &RadioCapabilities::getApf, &RadioCapabilities::setApf},
       {"cut", &RadioCapabilities::getRxCut, &RadioCapabilities::setRxCut},
       {"rfgain", &RadioCapabilities::getRfGain, &RadioCapabilities::setRfGain},
+      {"knob", &RadioCapabilities::getRfSqlKnob, &RadioCapabilities::setRfSqlKnob},
+      {"plock", &RadioCapabilities::getPanelLock, &RadioCapabilities::setPanelLock},
   };
   for (const NamedCaps& c : kRxCaps) {
     Serial.print(' ');

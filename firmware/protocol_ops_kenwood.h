@@ -39,6 +39,12 @@ bool kenwoodSetNotch(const RadioProfile& sp, bool on);
 bool kenwoodQueryAutoBeatCancel(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs);
 bool kenwoodSetAutoBeatCancel(const RadioProfile& sp, bool on);
 
+// LK2, the TS-2000's Lock All: every key and control. The dial lock (asciiSetLock) is its frequency
+// lock, LK1, which switching Lock All off leaves as it is when only that is on. False on the TS-480,
+// whose LK has no such lock.
+bool kenwoodQueryPanelLock(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs);
+bool kenwoodSetPanelLock(const RadioProfile& sp, bool on);
+
 // QC, the TS-2000's DCS code (caps.getDcs, setDcs), sent as its place among the 104 standard codes:
 // 000 is 023, 103 is 754 (the command table, Hamlib ts2000.c). DCS on and off is asciiSetToneCode.
 bool kenwoodQueryDcsCode(const RadioProfile& sp, uint16_t& codeOut, uint32_t timeoutMs);

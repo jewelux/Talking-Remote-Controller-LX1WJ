@@ -143,6 +143,23 @@ FeatureStatus autoBeatCancelSet(bool on);
 // Off -> on -> off, from the state read.
 FeatureStatus autoBeatCancelToggle(bool& on);
 
+// The panel lock (caps.getPanelLock): the keys and controls too, on the Icoms the lock with their Lock
+// Function menu on PANEL, on the TS-2000 its Lock All. On and off set the dial lock as well; off leaves
+// a lock of the dial alone as it is. On an Icom off also puts the menu back to MAIN DIAL.
+FeatureStatus panelLockQuery(bool& on);
+FeatureStatus panelLockSet(bool on);
+FeatureStatus panelLockToggle(bool& on);
+
+// What the RF/SQL knob does (caps.getRfSqlKnob), a menu setting: Icom Auto, Squelch and Both, the
+// Yaesu newcat radios RfGain and Squelch. The FT-8x7 has Ft8x7Setting::Knob instead.
+FeatureStatus rfSqlKnobQuery(RfSqlKnob& out);
+// Unsupported for one the radio does not have.
+FeatureStatus rfSqlKnobSet(RfSqlKnob knob);
+// Whether the radio has knob as a choice.
+bool rfSqlKnobHas(RfSqlKnob knob);
+// The next choice after the one read, from the last back to the first.
+FeatureStatus rfSqlKnobNext(RfSqlKnob& out);
+
 // AGC (caps.getAgc): Icom 16 12, the ASCII radios' GT (settings.agc), the FT-8x7 from its
 // EEPROM.
 FeatureStatus agcQuery(AgcMode& out);

@@ -97,7 +97,8 @@ KEYMAP_ROW(NOT(FTDX10 | FT857), 1, '2', "queryBank1TxFrequency", "none",        
 KEYMAP_ROW(FTDX10,          1, '3', "send(LOCK?)",           "send(LOCK TOGGLE)",      "-", "none", "-")
 // The FT-817 and FT-857/897 say and switch the AM&FM dial (menu 04) on the double gestures.
 KEYMAP_ROW(FT817 | FT857,   1, '3', "queryBank1Lock",        "toggleBank1Lock",        "queryBank1Ft8x7AmFmDial", "toggleBank1Ft8x7AmFmDial", "-")
-KEYMAP_ROW(NOT(FTDX10 | FT817 | FT857), 1, '3', "queryBank1Lock", "toggleBank1Lock",   "-", "none", "-")
+KEYMAP_ROW(IC7300,          1, '3', "queryBank1Lock",        "toggleBank1Lock",        "settingSay(PANELLOCK)", "settingNext(PANELLOCK)", "-")
+KEYMAP_ROW(NOT(IC7300 | FTDX10 | FT817 | FT857), 1, '3', "queryBank1Lock", "toggleBank1Lock", "-", "none", "-")
 KEYMAP_ROW(ALL,             1, '4', "queryBank1Power",       "none",                   "-", "none", "-")
 // fixed: ALC was on 'A', and the FTDX10 tuner on '5' (it stays on Bank 4 '0').
 KEYMAP_ROW(ALL,             1, '5', "queryBank1Alc",        "none",                   "-", "none", "-")
@@ -146,13 +147,15 @@ KEYMAP_ROW(IC706,           2, '6', "settingSay(PBT2)",      "settingEntry(PBT2)
 // The RF gain on the double and the double hold where the radio has it; their focus is the RF gain
 // (keymap_bank2_7_double_focus_is_rf_gain).
 KEYMAP_ROW(IC7300 | TS480 | FTDX10 | FT891, 2, '7', "queryBank2Agc", "beginBank2AgcSelect", "settingSay(RFGAIN)", "settingEntry(RFGAIN)", "AGC")
-KEYMAP_ROW(FT817 | FT857, 2, '7', "queryBank2Agc", "beginBank2AgcSelect",   "queryBank2Ft8x7Knob", "toggleBank2Ft8x7Knob", "AGC")
+KEYMAP_ROW(FT817 | FT857,   2, '7', "queryBank2Agc",         "beginBank2AgcSelect",    "-", "none", "AGC")
 KEYMAP_ROW(IC706 | FT8X7_OTHER, 2, '7', "queryBank2Agc",     "beginBank2AgcSelect",    "-", "none", "-")
 KEYMAP_ROW(FT8X7,           2, '8', "queryBank2Ft8x7Ipo",    "none",                   "-", "none", "-")
 KEYMAP_ROW(IC7300 | TS480 | FTDX10 | FT891, 2, '8', "queryBank2Preamp", "stepBank2Preamp", "-", "none", "PREAMP")
 KEYMAP_ROW(IC706,           2, '8', "queryBank2Preamp",      "stepBank2Preamp",        "-", "none", "-")
-KEYMAP_ROW(FT8X7,           2, '9', "queryBank2Att",         "none",                   "-", "none", "-")
-KEYMAP_ROW(IC7300 | TS480 | FTDX10 | FT891, 2, '9', "queryBank2Att", "stepBank2Att",    "-", "none", "ATT")
+KEYMAP_ROW(FT817 | FT857,   2, '9', "queryBank2Att",         "none",                   "queryBank2Ft8x7Knob", "toggleBank2Ft8x7Knob", "-")
+KEYMAP_ROW(FT8X7_OTHER,     2, '9', "queryBank2Att",         "none",                   "-", "none", "-")
+KEYMAP_ROW(IC7300 | FTDX10 | FT891, 2, '9', "queryBank2Att", "stepBank2Att",            "settingSay(KNOB)", "settingNext(KNOB)", "ATT")
+KEYMAP_ROW(TS480,           2, '9', "queryBank2Att",         "stepBank2Att",           "-", "none", "ATT")
 KEYMAP_ROW(IC706,           2, '9', "queryBank2Att",         "stepBank2Att",           "-", "none", "-")
 KEYMAP_ROW(ALL,             2, 'A', "focusSay",              "focusEntry",             "-", "none", "-")
 KEYMAP_ROW(ALL,             2, 'B', "focusStep(1)",          "focusBigStep(1)",        "-", "none", "-")

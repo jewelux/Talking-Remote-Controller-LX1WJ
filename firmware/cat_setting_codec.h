@@ -165,6 +165,12 @@ bool civToneDecode(const uint8_t* bcd, uint16_t& tenthsOut);
 // ';' may be left out).
 bool asciiLockDecode(const char* digits, const char* offDigits, bool& onOut);
 
+// What the RF/SQL knob can do, by the radio's own code: Icom 1A 05 00 Auto, 01 SQL, 02 RF+SQL; Yaesu
+// EX RF/SQL VR 0 RF, 1 SQL. rfSqlKnobAt and rfSqlKnobCode are false for what the radio does not have.
+uint8_t rfSqlKnobCount(bool icom);
+bool rfSqlKnobAt(bool icom, uint8_t code, RfSqlKnob& out);
+bool rfSqlKnobCode(bool icom, RfSqlKnob knob, uint8_t& codeOut);
+
 // Kenwood TN and CN: the tone number of tenths in table (radio_setting_types.h), and back. TN's
 // 1750 Hz burst (TS-2000 39, TS-480 42) is not a CTCSS tone and is left out. False for a tone the
 // radio does not have, or table None.

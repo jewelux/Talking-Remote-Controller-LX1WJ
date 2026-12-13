@@ -81,6 +81,32 @@ FeatureStatus rfPowerWrite(int32_t value, int32_t& readBack) {
 String rfPowerTextOf(int32_t value) { return rfPowerText((uint16_t)value); }
 void speakRfPowerOf(int32_t value) { speakRfPower((uint16_t)value); }
 
+// ---- Panel lock ----
+
+bool panelLockAvailable() { return !isFt8x7() && currentProfile().caps.getPanelLock; }
+
+FeatureStatus panelLockLimits(ValueSpec& spec) {
+  return switchSettingLimits(spec, [] {
+    return panelLockAvailable() && currentProfile().caps.setPanelLock ? FeatureStatus::Ok : FeatureStatus::Unsupported;
+  });
+}
+
+FeatureStatus panelLockRead(int32_t& value) {
+  bool on = false;
+  const FeatureStatus status = panelLockQuery(on);
+  value = on;
+  return status;
+}
+
+// Read back by the set.
+FeatureStatus panelLockWrite(int32_t value, int32_t& readBack) {
+  readBack = value;
+  return panelLockSet(value != 0);
+}
+
+String panelLockTextOf(int32_t value) { return panelLockText(value != 0); }
+void speakPanelLockOf(int32_t value) { speakPanelLock(value != 0); }
+
 // ---- CTCSS tone, in tenths of a Hz ----
 //
 // The FT-8x7 cannot read its tone: the one HamTRC last set, else the profile's default. Its
@@ -285,6 +311,8 @@ void speakSpeed(int32_t value) {
 constexpr SettingOps kOps[] = {
     {Setting::RfPower, rfPowerAvailable, rfPowerLimits, rfPowerRead, rfPowerWrite, rfPowerTextOf,
      speakRfPowerOf, always},
+    {Setting::PanelLock, panelLockAvailable, panelLockLimits, panelLockRead, panelLockWrite, panelLockTextOf,
+     speakPanelLockOf},
     {Setting::Ctcss, ctcssAvailable, ctcssLimits, ctcssRead, ctcssWrite, ctcssTextOf, speakCtcssOf},
     {Setting::Dcs, dcsAvailable, dcsLimits, dcsRead, dcsWrite, dcsTextOf, speakDcsOf},
     {Setting::RitOffset, ritOffsetAvailable, ritOffsetLimits, ritOffsetRead, ritOffsetWrite,

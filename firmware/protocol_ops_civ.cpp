@@ -700,6 +700,76 @@ bool civSetDialLock(const RadioProfile& sp, bool on) {
   return civSettleAndVerify(sp, civQueryDialLock, on);
 }
 
+// The 1A 05 menu address of the Lock Function (00 MAIN DIAL, 01 PANEL), which says what 16 50 locks:
+// the command tables of the IC-7300 and IC-7100 manuals, the IC-705 CI-V guide and the IC-7760
+// reference manual. Hamlib has none of them. The IC-7110's is not known yet.
+static bool civLockFunctionAddr(RadioModel model, uint16_t& addrOut) {
+  switch (model) {
+    case RadioModel::Ic7300: addrOut = 0x0045; return true;
+    case RadioModel::Ic705: addrOut = 0x0063; return true;
+    case RadioModel::Ic7100: addrOut = 0x0025; return true;
+    case RadioModel::Ic7760: addrOut = 0x0077; return true;
+    default: return false;
+  }
+}
+
+static bool civQueryLockFunctionPanel(const RadioProfile& sp, bool& panelOut, uint32_t timeoutMs) {
+  uint16_t addr = 0;
+  uint8_t raw = 0;
+  if (!civLockFunctionAddr(sp.model, addr) || !civQueryMenuByte(0x05, addr, raw, timeoutMs) || raw > 0x01) return false;
+  panelOut = raw == 0x01;
+  return true;
+}
+
+static bool civSetLockFunctionPanel(const RadioProfile& sp, bool panel) {
+  uint16_t addr = 0;
+  if (!civLockFunctionAddr(sp.model, addr)) return false;
+  if (!civSetMenuByte(0x05, addr, panel ? 0x01 : 0x00)) return false;
+  return civSettleAndVerify(sp, civQueryLockFunctionPanel, panel);
+}
+
+bool civQueryPanelLock(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs) {
+  if (sp.protocol != PROTO_CIV || !sp.caps.getPanelLock) return false;
+  bool locked = false;
+  bool panel = false;
+  if (!civQueryDialLock(sp, locked, timeoutMs) || !civQueryLockFunctionPanel(sp, panel, timeoutMs)) return false;
+  onOut = locked && panel;
+  return true;
+}
+
+bool civSetPanelLock(const RadioProfile& sp, bool on) {
+  if (sp.protocol != PROTO_CIV || !sp.caps.setPanelLock) return false;
+  if (on) return civSetLockFunctionPanel(sp, true) && civSetDialLock(sp, true);
+  bool panel = false;
+  if (!civQueryLockFunctionPanel(sp, panel, kCatReplyTimeoutMs)) return false;
+  return !panel || (civSetDialLock(sp, false) && civSetLockFunctionPanel(sp, false));
+}
+
+// The 1A 05 menu address of the RF/SQL Control, from the same manuals. The IC-705's guide has none.
+static bool civRfSqlKnobAddr(RadioModel model, uint16_t& addrOut) {
+  switch (model) {
+    case RadioModel::Ic7300: addrOut = 0x0025; return true;
+    case RadioModel::Ic7100: addrOut = 0x0007; return true;
+    case RadioModel::Ic7760: addrOut = 0x0030; return true;
+    default: return false;
+  }
+}
+
+bool civQueryRfSqlKnob(const RadioProfile& sp, RfSqlKnob& out, uint32_t timeoutMs) {
+  uint16_t addr = 0;
+  uint8_t code = 0;
+  if (sp.protocol != PROTO_CIV || !sp.caps.getRfSqlKnob || !civRfSqlKnobAddr(sp.model, addr)) return false;
+  return civQueryMenuByte(0x05, addr, code, timeoutMs) && rfSqlKnobAt(true, code, out);
+}
+
+bool civSetRfSqlKnob(const RadioProfile& sp, RfSqlKnob knob) {
+  uint16_t addr = 0;
+  uint8_t code = 0;
+  if (sp.protocol != PROTO_CIV || !sp.caps.setRfSqlKnob || !civRfSqlKnobAddr(sp.model, addr)) return false;
+  if (!rfSqlKnobCode(true, knob, code) || !civSetMenuByte(0x05, addr, code)) return false;
+  return civSettleAndVerify(sp, civQueryRfSqlKnob, knob);
+}
+
 // 16 56: the DSP filter type (00 sharp, 01 soft).
 bool civQueryFilterShape(const RadioProfile& sp, bool& softOut, uint32_t timeoutMs) {
   if (sp.protocol != PROTO_CIV || !sp.caps.getFilterShape) return false;

@@ -661,6 +661,26 @@ bool asciiSetLock(const RadioProfile& sp, bool on) {
                                       asciiLockReadable(sp), asciiQueryLock, on);
 }
 
+bool asciiQueryRfSqlKnob(const RadioProfile& sp, RfSqlKnob& out, uint32_t timeoutMs) {
+  const char* menu = sp.commands->rfSqlKnobMenu;
+  if (!sp.caps.getRfSqlKnob || !menu[0]) return false;
+  char cmd[12];
+  snprintf(cmd, sizeof(cmd), "%s;", menu);
+  AsciiReply line;
+  uint16_t code = 0;
+  return transactAsciiCommand(cmd, line, menu, timeoutMs) &&
+         asciiDigitsDecode(line.c_str() + strlen(menu), 1, code) && rfSqlKnobAt(false, (uint8_t)code, out);
+}
+
+bool asciiSetRfSqlKnob(const RadioProfile& sp, RfSqlKnob knob) {
+  const char* menu = sp.commands->rfSqlKnobMenu;
+  uint8_t code = 0;
+  if (!sp.caps.setRfSqlKnob || !menu[0] || !rfSqlKnobCode(false, knob, code)) return false;
+  char cmd[12];
+  snprintf(cmd, sizeof(cmd), "%s%u;", menu, (unsigned)code);
+  return asciiSendAndVerify(sp, cmd, asciiQueryRfSqlKnob, knob);
+}
+
 // TX;: 0 receive, 1 CAT TX on, 2 radio TX on (the FTDX10, FTDX101 and FT-891 CAT manuals).
 bool asciiQueryYaesuTxState(const RadioProfile& sp, bool& txOut, uint32_t timeoutMs) {
   if (sp.protocol != PROTO_YAESU_FTDX_ASCII) return false;

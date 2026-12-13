@@ -272,6 +272,39 @@ void speakAutoBeatCancel(bool on) {
   speakTokenState("b c", on);
 }
 
+String panelLockText(bool on) {
+  return on ? "PANELLOCK ON" : "PANELLOCK OFF";
+}
+
+void speakPanelLock(bool on) {
+  speakTokenState("front lock", on);
+}
+
+const char* rfSqlKnobName(RfSqlKnob knob) {
+  switch (knob) {
+    case RfSqlKnob::RfGain: return "RFGAIN";
+    case RfSqlKnob::Squelch: return "SQL";
+    case RfSqlKnob::Auto: return "AUTO";
+    case RfSqlKnob::Both: return "RFSQL";
+  }
+  return "--";
+}
+
+String rfSqlKnobText(RfSqlKnob knob) {
+  return String("KNOB ") + rfSqlKnobName(knob);
+}
+
+void speakRfSqlKnob(RfSqlKnob knob) {
+  if (!g_speechEnabled) return;
+  // "r f gain" and "squelch" say what they are, as on the FT-8x7.
+  if (knob == RfSqlKnob::RfGain || knob == RfSqlKnob::Squelch) {
+    speakToken(knob == RfSqlKnob::Squelch ? "squelch" : "r f gain");
+    return;
+  }
+  speakLabel("r f squelch");
+  speakToken(knob == RfSqlKnob::Auto ? "auto" : "both");
+}
+
 String attText(const AttState& state) {
   if (!state.on) return "ATT OFF";
   if (!state.db) return "ATT ON";

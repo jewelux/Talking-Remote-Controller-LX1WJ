@@ -857,6 +857,12 @@ static void printFrontEndHelp() {
   if (caps.getAutoBeatCancel) {
     helpLine("BEATCANCEL? | BEATCANCEL OFF | ON | TOGGLE  (auto beat cancel; on switches the manual NOTCH off)");
   }
+  if (caps.getPanelLock) helpLine("PANELLOCK? | PANELLOCK OFF | ON | TOGGLE  (the keys and controls too, not only the dial)");
+  if (rfSqlKnobHas(RfSqlKnob::Auto)) {
+    helpLine("KNOB? | KNOB AUTO | SQL | RFSQL | TOGGLE  (RF/SQL knob: by mode, squelch, RF gain and squelch)");
+  } else if (rfSqlKnobHas(RfSqlKnob::RfGain)) {
+    helpLine("KNOB? | KNOB RFGAIN | SQL | TOGGLE  (RF/SQL knob: RF gain or squelch)");
+  }
   const uint8_t levels = preampLevels();
   if (levels) {
     const bool set = currentProfile().caps.setPreamp;
@@ -2162,9 +2168,33 @@ static bool handleConsoleCwLevels(const String& line, const String& upper) {
   return false;
 }
 
+// PANELLOCK? | PANELLOCK OFF | ON | TOGGLE, where the radio has a panel lock.
+static bool handleConsolePanelLock(const String& upper) {
+  bool on = false;
+  if (upper == "PANELLOCK?") return replyFeature(panelLockQuery(on), "PANELLOCK?", on, panelLockText, speakPanelLock);
+  if (upper != "PANELLOCK ON" && upper != "PANELLOCK OFF" && upper != "PANELLOCK TOGGLE") return false;
+  on = upper == "PANELLOCK ON";
+  const FeatureStatus status = upper == "PANELLOCK TOGGLE" ? panelLockToggle(on) : panelLockSet(on);
+  return replyFeature(status, "PANELLOCK", on, panelLockText, speakPanelLock);
+}
+
+// KNOB? | KNOB AUTO | SQL | RFSQL | RFGAIN | TOGGLE over CAT, those the radio has; TOGGLE the next
+// one. The FT-8x7 has its own (handleConsoleFt8x7FlagSet).
+static bool handleConsoleRfSqlKnob(const String& upper) {
+  if (currentProtocolType() == PROTO_YAESU_FT8X7) return false;
+  RfSqlKnob knob = RfSqlKnob::RfGain;
+  if (upper == "KNOB?") return replyFeature(rfSqlKnobQuery(knob), "KNOB?", knob, rfSqlKnobText, speakRfSqlKnob);
+  if (upper == "KNOB TOGGLE") return replyFeature(rfSqlKnobNext(knob), "KNOB", knob, rfSqlKnobText, speakRfSqlKnob);
+  for (RfSqlKnob want : {RfSqlKnob::RfGain, RfSqlKnob::Squelch, RfSqlKnob::Auto, RfSqlKnob::Both}) {
+    if (upper != rfSqlKnobText(want)) continue;
+    return replyFeature(rfSqlKnobSet(want), "KNOB", want, rfSqlKnobText, speakRfSqlKnob);
+  }
+  return false;
+}
+
 // Experimental: DBF ON | OFF | TOGGLE on the FT-857/897, like Bank 2 `6` long; BK, KYR, KEYREV
 // and CWAUTO the same, PADDLE ELEKEY | MICKEY | TOGGLE (on = MICKEY), KNOB SQL | RFGAIN |
-// TOGGLE (Bank 2 `7` short then hold) and AMFMDIAL ON | OFF | TOGGLE (Bank 1 `3` short then hold).
+// TOGGLE (Bank 2 `9` short then hold) and AMFMDIAL ON | OFF | TOGGLE (Bank 1 `3` short then hold).
 static bool handleConsoleFt8x7FlagSet(const String& upper) {
   struct FlagCommand {
     const char* name;

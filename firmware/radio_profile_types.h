@@ -83,6 +83,9 @@ struct RadioCapabilities {
   bool setFilterWidth = false;
   bool getDialLock = false;
   bool setDialLock = false;
+  // The panel lock: the keys and controls too, not only the dial.
+  bool getPanelLock = false;
+  bool setPanelLock = false;
   bool getMonitor = false;
   bool setMonitor = false;
   bool getMonitorLevel = false;
@@ -112,6 +115,9 @@ struct RadioCapabilities {
   // The RF gain over CAT, sent as settings.rfGain says.
   bool getRfGain = false;
   bool setRfGain = false;
+  // What the RF/SQL knob does, over CAT (RfSqlKnob). The FT-8x7 has its own, in its EEPROM.
+  bool getRfSqlKnob = false;
+  bool setRfSqlKnob = false;
   // CW break-in and the electronic keyer. The FT-8x7 reads them from its EEPROM and writes them
   // there under setRadioMenu.
   bool getBreakIn = false;
@@ -289,6 +295,9 @@ struct AsciiCommandSet {
   // The first reply digits that mean unlocked. The FTDX101 locks main and sub apart: LK7 locks
   // both, LK4 unlocks both, and a read of 0 or 4 is unlocked (Hamlib newcat).
   const char* lockOffDigits = "0";
+  // The EX menu item of the RF/SQL knob, as its read command without the ';' and as the start of its
+  // reply: 0 RF gain, 1 squelch.
+  const char* rfSqlKnobMenu = "";
   const char* freqReplyPrefix = "";
   const char* modeReplyPrefix = "";
   const char* ifReplyPrefix = "";

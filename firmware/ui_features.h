@@ -67,6 +67,16 @@ void speakAutoNotch(const AutoNotchState& state);
 String autoBeatCancelText(bool on);
 void speakAutoBeatCancel(bool on);
 
+// "PANELLOCK ON"; "front lock on".
+String panelLockText(bool on);
+void speakPanelLock(bool on);
+
+// "KNOB RFGAIN", "KNOB SQL", "KNOB AUTO", "KNOB RFSQL"; "r f gain", "squelch", "r f squelch auto",
+// "r f squelch both".
+const char* rfSqlKnobName(RfSqlKnob knob);
+String rfSqlKnobText(RfSqlKnob knob);
+void speakRfSqlKnob(RfSqlKnob knob);
+
 // "ATT OFF", "ATT ON", or with its dB: "ATT 12 DB"; "attenuator 12".
 String attText(const AttState& state);
 void speakAtt(const AttState& state);

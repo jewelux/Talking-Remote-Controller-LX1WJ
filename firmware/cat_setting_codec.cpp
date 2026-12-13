@@ -549,6 +549,34 @@ bool asciiLockDecode(const char* digits, const char* offDigits, bool& onOut) {
 
 namespace {
 
+constexpr RfSqlKnob kIcomRfSqlKnob[] = {RfSqlKnob::Auto, RfSqlKnob::Squelch, RfSqlKnob::Both};
+constexpr RfSqlKnob kYaesuRfSqlKnob[] = {RfSqlKnob::RfGain, RfSqlKnob::Squelch};
+
+}  // namespace
+
+uint8_t rfSqlKnobCount(bool icom) {
+  return icom ? sizeof(kIcomRfSqlKnob) / sizeof(kIcomRfSqlKnob[0])
+              : sizeof(kYaesuRfSqlKnob) / sizeof(kYaesuRfSqlKnob[0]);
+}
+
+bool rfSqlKnobAt(bool icom, uint8_t code, RfSqlKnob& out) {
+  if (code >= rfSqlKnobCount(icom)) return false;
+  out = icom ? kIcomRfSqlKnob[code] : kYaesuRfSqlKnob[code];
+  return true;
+}
+
+bool rfSqlKnobCode(bool icom, RfSqlKnob knob, uint8_t& codeOut) {
+  RfSqlKnob at = RfSqlKnob::RfGain;
+  for (uint8_t code = 0; rfSqlKnobAt(icom, code, at); ++code) {
+    if (at != knob) continue;
+    codeOut = code;
+    return true;
+  }
+  return false;
+}
+
+namespace {
+
 // The TS-2000 PC control command table and Hamlib ts2000_ctcss_list: TN/CN 01..38.
 constexpr uint16_t kKenwoodTs2000Tenths[] = {
     670,  719,  744,  770,  797,  825,  854,  885,  915,  948,  974,  1000, 1035,

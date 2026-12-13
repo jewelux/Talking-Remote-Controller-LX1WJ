@@ -135,6 +135,24 @@ TEST(icom_caps_per_model) {
   }
 }
 
+// Only the radios whose manuals give the command.
+TEST(panel_lock_and_rf_sql_knob_per_radio) {
+  for (uint8_t i = 1; i <= 27; ++i) {
+    const RadioProfile* p = profileForSlot(i);
+    if (!p) continue;
+    const bool panel = i == 1 || i == 3 || i == 17 || i == 18 || i == 19 || i == 25;
+    const bool knob = i == 1 || i == 3 || i == 18 || i == 25 || i == 11 || i == 12 || i == 13 || i == 15;
+    CHECK_EQ(p->caps.getPanelLock, panel);
+    CHECK_EQ(p->caps.setPanelLock, panel);
+    CHECK_EQ(p->caps.getRfSqlKnob, knob);
+    CHECK_EQ(p->caps.setRfSqlKnob, knob);
+  }
+  CHECK_EQ(slot(11).commands->rfSqlKnobMenu, "EX030104");
+  CHECK_EQ(slot(12).commands->rfSqlKnobMenu, "EX030107");
+  CHECK_EQ(slot(13).commands->rfSqlKnobMenu, "EX030107");
+  CHECK_EQ(slot(15).commands->rfSqlKnobMenu, "EX0505");
+}
+
 TEST(profile_for_slot_finds_used_slots_only) {
   CHECK_EQ(slot(1).name, "Icom IC-7300");
   CHECK_EQ(slot(11).name, "Yaesu FTDX-10");

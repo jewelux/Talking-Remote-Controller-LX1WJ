@@ -39,6 +39,7 @@ repeater shift (`0F 10..12`). The differences:
 | Preamp | off, P.AMP1, P.AMP2 (`16 02`); on 144 and 430 MHz only on/off |
 | `TRANSCEIVE` | menu item `1A 05 0136` |
 | `VOXDELAY` | menu item `1A 05 0425`, 0.0 to 2.0 s |
+| `PANELLOCK`, `KNOB` | not available yet: their menu items are still to be looked up in the guide |
 | `BSTACK` | not available yet: `1A 01` exists, but with the IC-7110's own band codes (50 MHz is 10, then WFM, Air, 144, 430, general) |
 | Power | HamTRC says watts assuming 100 W at 100 % |
 

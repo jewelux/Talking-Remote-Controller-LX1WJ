@@ -47,7 +47,7 @@ constexpr RadioCapabilities kIc7300Caps = {
     .getAutoNotch = true, .setAutoNotch = true, .getTone = true, .setTone = true, .getCtcss = true, .setCtcss = true,
     .getPbtInner = true, .setPbtInner = true, .getPbtOuter = true, .setPbtOuter = true,
     .getFilterShape = true, .setFilterShape = true, .getFilterWidth = true, .setFilterWidth = true,
-    .getDialLock = true, .setDialLock = true,
+    .getDialLock = true, .setDialLock = true, .getPanelLock = true, .setPanelLock = true,
     .getMonitor = true, .setMonitor = true, .getMonitorLevel = true, .setMonitorLevel = true,
     .getTransceive = true, .setTransceive = true,
     .getTuner = true, .setTuner = true, .startTune = true,
@@ -55,6 +55,7 @@ constexpr RadioCapabilities kIc7300Caps = {
     .getSplit = true, .setSplit = true, .getRit = true, .setRit = true,
     .getBandStack = true, .getAgc = true, .setAgc = true,
     .getAtt = true, .setAtt = true, .getPreamp = true, .setPreamp = true, .getRfGain = true, .setRfGain = true,
+    .getRfSqlKnob = true, .setRfSqlKnob = true,
     .getBreakIn = true, .setBreakIn = true,
     .getCwSpeed = true, .setCwSpeed = true, .getCwPitch = true, .setCwPitch = true,
     .getProc = true, .setProc = true, .getMicGain = true, .setMicGain = true,
@@ -71,11 +72,14 @@ constexpr SettingEncodings kIc7300Settings = {.preampLevels = 2, .attLevels = 1,
                                               .rxFilter = RxFilterEncoding::Icom};
 
 // The IC-705: every IC-7300 command is in the IC-705 CI-V reference guide too, and Hamlib has
-// it. 1C 01 drives an external tuner (AH-705). It also has the repeater shift (0F 10..12).
+// it, but the RF/SQL Control menu, which its guide does not have. 1C 01 drives an external tuner
+// (AH-705). It also has the repeater shift (0F 10..12).
 constexpr RadioCapabilities kIc705Caps = [] {
   RadioCapabilities caps = kIc7300Caps;
   caps.getRptShift = true;
   caps.setRptShift = true;
+  caps.getRfSqlKnob = false;
+  caps.setRfSqlKnob = false;
   return caps;
 }();
 
@@ -119,10 +123,13 @@ constexpr SettingEncodings kIc7100Settings = {.preampLevels = 2, .attLevels = 1,
 // The IC-7110: its CI-V reference guide (Dec. 2026) has every IC-7300 command, with 21 (RIT),
 // 25 and 26 for the main band, and 1C 03. 1C 01 drives its tuner. It has the repeater shift
 // (0F 10..12), as the IC-705. The band stacking register (1A 01) uses its own band codes (WFM, Air,
-// 144 and 430 too): off until checked on a radio.
+// 144 and 430 too): off until checked on a radio. No panel lock or RF/SQL knob: their menu addresses
+// are not known yet.
 constexpr RadioCapabilities kIc7110Caps = [] {
   RadioCapabilities caps = kIc705Caps;
   caps.getBandStack = false;
+  caps.getPanelLock = false;
+  caps.setPanelLock = false;
   return caps;
 }();
 
@@ -310,6 +317,9 @@ constexpr RadioCapabilities kTs2000Caps = [] {
   caps.setNotchFreq = true;
   caps.getAutoBeatCancel = true;
   caps.setAutoBeatCancel = true;
+  // LK2, Lock All; LOCK is LK1, its frequency lock (the command table).
+  caps.getPanelLock = true;
+  caps.setPanelLock = true;
   return caps;
 }();
 
@@ -417,6 +427,7 @@ constexpr RadioCapabilities kFtdx10Caps = {
     .getVfo = true, .setVfo = true, .getVfoMode = true, .setVfoMode = true,
     .getSplit = true, .setSplit = true, .getAgc = true, .setAgc = true,
     .getAtt = true, .setAtt = true, .getPreamp = true, .setPreamp = true, .getRfGain = true, .setRfGain = true,
+    .getRfSqlKnob = true, .setRfSqlKnob = true,
     .getBreakIn = true, .setBreakIn = true, .getKeyer = true, .setKeyer = true,
     .getCwSpeed = true, .setCwSpeed = true, .getCwPitch = true, .setCwPitch = true,
     .getCwDelay = true, .setCwDelay = true,
@@ -488,6 +499,7 @@ constexpr RadioCapabilities kFt891Caps = {
     .getVfo = true, .setVfo = true,
     .getSplit = true, .setSplit = true, .getAgc = true, .setAgc = true,
     .getAtt = true, .setAtt = true, .getPreamp = true, .setPreamp = true, .getRfGain = true, .setRfGain = true,
+    .getRfSqlKnob = true, .setRfSqlKnob = true,
     .getBreakIn = true, .setBreakIn = true, .getKeyer = true, .setKeyer = true,
     .getCwSpeed = true, .setCwSpeed = true, .getCwPitch = true, .setCwPitch = true,
     .getCwDelay = true, .setCwDelay = true,
@@ -531,6 +543,9 @@ constexpr AsciiCommandSet kFtdx10Commands = {
     // BC0 is the main band on the FTDX101 (the CAT manuals, Hamlib newcat).
     .autoNotchGet = "BC0;", .autoNotchOnCmd = "BC01;", .autoNotchOffCmd = "BC00;",
     .lockGet = "LK;", .lockOnCmd = "LK1;", .lockOffCmd = "LK0;",
+    // RF/SQL VR in OPERATION SETTING, GENERAL: 0 RF, 1 SQL (the CAT manuals alone; Hamlib numbers the
+    // repeater shift items of the same menus as they do).
+    .rfSqlKnobMenu = "EX030104",
     .freqReplyPrefix = "FA", .modeReplyPrefix = "MD0", .ifReplyPrefix = "IF",
     .idReplyPrefix = "ID", .omReplyPrefix = "OM", .smeterReplyPrefix = "SM0",
     .powerReplyPrefix = "RM5", .swrReplyPrefix = "RM6", .nrReplyPrefix = "NR0",
@@ -544,6 +559,7 @@ constexpr AsciiCommandSet kFtdx101Commands = [] {
   cmds.lockOnCmd = "LK7;";
   cmds.lockOffCmd = "LK4;";
   cmds.lockOffDigits = "04";
+  cmds.rfSqlKnobMenu = "EX030107";
   cmds.ifGet = "";
   cmds.idGet = "";
   return cmds;
@@ -562,7 +578,7 @@ constexpr AsciiCommandSet kFt891Commands = {
     .vfoGet = "VS;", .vfoACmd = "VS0;", .vfoBCmd = "VS1;", .vfoSwapCmd = "SV;",
     .notchGet = "BP00;", .notchOnCmd = "BP00001;", .notchOffCmd = "BP00000;",
     .autoNotchGet = "BC0;", .autoNotchOnCmd = "BC01;", .autoNotchOffCmd = "BC00;",
-    .lockGet = "LK;", .lockOnCmd = "LK1;", .lockOffCmd = "LK0;",
+    .lockGet = "LK;", .lockOnCmd = "LK1;", .lockOffCmd = "LK0;", .rfSqlKnobMenu = "EX0505",
     .freqReplyPrefix = "FA", .modeReplyPrefix = "MD0", .ifReplyPrefix = "IF",
     .idReplyPrefix = "ID", .omReplyPrefix = "OM", .smeterReplyPrefix = "SM0",
     .powerReplyPrefix = "RM5", .swrReplyPrefix = "RM6", .nrReplyPrefix = "NR0",

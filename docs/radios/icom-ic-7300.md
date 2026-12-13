@@ -138,6 +138,7 @@ Internet access line, and the guide puts the VOX delay at `0365`.
 - `MONLEVEL?`, `MONLEVEL <0..100>`, `MONLEVEL STEP <+-n>`
 - `TRANSCEIVE?`, `TRANSCEIVE ON`, `TRANSCEIVE OFF`, `TRANSCEIVE TOGGLE`
 - `LOCK?`, `LOCK ON`, `LOCK OFF`
+- `PANELLOCK?`, `PANELLOCK ON`, `PANELLOCK OFF`, `PANELLOCK TOGGLE`
 
 ### Fine Tuning
 
@@ -172,6 +173,7 @@ The current keypad concept uses radio-specific banks with:
 | Status | `RXTX?` | Bank 1: `1` short |
 | Status | `TXFREQ?` | Bank 1: `2` short |
 | Status | `LOCK?`, `LOCK ON/OFF` | Bank 1: `3` short / `3` long |
+| Status | `PANELLOCK?`, `PANELLOCK TOGGLE` | Bank 1: `3` double click / `3` short then hold |
 | Status | `PO?` | Bank 1: `4` short |
 | Status | `SM?` | Bank 1: `7` short |
 | Status | `SWR?` | Bank 1: `8` short |
@@ -193,6 +195,7 @@ The current keypad concept uses radio-specific banks with:
 | Receive / DSP | `AGC?`, `AGC <speed>` | Bank 2: `7` short / `7` long |
 | Receive / DSP | `RFGAIN?`, `RFGAIN STEP 5/-5` | Bank 2: `7` double click; `7` short then hold for the entry; then `B` / `C` |
 | Receive / DSP | `PREAMP?`, `ATT?` | Bank 2: `8` and `9` short / long for the next level |
+| Receive / DSP | `KNOB?`, `KNOB AUTO/SQL/RFSQL`, `KNOB TOGGLE` | Bank 2: `9` double click / `9` short then hold for the next choice |
 
 ### Bank 3 - VFO / Split / Bandstack
 

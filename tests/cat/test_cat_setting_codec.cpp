@@ -652,6 +652,27 @@ TEST(civ_tone_is_three_bcd_bytes) {
   CHECK(!civToneDecode(tooHigh, tenths));
 }
 
+// ---- RF/SQL knob ----
+
+TEST(rf_sql_knob_codes_per_maker) {
+  RfSqlKnob knob = RfSqlKnob::RfGain;
+  uint8_t code = 9;
+  CHECK_EQ(rfSqlKnobCount(true), 3);
+  CHECK(rfSqlKnobAt(true, 0, knob) && knob == RfSqlKnob::Auto);
+  CHECK(rfSqlKnobAt(true, 1, knob) && knob == RfSqlKnob::Squelch);
+  CHECK(rfSqlKnobAt(true, 2, knob) && knob == RfSqlKnob::Both);
+  CHECK(!rfSqlKnobAt(true, 3, knob));
+  CHECK_EQ(rfSqlKnobCount(false), 2);
+  CHECK(rfSqlKnobAt(false, 0, knob) && knob == RfSqlKnob::RfGain);
+  CHECK(rfSqlKnobAt(false, 1, knob) && knob == RfSqlKnob::Squelch);
+  CHECK(!rfSqlKnobAt(false, 2, knob));
+  CHECK(rfSqlKnobCode(true, RfSqlKnob::Both, code) && code == 2);
+  CHECK(rfSqlKnobCode(false, RfSqlKnob::Squelch, code) && code == 1);
+  // An Icom has no RF gain alone, a Yaesu no Auto.
+  CHECK(!rfSqlKnobCode(true, RfSqlKnob::RfGain, code));
+  CHECK(!rfSqlKnobCode(false, RfSqlKnob::Auto, code));
+}
+
 // ---- ASCII lock ----
 
 TEST(lock_decodes_with_the_profile_off_digits) {

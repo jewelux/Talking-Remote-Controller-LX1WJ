@@ -93,8 +93,8 @@ ends help mode.
 | `2` short | TX frequency | TX frequency | TX frequency; KX2, KX3: not available | the frequency (the radio gives no TX frequency) | the frequency when split is off, otherwise not available |
 | `3` short | lock | lock | lock | lock | lock |
 | `3` long | lock on/off | lock on/off | lock on/off | lock on/off | lock on/off |
-| `3` double | free | free | free | AM&FM dial: whether the main dial tunes in AM and FM (menu 04) | AM&FM dial: whether the main dial tunes in AM and FM (menu 04) |
-| `3` short, then hold | free | free | free | AM&FM dial on/off (experimental) | AM&FM dial on/off (experimental) |
+| `3` double | panel lock (IC-706, G106, IC-7110: free) | free | panel lock (TS-2000); others free | AM&FM dial: whether the main dial tunes in AM and FM (menu 04) | AM&FM dial: whether the main dial tunes in AM and FM (menu 04) |
+| `3` short, then hold | panel lock on/off | free | panel lock on/off (TS-2000) | AM&FM dial on/off (experimental) | AM&FM dial on/off (experimental) |
 | `4` short | output power | output power | output power | output power | output power |
 | `5` short | ALC while transmitting | ALC while transmitting | ALC (FTDX101, FT-891); Kenwood and Elecraft: not available | ALC while transmitting, 0–15 | ALC while transmitting, 0–15 |
 | `6` short | RF power setting (IC-706: free) | RF power setting | RF power setting (FTDX101MP: free) | RF power setting | RF power setting |
@@ -104,6 +104,10 @@ ends help mode.
 | `9` short | mode | mode | mode | mode | mode |
 | `9` long | mode select | mode select | mode select | mode select | mode select |
 | `A` `B` `C` | focus: RF power or mode | focus | focus | focus | focus |
+
+The panel lock locks the radio's keys and controls too, not only the dial. Off unlocks the dial as
+well. `3` long also switches it off, but on the Icoms the next lock then locks the panel again:
+`PANELLOCK OFF`, or the panel lock on and off, brings back the lock of the dial alone.
 
 The FTDX10 tuner is on Bank 4 `0`.
 
@@ -138,12 +142,14 @@ row: AGC, preamp, attenuator.
 | `6` long | PBT outer entry | high cut entry | high cut entry | not available | high cut entry (experimental) |
 | `7` short | AGC | AGC | AGC | AGC | AGC |
 | `7` long | AGC select | AGC select | AGC select | AGC select (experimental) | AGC select (experimental) |
-| `7` double | RF gain (IC-706, G106: free) | RF gain | RF gain | RF/SQL knob: squelch or RF gain (menu 45) | RF/SQL knob: squelch or RF gain (menu 80) |
-| `7` short, then hold | RF gain entry (IC-706, G106: free) | RF gain entry | RF gain entry | RF/SQL knob squelch/RF gain (experimental) | RF/SQL knob squelch/RF gain (experimental) |
+| `7` double | RF gain (IC-706, G106: free) | RF gain | RF gain | free | free |
+| `7` short, then hold | RF gain entry (IC-706, G106: free) | RF gain entry | RF gain entry | free | free |
 | `8` short | preamp | preamp | preamp | not available | preamplifier (IPO) |
 | `8` long | next preamp level | next preamp level | next preamp level | free | free |
 | `9` short | attenuator | attenuator | attenuator | not available | attenuator |
 | `9` long | next attenuator step | next attenuator step | next attenuator step | free | free |
+| `9` double | RF/SQL knob (IC-7300, IC-7100, IC-7760) | RF/SQL knob | RF/SQL knob (FTDX101, FT-891); others free | RF/SQL knob: squelch or RF gain (menu 45) | RF/SQL knob: squelch or RF gain (menu 80) |
+| `9` short, then hold | RF/SQL knob, next choice | RF/SQL knob squelch/RF gain | RF/SQL knob squelch/RF gain | RF/SQL knob squelch/RF gain (experimental) | RF/SQL knob squelch/RF gain (experimental) |
 | `A` `B` `C` | focus | focus | focus | focus: AGC | focus |
 
 The NR and NB levels are in percent on Icom, in the radio's own steps elsewhere (FTDX10, FTDX101
@@ -176,6 +182,9 @@ AGC select: `0` off, `1` auto, `2` fast, `3` slow, `4` mid, then `D`. Only the r
 are taken: Icom fast, mid and slow; FTDX10, FTDX101 and FT-891 all five; TS-480 off, fast and
 slow; TS-2000 off, fast, mid and slow; KX2 fast and slow; FT-8x7 off, auto, fast and slow. The
 IC-706 and G106 say "not available".
+
+RF/SQL knob: what the radio's own knob does, a setting of its menu. The Yaesus have RF gain or
+squelch. The Icoms have auto (RF gain in SSB, CW and RTTY, squelch in AM and FM), squelch, or both.
 
 Preamp and attenuator: a hold goes to the next level and from the last one to off. Preamp: IC-7300,
 IC-705, IC-7760, IC-7100, IC-7110, FTDX10 and FTDX101 off, 1, 2; FT-891, TS-480, TS-2000 and KX2 off and on. Attenuator:

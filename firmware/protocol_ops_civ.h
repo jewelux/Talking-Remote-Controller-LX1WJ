@@ -89,6 +89,14 @@ bool civQueryPbtOuter(const RadioProfile& sp, uint16_t& valueOut, uint32_t timeo
 bool civSetPbtOuter(const RadioProfile& sp, uint16_t value);
 bool civQueryDialLock(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs);
 bool civSetDialLock(const RadioProfile& sp, bool on);
+// The panel lock: the lock (16 50) with the radio's Lock Function menu on PANEL. Off with the menu on
+// PANEL unlocks, then puts it back to MAIN DIAL, so the next dial lock locks the dial only; with the
+// menu on MAIN DIAL it changes nothing, and a dial lock stays.
+bool civQueryPanelLock(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs);
+bool civSetPanelLock(const RadioProfile& sp, bool on);
+// What the RF/SQL knob does, the radio's RF/SQL Control menu.
+bool civQueryRfSqlKnob(const RadioProfile& sp, RfSqlKnob& out, uint32_t timeoutMs);
+bool civSetRfSqlKnob(const RadioProfile& sp, RfSqlKnob knob);
 bool civQueryFilterShape(const RadioProfile& sp, bool& softOut, uint32_t timeoutMs);
 bool civSetFilterShape(const RadioProfile& sp, bool soft);
 // The receive filter width (caps.getRxWidth, 1A 03) in Hz, on the scale of the mode group

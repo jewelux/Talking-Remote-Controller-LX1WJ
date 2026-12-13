@@ -68,6 +68,7 @@ constexpr SpokenLabel kSpokenLabels[] = {
   {"NR", "noisereduction"},
   {"NRLEVEL", "noisereduction level"},
   {"PADDLE", "paddle"},
+  {"PANELLOCK", "front lock"},
   {"PBT1", "pbt one"},
   {"PBT2", "pbt two"},
   {"PO", "tx power"},

@@ -55,6 +55,9 @@ KeypadTraits traitsFor(uint16_t family) {
   if (family == TS480) add({S::NrLevel, S::NbLevel, S::AutoNotch, S::Agc, S::Preamp, S::Att, S::RxLowCut, S::RxHighCut});
   // RF gain over CAT: the Icoms but the IC-706 and G106, the TS-480 (and KX2), the Yaesu newcat radios.
   if (family == IC7300 || family == TS480 || family == FTDX10 || family == FT891) add({S::RfGain});
+  // The lock of the whole panel, and the RF/SQL knob over CAT.
+  if (family == IC7300) add({S::PanelLock});
+  if (family == IC7300 || family == FTDX10 || family == FT891) add({S::RfSqlKnob});
   if (family == FTDX10 || family == FT891) {
     add({S::NrLevel, S::NbLevel, S::Agc, S::Preamp, S::Att, S::AutoNotch, S::NotchFreq, S::RxLowCut, S::RxHighCut,
          S::Narrow, S::Contour, S::ContourFreq, S::Apf, S::ApfFreq});
@@ -356,6 +359,17 @@ TEST(keymap_ts2000_manual_notch) {
   CHECK_EQ(outcome(b.doubleAction, 2, '3', "DOUBLE", "-"), "queryBank2Notch");
   CHECK_EQ(outcome(b.doubleHoldAction, 2, '3', "DOUBLE HOLD", "-"), "toggleBank2Notch");
   CHECK(b.focus == Setting::NotchFreq);
+}
+
+// The TS-2000 has a panel lock too, the TS-480 not.
+TEST(keymap_ts2000_panel_lock) {
+  KeypadTraits t = traitsFor(TS480);
+  CHECK(!keymapLookup(t, 1, '3').waitsForDouble);
+  t.settings.add(Setting::PanelLock);
+  const KeyBinding b = keymapLookup(t, 1, '3');
+  CHECK_EQ(outcome(b.shortAction, 1, '3', "SHORT", "-"), "queryBank1Lock");
+  CHECK_EQ(outcome(b.doubleAction, 1, '3', "DOUBLE", "-"), "settingSay(PANELLOCK)");
+  CHECK_EQ(outcome(b.doubleHoldAction, 1, '3', "DOUBLE HOLD", "-"), "settingNext(PANELLOCK)");
 }
 
 TEST(keymap_dcs_over_cat) {
