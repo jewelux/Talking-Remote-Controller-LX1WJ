@@ -138,9 +138,9 @@ FeatureStatus ctcssWrite(int32_t value, int32_t& readBack) {
 String ctcssTextOf(int32_t value) { return ctcssText((uint16_t)value); }
 void speakCtcssOf(int32_t value) { speakCtcss((uint16_t)value); }
 
-// ---- DCS code: FT-8x7 only, written like the tone ----
+// ---- DCS code: the FT-8x7, written like the tone, and the TS-2000 ----
 
-bool dcsAvailable() { return isFt8x7(); }
+bool dcsAvailable() { return isFt8x7() || currentProfile().caps.setDcs; }
 
 int32_t stepDcs(int32_t code, int8_t dir) { return yaesuDcsCodeStep((uint16_t)code, dir); }
 
@@ -158,29 +158,30 @@ FeatureStatus dcsLimits(ValueSpec& spec) {
 }
 
 FeatureStatus dcsRead(int32_t& value) {
-  value = live.dcsValid ? live.dcsCode : currentProfile().ft8x7Bank6.dcsDefaultCode;
-  return FeatureStatus::Ok;
+  if (isFt8x7()) {
+    value = live.dcsValid ? live.dcsCode : currentProfile().ft8x7Bank6.dcsDefaultCode;
+    return FeatureStatus::Ok;
+  }
+  uint16_t code = 0;
+  const FeatureStatus status = dcsCodeQuery(code);
+  value = code;
+  return status;
 }
 
 FeatureStatus dcsWrite(int32_t value, int32_t& readBack) {
-  if (!yaesuCatSetDcsCode((uint16_t)value)) return FeatureStatus::Invalid;
-  readBack = value;
-  return FeatureStatus::Ok;
+  if (isFt8x7()) {
+    if (!yaesuCatSetDcsCode((uint16_t)value)) return FeatureStatus::Invalid;
+    readBack = value;
+    return FeatureStatus::Ok;
+  }
+  uint16_t code = 0;
+  const FeatureStatus status = dcsCodeSet((uint16_t)value, code);
+  readBack = code;
+  return status;
 }
 
-String dcsDigits(int32_t value) {
-  char digits[8] = "";
-  snprintf(digits, sizeof(digits), "%03u", (unsigned)value);
-  return digits;
-}
-
-String dcsText(int32_t value) { return "DCS " + dcsDigits(value); }
-
-void speakDcs(int32_t value) {
-  if (!g_speechEnabled) return;
-  speakLabel("dcs");
-  speakDigitsAndPoint(dcsDigits(value));
-}
+String dcsTextOf(int32_t value) { return dcsText((uint16_t)value); }
+void speakDcsOf(int32_t value) { speakDcs((uint16_t)value); }
 
 // ---- RIT offset in Hz: CI-V and the Kenwoods ----
 
@@ -285,7 +286,7 @@ constexpr SettingOps kOps[] = {
     {Setting::RfPower, rfPowerAvailable, rfPowerLimits, rfPowerRead, rfPowerWrite, rfPowerTextOf,
      speakRfPowerOf, always},
     {Setting::Ctcss, ctcssAvailable, ctcssLimits, ctcssRead, ctcssWrite, ctcssTextOf, speakCtcssOf},
-    {Setting::Dcs, dcsAvailable, dcsLimits, dcsRead, dcsWrite, dcsText, speakDcs},
+    {Setting::Dcs, dcsAvailable, dcsLimits, dcsRead, dcsWrite, dcsTextOf, speakDcsOf},
     {Setting::RitOffset, ritOffsetAvailable, ritOffsetLimits, ritOffsetRead, ritOffsetWrite,
      ritOffsetText, speakRitOffset},
     {Setting::Volume, always, volumeLimits, volumeRead, volumeWrite, volumeText, speakVolume},

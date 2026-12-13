@@ -322,8 +322,8 @@ bool kenwoodQueryOnOff(const char* cmd, const char* prefix, bool& onOut, uint32_
 
 bool kenwoodHasDcs(const RadioProfile& sp) { return sp.settings.kenwoodTone == KenwoodToneTable::Ts2000; }
 
-// Codes as the Yaesu CT0: 0 off, 1 CTCSS (CT1), 2 tone (TO1), 3 DCS (DQ1, read on the TS-2000
-// only, when both are off). Without the DQ answer the mode is not known, so that is a failure.
+// Codes as the Yaesu CT0: 0 off, 1 CTCSS (CT1), 2 tone (TO1), 3 DCS (DQ1, on the TS-2000 only,
+// read when both are off). Without the DQ answer the mode is not known, so that is a failure.
 bool kenwoodQueryToneCode(const RadioProfile& sp, uint8_t& codeOut, uint32_t timeoutMs) {
   bool tone = false;
   bool ctcss = false;
@@ -352,11 +352,14 @@ bool asciiQueryToneCode(const RadioProfile& sp, uint8_t& codeOut, uint32_t timeo
 }
 
 bool asciiSetToneCode(const RadioProfile& sp, uint8_t code) {
-  if (sp.protocol == PROTO_KENWOOD_ASCII && sp.caps.setTone && code <= 2) {
-    // The one going off first, so the radio never has both on. Off takes a DCS set at the radio
-    // off too.
-    const char* off = kenwoodHasDcs(sp) ? "TO0;CT0;DQ0;" : "TO0;CT0;";
-    const char* cmd = code == 1 ? "TO0;CT1;" : code == 2 ? "CT0;TO1;" : off;
+  if (sp.protocol == PROTO_KENWOOD_ASCII) {
+    const bool dcs = kenwoodHasDcs(sp);
+    if (!sp.caps.setTone || code > 3 || (code == 3 && (!dcs || !sp.caps.setDcs))) return false;
+    // The others go off first, so the radio never has two on.
+    char cmd[20];
+    snprintf(cmd, sizeof(cmd), "%s%s%s%s", code == 2 ? "" : "TO0;", code == 1 ? "" : "CT0;",
+             dcs && code != 3 ? "DQ0;" : "",
+             code == 1 ? "CT1;" : code == 2 ? "TO1;" : code == 3 ? "DQ1;" : "");
     return asciiSendAndVerify(sp, cmd, asciiQueryToneCode, code);
   }
   if (sp.protocol != PROTO_YAESU_FTDX_ASCII || !sp.caps.setTone || code > 2) return false;

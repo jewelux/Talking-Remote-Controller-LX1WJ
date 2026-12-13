@@ -5,6 +5,7 @@
 #include "protocol_ascii.h"
 #include "protocol_ops_ascii.h"
 #include "protocol_ops_civ.h"
+#include "protocol_ops_kenwood.h"
 #include "radio_catalog.h"
 #include "radio_globals.h"
 #include "radio_prefs.h"
@@ -82,10 +83,18 @@ static FeatureStatus catToneQuery(YaesuToneMode& out) {
   return FeatureStatus::Ok;
 }
 
-// Off, CTCSS both or CTCSS TX only; Unsupported for any other mode.
+// The TS-2000 sets DCS and its code.
+static bool canSetCatDcs() {
+  return currentProtocolType() == PROTO_KENWOOD_ASCII && currentProfile().caps.setDcs;
+}
+
+// Off, CTCSS both, CTCSS TX only or, where the radio has it, DCS both; Unsupported for any other mode.
 static FeatureStatus catToneSet(const YaesuToneMode& mode) {
   const RadioProfile& sp = currentProfile();
   if (!sp.caps.setTone) return FeatureStatus::Unsupported;
+  if (mode.tx == YaesuToneType::Dcs && mode.rx == YaesuToneType::Dcs && canSetCatDcs()) {
+    return asciiSetToneCode(sp, 3) ? FeatureStatus::Ok : failure(FeatureStatus::Failed);
+  }
   if (!mode.isOff() && (mode.type() != YaesuToneType::Ctcss || mode.mixed() || mode.rxOnly())) {
     return FeatureStatus::Unsupported;
   }
@@ -122,6 +131,20 @@ FeatureStatus ctcssToneSet(uint16_t tenths, uint16_t& tenthsOut) {
   const bool ok = pt == PROTO_CIV ? civSetCtcssTenths(sp, tenths) : asciiSetCtcssTenths(sp, tenths);
   if (!ok) return failure(FeatureStatus::Failed);
   tenthsOut = tenths;
+  return FeatureStatus::Ok;
+}
+
+FeatureStatus dcsCodeQuery(uint16_t& codeOut) {
+  const RadioProfile& sp = currentProfile();
+  if (currentProtocolType() != PROTO_KENWOOD_ASCII || !sp.caps.getDcs) return FeatureStatus::Unsupported;
+  return kenwoodQueryDcsCode(sp, codeOut, kCatReplyTimeoutMs) ? FeatureStatus::Ok : failure(FeatureStatus::NoReply);
+}
+
+FeatureStatus dcsCodeSet(uint16_t code, uint16_t& codeOut) {
+  if (!canSetCatDcs()) return FeatureStatus::Unsupported;
+  if (!yaesuDcsCodeValid(code)) return FeatureStatus::Invalid;
+  if (!kenwoodSetDcsCode(currentProfile(), code)) return failure(FeatureStatus::Failed);
+  codeOut = code;
   return FeatureStatus::Ok;
 }
 
@@ -186,7 +209,7 @@ FeatureStatus toneModeQuery(YaesuToneMode& out) {
 }
 
 // Unsupported for a mode the radio has no command for, and for decode only unless the profile
-// has it. Over CAT off, CTCSS both and CTCSS TX only.
+// has it. Over CAT off, CTCSS both, CTCSS TX only and DCS both (catToneSet).
 static FeatureStatus toneModeSet(const YaesuToneMode& mode, uint64_t hz) {
   if (mode.rxOnly() && !currentProfile().caps.setToneDecodeOnly) return FeatureStatus::Unsupported;
   if (isCatTone()) return catToneSet(mode);

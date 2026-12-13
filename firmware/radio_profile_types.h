@@ -58,6 +58,10 @@ struct RadioCapabilities {
   bool setTone = false;
   bool getCtcss = false;
   bool setCtcss = false;
+  // The DCS code, and with set also DCS on (encode and decode): the TS-2000. The FT-891 reads a DCS
+  // that is on with getTone alone.
+  bool getDcs = false;
+  bool setDcs = false;
   bool getRptShift = false;
   bool setRptShift = false;
   // Tone decode only (RX only: the squelch waits for the tone, none is sent), on the FT-8x7 and

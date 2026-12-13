@@ -236,14 +236,16 @@ constexpr MeterCalPoint kTs480Swr[] = {{0, 100}, {4, 150}, {8, 200}, {12, 300}, 
 // and answers only the selected one. RG is 000..255. GT is the AGC time constant, 000 off and
 // 001..020, not the TS-480's fast and slow. NT is the auto notch. SH has its
 // own high cuts (rx_filter_codec.h). NR0, NR1 and NR2 as the TS-480 (RadioModel::Ts2000). Tone
-// (TO, TN), CTCSS (CT, CN) and the repeater shift (OS) as protocol_ops_ascii.cpp sends them; a DCS
-// set on the radio (DQ) is read, but HamTRC does not set DCS or its code (QC).
+// (TO, TN), CTCSS (CT, CN), DCS (DQ) and the repeater shift (OS) are in protocol_ops_ascii.cpp, the
+// DCS code (QC) in protocol_ops_kenwood.cpp.
 constexpr uint32_t kTs2000Bauds[] = {4800, 9600, 19200, 38400, 57600};
 
 constexpr RadioCapabilities kTs2000Caps = [] {
   RadioCapabilities caps = kTs480Caps;
   caps.getAutoNotch = true;
   caps.setAutoNotch = true;
+  caps.getDcs = true;
+  caps.setDcs = true;
   caps.getRptShift = true;
   caps.setRptShift = true;
   return caps;

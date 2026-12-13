@@ -37,16 +37,18 @@ The TS-2000 speaks the TS-480's commands. The profile is the TS-480 entry with t
 | NR | off, NR1, NR2 | as the TS-480 (`RadioModel::Ts2000`) |
 | Preamp `PA`, attenuator `RA` answers | the setting, then zeros | the main receiver's setting, then the sub receiver's, which HamTRC ignores |
 
-Tone squelch (Bank 6, `TONE`, `TONEDIR`, `CTCSS`, `RPT`), new for Kenwood:
+Tone squelch (Bank 6, `TONE`, `TONEDIR`, `CTCSS`, `DCS`, `RPT`), new for Kenwood:
 
 | HamTRC | TS-2000 |
 |---|---|
-| CTCSS both ways (encode and decode) | `TO0;CT1;` |
-| encode only (TX) | `CT0;TO1;` |
-| tone off | `TO0;CT0;DQ0;` (`DQ0` for a DCS switched on at the radio) |
+| CTCSS both ways (encode and decode) | `TO0;DQ0;CT1;` |
+| encode only (TX) | `CT0;DQ0;TO1;` |
+| DCS (encode and decode) | `TO0;CT0;DQ1;` |
+| tone off | `TO0;CT0;DQ0;` |
 | read the mode | `TO;`, `CT;`, and `DQ;` when both are off (DCS on reads as DCS) |
 | CTCSS tone | `TNnn;CNnn;` alike, nn = 01..38 of the 38 EIA tones (01 = 67.0, 08 = 88.5, 38 = 250.3 Hz; no 69.3). The TS-480 uses the same commands with its own 42 tones from 00 (`KenwoodToneTable`) |
 | read the tone | `TN` while the tone (TO) is on, else `CN` |
+| DCS code | `QCnnn;`, nnn = 000..103, the 104 standard codes in order (000 = 023, 103 = 754) |
 | repeater shift | `OS0` simplex, `OS1` plus, `OS2` minus; `OS3` (the radio's "=" shift) is not read. The manual wants split off for `OS` |
 
 Also as the TS-480: frequency (`FA`), mode (`MD`, 1 LSB … 9 FSK-R, no DIGI), RF power `PC`
@@ -63,8 +65,6 @@ Also as the TS-480: frequency (`FA`), mode (`MD`, 1 LSB … 9 FSK-R, no DIGI), R
 
 ## Not yet
 
-- **DCS** on and its code (`DQ1`, `QC`): a DCS switched on at the radio is read, and tone off
-  switches it off.
 - The offset itself (`OF`) and the 1750 Hz burst (`TN39`).
 - **Sub receiver** (VFO C, `FC`, `SM1` 0–15) and the satellite mode.
 - **The frequency key and `FREQ` with VFO B selected**: they read and set VFO A. Use the VFO B keys
@@ -90,8 +90,9 @@ Also as the TS-480: frequency (`FA`), mode (`MD`, 1 LSB … 9 FSK-R, no DIGI), R
     0–3000 ms in 150 ms steps, taken over from the TS-480).
 12. Tone: in FM on 2 m, Bank 6 `2` long (CTCSS), `5` (encode only), `2` double (off); the radio's
     display or VS-3 shows TONE / CTCSS each time. Set 88.5 and 67.0 Hz, read them back, step
-    with `B`/`C` past 69.3 Hz. Switch DCS on at the radio: `2` short says DCS, `2` double
-    switches it off. Does the tone apply to the main band or the TX band (CTRL)?
+    with `B`/`C` past 69.3 Hz. DCS: `2` short then hold, `4` long to enter a code (023, 754, 131),
+    and read it back; compare the code with the radio. Is the code accepted while DCS is off?
+    Does the tone apply to the main band or the TX band (CTRL)?
 13. Repeater shift: off, minus, plus; is `OS3` ever answered on 70 cm?
 14. VFO A and B: select each, read and enter both frequencies. Does split stay as it was?
 15. Split on and off with VFO A and with VFO B selected; TX frequency; the same on a memory channel

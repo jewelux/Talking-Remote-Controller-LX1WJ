@@ -444,6 +444,12 @@ TEST(tone_and_repeater_caps) {
   for (uint8_t s : rpt) CHECK(slot(s).caps.getRptShift && slot(s).caps.setRptShift);
   const uint8_t noRpt[] = {1, 3, 18, 7};
   for (uint8_t s : noRpt) CHECK(!slot(s).caps.getRptShift);
+  // DCS over CAT: the TS-2000 alone (DQ, QC).
+  for (size_t i = 0; i < profileCount(); ++i) {
+    const RadioProfile& p = profileAt(i);
+    CHECK_EQ(p.caps.getDcs, p.slot == 19);
+    CHECK_EQ(p.caps.setDcs, p.slot == 19);
+  }
   const uint8_t none[] = {2, 4, 5, 6, 8, 9, 10, 14, 16};
   for (uint8_t s : none) CHECK(!slot(s).caps.getTone && !slot(s).caps.getCtcss && !slot(s).caps.getRptShift);
 }
