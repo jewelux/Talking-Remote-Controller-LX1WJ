@@ -525,7 +525,9 @@ static bool callOp(Args&&... args) {
 bool protocolSupportsTuner() { return currentOps().queryTuner != nullptr; }
 bool protocolSupportsMonitor() { return currentOps().queryMonitorEnabled != nullptr; }
 bool protocolSupportsTransceive() { return currentOps().queryTransceiveEnabled != nullptr; }
-bool protocolSupportsBandStack() { return currentOps().queryBandStackEntry != nullptr; }
+bool protocolSupportsBandStack() {
+  return currentOps().queryBandStackEntry != nullptr && currentProfile().caps.getBandStack;
+}
 // The RIT offset keys too. The FT-8x7 has RIT on/off only (queryRitEnabled, setRitEnabled).
 bool protocolSupportsRit() { return currentOps().setRitOffsetHz != nullptr; }
 

@@ -741,7 +741,7 @@ comment above `kProfiles` lists the free slots and which family each is kept
 for.
 
 ```cpp
-{.slot = 25, .name = "Icom IC-9700", .vendor = VoiceVendor::Icom, .voiceDigits = "9700",
+{.slot = 29, .name = "Icom IC-9700", .vendor = VoiceVendor::Icom, .voiceDigits = "9700",
  .protocol = PROTO_CIV,
  .link = {.port = RadioPort::CivJack, .baud = 19200, .bauds = kCivBauds, .civAddr = 0xA2},
  .caps = kCivBasicCaps},

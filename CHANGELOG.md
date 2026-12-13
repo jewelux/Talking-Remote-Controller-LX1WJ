@@ -287,6 +287,13 @@
   (42 = 1750 Hz) and `CN` 00..41. FM only, on 29 and 51-54 MHz. No DCS and no `OS`, so `RPT` says
   "not available". Untested: no tester with a TS-480 yet, and no second implementation (Hamlib
   has none) to compare with
+- new profile 25: Icom IC-7100 on the CI-V jack (address 88h, 9600 baud; the radio's CI-V baud
+  rate is Auto by default). Built from the CI-V table in the IC-7100 Advanced Instructions,
+  chapter 20, and Hamlib: as the IC-7300, with the attenuator at 12 dB (`11 12`), `TRANSCEIVE`
+  at menu item 0095 and `VOXDELAY` at 0165, and the repeater shift on 144 and 430 MHz. The
+  IC-7100 has no RIT (`21`), no `25`/`26` and no `1C 03`, so `RIT`, `VFOA?`/`VFOB?`, `VFO A | B`,
+  `VFOA MODE` and `TXFREQ?` say "not available"; `BSTACK` too until its band codes are checked.
+  Not yet tested on a radio. A USB profile follows
 - the baud rate can be set on every radio, not only on CI-V radios. Bank 8 `2` short says it
   ("baud 4 8 0 0"), `2` long picks one, Bank 8 `B` and `C` step up and down through the rates
   the radio offers (FT-817/818/857/897: 4800, 9600, 38400; FTDX10, FTDX101 and FT-891: 4800 to

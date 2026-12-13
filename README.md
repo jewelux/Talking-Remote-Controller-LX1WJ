@@ -6,6 +6,12 @@ It is intended to make practical radio operation possible without relying on a d
 The repository now tracks the current modular firmware line **V3.5.8**.
 The newest work in this state keeps the Yaesu **FTDX10 / FTDX101D / FTDX101MP** support block current, builds every radio profile into the firmware (no SD card needed), lets every radio's baud rate and the CI-V address be set from Bank 8, and adds the HAMTRC service response used by the online updater to identify the correct COM port before flashing.
 
+## About this project
+
+A hobby project by radio amateurs, for radio amateurs – open source and non-commercial. There is no support, no warranty and no after-sales service.
+
+If you have a question, you are welcome to write to us. We answer as fellow hams, when we can – not as a service.
+
 ## Start Here
 
 - If you want to use the controller in practice, read [user-guide.md](user-guide.md).
@@ -57,9 +63,9 @@ This project grows through practical collaboration between developers, testers, 
 - Jean Weber, LX1WJ – Project initiator, hardware, firmware development, testing and documentation
 - Jan Hegr, OK1TE – Developer and collaborator, software architecture, firmware development and radio support
 
-### Testing and Support
+### Testing and Feedback
 
-Special thanks to the radio amateurs who support the project with practical testing, accessibility feedback, radio-specific experience, and documentation:
+Special thanks to the radio amateurs who help the project with practical testing, accessibility feedback, radio-specific experience, and documentation:
 
 - Richard DO9RE
 - Stefan DK7STJ
