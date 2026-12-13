@@ -196,15 +196,16 @@ bool ft847QueryMode(const RadioProfile& sp, uint8_t& modeOut, uint32_t timeoutMs
   uint8_t modeByte = 0;
   if (!ft847QueryModeByte(modeByte, timeoutMs)) return false;
   // The profile's [modes] list the wide codes; a narrow filter reads as its mode.
-  return profileInternalModeForCode(sp, byteToUpperHex(ft847ModeBase(modeByte)), modeOut);
+  char code[3];
+  formatHexByte(ft847ModeBase(modeByte), code);
+  return profileInternalModeForCode(sp, code, modeOut);
 }
 
 bool ft847SetMode(const RadioProfile& sp, uint8_t mode) {
   if (!sp.caps.setMode) return false;
-  String code;
+  const char* code = profileModeCodeForInternal(sp, mode);
   uint8_t modeByte = 0;
-  if (!profileModeCodeForInternal(sp, mode, code)) return false;
-  if (!parseHexByteString(code, modeByte)) return false;
+  if (!code || !parseHexByte(code, modeByte)) return false;
   if (!ft847ModeBaseKnown(ft847ModeBase(modeByte))) return false;
   uint8_t frame[5];
   ft847BuildSetModeFrame(modeByte, frame);

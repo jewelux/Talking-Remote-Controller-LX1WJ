@@ -86,13 +86,31 @@ void speakAgc(AgcMode mode) {
   speakToken(agcModeName(mode));
 }
 
+const char* rxLevelName(RxLevel level) {
+  switch (level) {
+    case RxLevel::Nr: return "NRLEVEL";
+    case RxLevel::Nb: return "NBLEVEL";
+    case RxLevel::Monitor: return "MONLEVEL";
+  }
+  return "";
+}
+
+static const char* rxLevelLabel(RxLevel level) {
+  switch (level) {
+    case RxLevel::Nr: return "noisereduction";
+    case RxLevel::Nb: return "noiseblanker";
+    case RxLevel::Monitor: return "monitor";
+  }
+  return "";
+}
+
 String rxLevelText(RxLevel level, uint16_t value) {
-  return String(level == RxLevel::Nr ? "NRLEVEL " : "NBLEVEL ") + String((int)value);
+  return String(rxLevelName(level)) + " " + String((int)value);
 }
 
 void speakRxLevel(RxLevel level, uint16_t value) {
   if (!g_speechEnabled) return;
-  speakLabel(level == RxLevel::Nr ? "noisereduction" : "noiseblanker");
+  speakLabel(rxLevelLabel(level));
   speakDigitsAndPoint(String((int)value));
 }
 
@@ -194,6 +212,23 @@ void speakCtcss(uint16_t tenths) {
   speakDigitsAndPoint(toneTenthsLabel(tenths));
 }
 
+// 23 -> "023".
+static String dcsDigits(uint16_t code) {
+  char digits[8] = "";
+  snprintf(digits, sizeof(digits), "%03u", (unsigned)code);
+  return digits;
+}
+
+String dcsText(uint16_t code) {
+  return "DCS " + dcsDigits(code);
+}
+
+void speakDcs(uint16_t code) {
+  if (!g_speechEnabled) return;
+  speakLabel("dcs");
+  speakDigitsAndPoint(dcsDigits(code));
+}
+
 const char* rptShiftName(RptShift shift) {
   switch (shift) {
     case RptShift::Plus: return "PLUS";
@@ -213,12 +248,28 @@ void speakRptShift(RptShift shift) {
   speakToken(shift == RptShift::Plus ? "plus" : shift == RptShift::Minus ? "minus" : "off");
 }
 
-String autoNotchText(bool on) {
-  return on ? "ANOTCH ON" : "ANOTCH OFF";
+String autoNotchText(const AutoNotchState& state) {
+  if (!state.on) return "ANOTCH OFF";
+  if (state.level > 0) return String("ANOTCH ") + String((int)state.level);
+  return "ANOTCH ON";
 }
 
-void speakAutoNotch(bool on) {
-  speakTokenState("auto notch", on);
+void speakAutoNotch(const AutoNotchState& state) {
+  if (!g_speechEnabled) return;
+  if (state.level == 0) {
+    speakTokenState("auto notch", state.on);
+    return;
+  }
+  speakLabel("auto notch");
+  playDigit(state.level);
+}
+
+String autoBeatCancelText(bool on) {
+  return on ? "BEATCANCEL ON" : "BEATCANCEL OFF";
+}
+
+void speakAutoBeatCancel(bool on) {
+  speakTokenState("b c", on);
 }
 
 String attText(const AttState& state) {

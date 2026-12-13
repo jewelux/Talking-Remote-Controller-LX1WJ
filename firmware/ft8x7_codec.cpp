@@ -1,28 +1,19 @@
 #include "ft8x7_codec.h"
 
+#include "bcd_codec.h"
+
 uint64_t yaesuCatDecodeFreqHz(const uint8_t data[4]) {
-  uint64_t digits = 0;
-  for (int i = 0; i < 4; ++i) {
-    digits = digits * 100ULL + (uint64_t)(((data[i] >> 4) & 0x0F) * 10 + (data[i] & 0x0F));
-  }
-  return digits * 10ULL;
+  return bcdDecodeMsbFirst(data, 4) * 10ULL;
 }
 
 bool yaesuCatFreqFieldValid(const uint8_t data[4]) {
-  for (int i = 0; i < 4; ++i) {
-    if (((data[i] >> 4) & 0x0F) > 9 || (data[i] & 0x0F) > 9) return false;
-  }
+  if (!bcdBytesValid(data, 4)) return false;
   const uint64_t hz = yaesuCatDecodeFreqHz(data);
   return hz >= YAESU_CAT_MIN_FREQ_HZ && hz <= YAESU_CAT_MAX_FREQ_HZ;
 }
 
 void yaesuCatEncodeFreqHz(uint64_t hz, uint8_t out[4]) {
-  uint32_t units10 = (uint32_t)((hz / 10ULL) % 100000000ULL);
-  for (int i = 3; i >= 0; --i) {
-    const uint8_t pair = (uint8_t)(units10 % 100);
-    units10 /= 100;
-    out[i] = (uint8_t)(((pair / 10) << 4) | (pair % 10));
-  }
+  bcdEncodeMsbFirst(hz / 10ULL, out, 4);
 }
 
 void yaesuCatEncodeRepeaterOffsetHz(uint64_t hz, uint8_t out[4]) {
@@ -134,12 +125,7 @@ uint16_t yaesuDcsCodeStep(uint16_t dcsCode, int8_t dir) {
 }
 
 void yaesuEncodeToneData(uint16_t value, bool separateTxRx, uint8_t data[4]) {
-  const uint8_t d1 = (uint8_t)(value % 10); value /= 10;
-  const uint8_t d10 = (uint8_t)(value % 10); value /= 10;
-  const uint8_t d100 = (uint8_t)(value % 10); value /= 10;
-  const uint8_t d1000 = (uint8_t)(value % 10);
-  data[0] = (uint8_t)((d1000 << 4) | d100);
-  data[1] = (uint8_t)((d10 << 4) | d1);
+  bcdEncodeMsbFirst(value, data, 2);
   data[2] = separateTxRx ? data[0] : 0x00;
   data[3] = separateTxRx ? data[1] : 0x00;
 }

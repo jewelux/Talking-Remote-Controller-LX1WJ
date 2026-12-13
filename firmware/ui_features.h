@@ -26,6 +26,8 @@ const char* agcModeName(AgcMode mode);
 String agcText(AgcMode mode);
 void speakAgc(AgcMode mode);
 
+// The console command of the level: "NRLEVEL", "NBLEVEL" or "MONLEVEL".
+const char* rxLevelName(RxLevel level);
 // "NRLEVEL 8", "NBLEVEL 5": a level in the radio's own steps; "noise reduction 8".
 String rxLevelText(RxLevel level, uint16_t value);
 void speakRxLevel(RxLevel level, uint16_t value);
@@ -33,6 +35,9 @@ void speakRxLevel(RxLevel level, uint16_t value);
 // "CTCSS 88.5 Hz"; "c t c s s 88.5".
 String ctcssText(uint16_t tenths);
 void speakCtcss(uint16_t tenths);
+// "DCS 023"; "d c s 0 2 3".
+String dcsText(uint16_t code);
+void speakDcs(uint16_t code);
 // "RPT PLUS", "RPT MINUS", "RPT SIMPLEX"; "repeater plus", "repeater off" (as Bank 6).
 const char* rptShiftName(RptShift shift);
 String rptShiftText(RptShift shift);
@@ -54,9 +59,13 @@ const char* rxFilterSwitchName(RxFilterSwitch sw);
 String rxFilterSwitchText(RxFilterSwitch sw, bool on);
 void speakRxFilterSwitch(RxFilterSwitch sw, bool on);
 
-// "ANOTCH ON"; "auto notch on".
-String autoNotchText(bool on);
-void speakAutoNotch(bool on);
+// "ANOTCH ON", "ANOTCH OFF"; "ANOTCH 1", "ANOTCH 2" on the TS-480; "auto notch on", "auto notch 1".
+String autoNotchText(const AutoNotchState& state);
+void speakAutoNotch(const AutoNotchState& state);
+
+// "BEATCANCEL ON"; "b c on", the letters on the TS-2000's key.
+String autoBeatCancelText(bool on);
+void speakAutoBeatCancel(bool on);
 
 // "ATT OFF", "ATT ON", or with its dB: "ATT 12 DB"; "attenuator 12".
 String attText(const AttState& state);

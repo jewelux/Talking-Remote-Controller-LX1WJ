@@ -4,9 +4,12 @@
 //
 // To add a radio: copy the entry of the closest radio in kProfiles, give it a
 // free slot, and change what differs. The checks at the end of this file stop
-// the build on a duplicate slot or a default baud the radio does not offer.
+// the build on a duplicate slot, a default baud the radio does not offer or a
+// reserved CI-V address.
 
 #include "radio_profile_table.h"
+
+#include "civ_frame.h"
 
 namespace {
 
@@ -24,6 +27,13 @@ constexpr RadioCapabilities kCivFreqModeCaps = {
 constexpr RadioCapabilities kIc706Caps = {
     .getFreq = true, .setFreq = true, .getMode = true, .setMode = true,
     .getSmeter = true,
+};
+
+// The IC-706's S-meter (15 02): Hamlib's IC706IIG_STR_CAL, read off an IC-706MkIIG's own meter by
+// W8WWV. The original and the MKII are assumed to have the same; not yet checked on a radio.
+constexpr MeterCalPoint kIc706SMeter[] = {
+    {45, -60},  {46, -54},  {54, -48}, {64, -42},  {76, -36},  {84, -30},  {94, -24},  {104, -18}, {113, -12},
+    {123, -6},  {133, 0},   {144, 10}, {156, 20},  {170, 30},  {181, 40},  {192, 50},  {204, 60},
 };
 
 // The IC-7300: everything HamTRC can do over CI-V, checked against its CI-V command table.
@@ -45,7 +55,8 @@ constexpr RadioCapabilities kIc7300Caps = {
     .getSplit = true, .setSplit = true, .getRit = true, .setRit = true,
     .getBandStack = true, .getAgc = true, .setAgc = true,
     .getAtt = true, .setAtt = true, .getPreamp = true, .setPreamp = true, .getRfGain = true, .setRfGain = true,
-    .getBreakIn = true, .setBreakIn = true, .getCwPitch = true, .setCwPitch = true,
+    .getBreakIn = true, .setBreakIn = true,
+    .getCwSpeed = true, .setCwSpeed = true, .getCwPitch = true, .setCwPitch = true,
     .getProc = true, .setProc = true, .getMicGain = true, .setMicGain = true,
     .getVox = true, .setVox = true, .getRxWidth = true, .setRxWidth = true,
 };
@@ -76,6 +87,51 @@ constexpr RadioCapabilities kIc7760Caps = [] {
   caps.setTransceive = false;
   return caps;
 }();
+
+// The IC-7100: as the IC-7300, checked against the CI-V command table of its Advanced
+// Instructions (chapter 20). Its table has no 21 (RIT), no 25 and 26 (VFO frequency and mode
+// without selecting), and no 1C 03 (TX frequency), so RIT, the VFO reads and TXFREQ are off. The
+// band stacking register (1A 01) is in the table, but in the IC-7100's own band codes (2 m and
+// 70 cm too): off until checked on a radio. 1C 01 drives an external tuner (AH-4). It has the
+// repeater shift (0F 10..12) on 144 and 430 MHz, as the IC-705.
+constexpr RadioCapabilities kIc7100Caps = [] {
+  RadioCapabilities caps = kIc7300Caps;
+  caps.getTxFreq = false;
+  caps.getRit = false;
+  caps.setRit = false;
+  caps.getVfo = false;
+  caps.setVfo = false;
+  caps.getVfoMode = false;
+  caps.setVfoMode = false;
+  caps.getBandStack = false;
+  caps.getRptShift = true;
+  caps.setRptShift = true;
+  return caps;
+}();
+
+// 16 02 00..02 (P.AMP1, P.AMP2 on HF and 50 MHz; 144 and 430 MHz have one preamp, 01) and
+// 11 00/12: the IC-7100's attenuator is 12 dB (its CI-V table; Hamlib has 20, which the radio's
+// table does not list). 1A 03 00..49 and 14 02 0000..0255 as on the IC-7300.
+constexpr SettingEncodings kIc7100Settings = {.preampLevels = 2, .attLevels = 1, .attDb = {12},
+                                              .rfGain = RfGainEncoding::Civ,
+                                              .rxFilter = RxFilterEncoding::Icom};
+
+// The IC-7110: its CI-V reference guide (Dec. 2026) has every IC-7300 command, with 21 (RIT),
+// 25 and 26 for the main band, and 1C 03. 1C 01 drives its tuner. It has the repeater shift
+// (0F 10..12), as the IC-705. The band stacking register (1A 01) uses its own band codes (WFM, Air,
+// 144 and 430 too): off until checked on a radio.
+constexpr RadioCapabilities kIc7110Caps = [] {
+  RadioCapabilities caps = kIc705Caps;
+  caps.getBandStack = false;
+  return caps;
+}();
+
+// 16 02 00..02 (on 144 and 430 MHz only 01), and 11 00/20: 20 dB on HF, 50 and 70 MHz. Its guide
+// has 11 10 for 10 dB on 144 and 430 MHz, which HamTRC does not step to yet: there ATT says
+// "error". 1A 03 and 14 02 as on the IC-7300.
+constexpr SettingEncodings kIc7110Settings = {.preampLevels = 2, .attLevels = 1, .attDb = {20},
+                                              .rfGain = RfGainEncoding::Civ,
+                                              .rxFilter = RxFilterEncoding::Icom};
 
 // 16 02 00..02, and 11 in dB: Icom's guide has 3..45 in 3 dB steps, Hamlib 6, 12 and 18, so those
 // three are set; a read of any other step is reported as it is. 14 02 the RF gain as on the IC-7300;
@@ -199,16 +255,27 @@ constexpr MeterCalPoint kKx2Swr[] = {{10, 100}, {999, 9990}};
 // Menu 56 offers 4800 to 115200; 9600 is the factory default.
 constexpr uint32_t kTs480Bauds[] = {4800, 9600, 19200, 38400, 57600, 115200};
 
-// PR, PL, MG, VX, VG and VD as in the TS-480 PC command reference and Hamlib kenwood.c.
+// PR, PL, MG, VX, VG and VD as in the TS-480 PC command reference and Hamlib kenwood.c. TO, TN,
+// CT and CN, the tone and CTCSS, in its PC command reference, FM only (instruction manual); Hamlib
+// has none for the TS-480. No OS: the reference has no repeater shift. Untested: no tester with a
+// TS-480 yet.
 constexpr RadioCapabilities kTs480Caps = {
     .getFreq = true, .setFreq = true, .getMode = true, .setMode = true,
     .getSmeter = true, .getRfPower = true, .setRfPower = true, .getSwr = true,
-    .getNr = true, .setNr = true, .getNb = true, .setNb = true,
+    .getRxTx = true, .getTxFreq = true,
+    .getNr = true, .setNr = true, .getNrLevel = true, .setNrLevel = true,
+    .getNb = true, .setNb = true, .getNbLevel = true, .setNbLevel = true,
+    .getAutoNotch = true, .setAutoNotch = true,
+    .getTone = true, .setTone = true, .getCtcss = true, .setCtcss = true,
+    .getDialLock = true, .setDialLock = true,
+    .getMonitor = true, .setMonitor = true, .getMonitorLevel = true, .setMonitorLevel = true,
+    .getTuner = true, .setTuner = true, .startTune = true,
+    .getVfo = true, .setVfo = true, .getSplit = true, .setSplit = true, .getRit = true, .setRit = true,
     .getAgc = true, .setAgc = true,
     .getAtt = true, .setAtt = true, .getPreamp = true, .setPreamp = true, .getRfGain = true, .setRfGain = true,
     .getCwSpeed = true, .setCwSpeed = true, .getCwDelay = true, .setCwDelay = true,
     .getProc = true, .setProc = true, .getMicGain = true, .setMicGain = true,
-    .getVox = true, .setVox = true, .getRxCut = true, .setRxCut = true,
+    .getVox = true, .setVox = true, .getRxWidth = true, .setRxWidth = true, .getRxCut = true, .setRxCut = true,
 };
 
 // VD 0..3000 ms in 150 ms steps, VG 0..9, GT 000 off, 001 fast, 002 slow, PA0/PA1 and
@@ -217,7 +284,8 @@ constexpr RadioCapabilities kTs480Caps = {
 // which is not offered); Hamlib and flrig agree. KS 10..60 WPM, SD 0..1000 ms in 50 ms steps, 0
 // full break-in (the reference; Hamlib agrees). No pitch: the sources disagree on its scale. SL and
 // SH the slope tune cuts in SSB, FM and AM (the reference and Hamlib; Hamlib has RTTY too, the
-// reference not), as they are with menu 45 (the data filter) off. No IS: the reference gives no
+// reference not), as they are with menu 45 (the data filter) off. FW the width in CW and FSK (the
+// reference, Hamlib and flrig). No IS: the reference gives no
 // unit, Hamlib has none. RGnnn the RF gain, 000..100 (the reference, Hamlib ts480.c and flrig; Hamlib's
 // generic kenwood.c 0..255 is not used for the TS-480).
 constexpr SettingEncodings kTs480Settings = {
@@ -227,18 +295,29 @@ constexpr SettingEncodings kTs480Settings = {
     .rfPowerMinWatts = 5,
     .cwSpeedMinWpm = 10, .cwSpeedMaxWpm = 60, .cwDelay = VoxDelayEncoding::Ms4, .cwDelayMinMs = 0,
     .cwDelayMaxMs = 1000, .cwDelayStepMs = 50, .rxFilter = RxFilterEncoding::KenwoodTs480,
+    .kenwoodTone = KenwoodToneTable::Ts480,
 };
 
+// The VFO choice, split, RIT and the monitor are in protocol_ops_kenwood.cpp. AC is the tuner in the
+// receive path, in the transmit path and the start of a tune; LK the frequency and the tuning control
+// lock. Both as Hamlib sends them. BC is the beat canceller, its auto notch: 0 off, 1 BC1, 2 BC2 (the
+// reference and Hamlib).
 constexpr AsciiCommandSet kTs480Commands = {
     .freqGet = "FA;", .freqSetFormat = "FA%011llu;",
     .modeGet = "MD;", .modeSetFormat = "MD%s;",
+    .vfoAGet = "FA;", .vfoASetFormat = "FA%011llu;",
+    .vfoBGet = "FB;", .vfoBSetFormat = "FB%011llu;",
+    .ifGet = "IF;", .idGet = "ID;",
     .smeterGet = "SM0;", .swrGet = "RM;",
     .nrGet = "NR;", .nrOnCmd = "NR1;", .nrOffCmd = "NR0;",
     .nbGet = "NB;", .nbOnCmd = "NB1;", .nbOffCmd = "NB0;",
+    .tunerGet = "AC;", .tunerOnCmd = "AC110;", .tunerOffCmd = "AC100;", .tuneStartCmd = "AC111;",
+    .autoNotchGet = "BC;", .autoNotchOnCmd = "BC1;", .autoNotchOn2Cmd = "BC2;", .autoNotchOffCmd = "BC0;",
+    .lockGet = "LK;", .lockOnCmd = "LK11;", .lockOffCmd = "LK00;",
     .freqReplyPrefix = "FA", .modeReplyPrefix = "MD", .ifReplyPrefix = "IF",
     .idReplyPrefix = "ID", .omReplyPrefix = "OM", .smeterReplyPrefix = "SM0",
     .swrReplyPrefix = "RM1", .nrReplyPrefix = "NR",
-    .nbReplyPrefix = "NB",
+    .nbReplyPrefix = "NB", .tunerReplyPrefix = "AC", .autoNotchReplyPrefix = "BC", .lockReplyPrefix = "LK",
 };
 
 // 9 is FSK-R and 8 is no mode (Hamlib kenwood_mode_table, flrig TS480SAT). There is no DIGI.
@@ -295,6 +374,63 @@ constexpr ModeCodes kQmxModes = {
 // Not a radio: no caps, so nothing polls its shell or sends it CAT. The keypad and the console
 // reach it through nanovna_client.*. Its virtual COM port ignores the baud.
 constexpr uint32_t kNanoVnaBauds[] = {115200};
+// The TS-2000 speaks the TS-480's commands, with these differences (its PC control command
+// table and Hamlib ts2000.c): menu 56 offers 4800 to 57600, 9600 is the factory default. SM0
+// answers 0..30 on the main band (SM1 0..15 on the sub band is not read). RM selects one meter
+// and answers only the selected one. RG is 000..255. GT is the AGC time constant, 000 off and
+// 001..020, not the TS-480's fast and slow. NT is the auto notch, BC the auto (1) and the manual beat
+// cancel (2), the second its manual notch with its frequency in BP (protocol_ops_kenwood.cpp). SH has
+// its own high cuts (rx_filter_codec.h). NR0, NR1 and NR2 as the TS-480 (RadioModel::Ts2000). Tone
+// (TO, TN), CTCSS (CT, CN), DCS (DQ) and the repeater shift (OS) are in protocol_ops_ascii.cpp, the
+// DCS code (QC) in protocol_ops_kenwood.cpp.
+constexpr uint32_t kTs2000Bauds[] = {4800, 9600, 19200, 38400, 57600};
+
+constexpr RadioCapabilities kTs2000Caps = [] {
+  RadioCapabilities caps = kTs480Caps;
+  caps.getDcs = true;
+  caps.setDcs = true;
+  caps.getRptShift = true;
+  caps.setRptShift = true;
+  caps.getNotch = true;
+  caps.setNotch = true;
+  caps.getNotchFreq = true;
+  caps.setNotchFreq = true;
+  caps.getAutoBeatCancel = true;
+  caps.setAutoBeatCancel = true;
+  return caps;
+}();
+
+// As the TS-480: VD, VG, PA0/PA1, RA00/RA01, PC 5..100 W (AM 25), KS 10..60, SD 0..1000 ms.
+// RG 000..255 (the command table; Hamlib ts2000_set_level scales by 255).
+constexpr SettingEncodings kTs2000Settings = [] {
+  SettingEncodings settings = kTs480Settings;
+  settings.agc = AgcEncoding::KenwoodGtTime;
+  settings.rfGain = RfGainEncoding::KenwoodRg255;
+  settings.rxFilter = RxFilterEncoding::KenwoodTs2000;
+  settings.kenwoodTone = KenwoodToneTable::Ts2000;
+  return settings;
+}();
+
+// RM1; selects the SWR meter, then RM; reads it: the TS-2000 answers RM with the selected meter
+// only (Hamlib ts2000_read_meter). Selecting it also switches the radio's own meter to SWR.
+constexpr AsciiCommandSet kTs2000Commands = [] {
+  AsciiCommandSet cmds = kTs480Commands;
+  cmds.swrGet = "RM1;RM;";
+  cmds.autoNotchGet = "NT;";
+  cmds.autoNotchOnCmd = "NT1;";
+  cmds.autoNotchOn2Cmd = "";
+  cmds.autoNotchOffCmd = "NT0;";
+  cmds.autoNotchReplyPrefix = "NT";
+  return cmds;
+}();
+
+// SM0 0..30: Hamlib's TS2000_STR_CAL, S9 at 15 and S9+60 dB at 30.
+constexpr MeterCalPoint kTs2000SMeter[] = {
+    {0, -54}, {3, -48}, {6, -36}, {9, -24}, {12, -12}, {15, 0}, {20, 20}, {25, 40}, {30, 60},
+};
+
+// RM1 0..20: Hamlib's TS2000_SWR_CAL, the same points as the TS-480.
+constexpr MeterCalPoint kTs2000Swr[] = {{0, 100}, {4, 150}, {8, 200}, {12, 300}, {20, 1000}};
 
 // --- Yaesu FT-817, FT-818, FT-857, FT-897 (5-byte CAT) -----------------------
 
@@ -363,6 +499,7 @@ constexpr RadioCapabilities kFtdx10Caps = {
     .getNotch = true, .setNotch = true, .getAutoNotch = true, .setAutoNotch = true,
     .getTone = true, .setTone = true, .getCtcss = true, .setCtcss = true, .getRptShift = true, .setRptShift = true,
     .getDialLock = true, .setDialLock = true,
+    .getMonitor = true, .setMonitor = true, .getMonitorLevel = true, .setMonitorLevel = true,
     .getTuner = true, .setTuner = true, .startTune = true,
     .getVfo = true, .setVfo = true, .getVfoMode = true, .setVfoMode = true,
     .getSplit = true, .setSplit = true, .getAgc = true, .setAgc = true,
@@ -380,7 +517,6 @@ constexpr RadioCapabilities kFtdx10Caps = {
 
 constexpr RadioCapabilities kFtdx101Caps = [] {
   RadioCapabilities caps = kFtdx10Caps;
-  caps.getRxTx = false;
   caps.getTxFreq = false;
   caps.getVfoMode = false;
   caps.setVfoMode = false;
@@ -429,9 +565,12 @@ constexpr SettingEncodings kFtdx101Settings = [] {
 constexpr RadioCapabilities kFt891Caps = {
     .getFreq = true, .setFreq = true, .getMode = true, .setMode = true,
     .getSmeter = true, .getPower = true, .getRfPower = true, .setRfPower = true, .getSwr = true,
-    .getAlc = true, .getNrLevel = true, .setNrLevel = true, .getNbLevel = true, .setNbLevel = true,
+    .getAlc = true, .getRxTx = true,
+    .getNr = true, .setNr = true, .getNrLevel = true, .setNrLevel = true,
+    .getNb = true, .setNb = true, .getNbLevel = true, .setNbLevel = true,
     .getNotch = true, .setNotch = true, .getAutoNotch = true, .setAutoNotch = true, .getTone = true, .setTone = true, .getCtcss = true, .setCtcss = true,
     .getRptShift = true, .setRptShift = true, .getDialLock = true, .setDialLock = true,
+    .getMonitor = true, .setMonitor = true, .getMonitorLevel = true, .setMonitorLevel = true,
     .getTuner = true, .setTuner = true, .startTune = true,
     .getVfo = true, .setVfo = true,
     .getSplit = true, .setSplit = true, .getAgc = true, .setAgc = true,
@@ -476,13 +615,15 @@ constexpr AsciiCommandSet kFtdx10Commands = {
     .vfoGet = "VS;", .vfoACmd = "VS0;", .vfoBCmd = "VS1;", .vfoSwapCmd = "SV;",
     // BP P1 P2 P3P3P3, three digits (the CAT manuals, Hamlib "BP00%03d", flrig).
     .notchGet = "BP00;", .notchOnCmd = "BP00001;", .notchOffCmd = "BP00000;",
+    // BC0 is the main band on the FTDX101 (the CAT manuals, Hamlib newcat).
+    .autoNotchGet = "BC0;", .autoNotchOnCmd = "BC01;", .autoNotchOffCmd = "BC00;",
     .lockGet = "LK;", .lockOnCmd = "LK1;", .lockOffCmd = "LK0;",
     .freqReplyPrefix = "FA", .modeReplyPrefix = "MD0", .ifReplyPrefix = "IF",
     .idReplyPrefix = "ID", .omReplyPrefix = "OM", .smeterReplyPrefix = "SM0",
     .powerReplyPrefix = "RM5", .swrReplyPrefix = "RM6", .nrReplyPrefix = "NR0",
     .nbReplyPrefix = "NB0",
     .powerStateReplyPrefix = "PS", .tunerReplyPrefix = "AC", .splitReplyPrefix = "ST",
-    .vfoReplyPrefix = "VS", .notchReplyPrefix = "BP00", .lockReplyPrefix = "LK",
+    .vfoReplyPrefix = "VS", .notchReplyPrefix = "BP00", .autoNotchReplyPrefix = "BC0", .lockReplyPrefix = "LK",
 };
 
 constexpr AsciiCommandSet kFtdx101Commands = [] {
@@ -501,16 +642,20 @@ constexpr AsciiCommandSet kFt891Commands = {
     .vfoAGet = "FA;", .vfoASetFormat = "FA%09llu;",
     .vfoBGet = "FB;", .vfoBSetFormat = "FB%09llu;",
     .smeterGet = "SM0;", .powerGet = "RM5;", .swrGet = "RM6;",
+    .nrGet = "NR0;", .nrOnCmd = "NR01;", .nrOffCmd = "NR00;",
+    .nbGet = "NB0;", .nbOnCmd = "NB01;", .nbOffCmd = "NB00;",
     .tunerGet = "AC;", .tunerOnCmd = "AC001;", .tunerOffCmd = "AC000;", .tuneStartCmd = "AC002;",
     .splitGet = "ST;", .splitOnCmd = "ST1;", .splitOffCmd = "ST0;",
     .vfoGet = "VS;", .vfoACmd = "VS0;", .vfoBCmd = "VS1;", .vfoSwapCmd = "SV;",
     .notchGet = "BP00;", .notchOnCmd = "BP00001;", .notchOffCmd = "BP00000;",
+    .autoNotchGet = "BC0;", .autoNotchOnCmd = "BC01;", .autoNotchOffCmd = "BC00;",
     .lockGet = "LK;", .lockOnCmd = "LK1;", .lockOffCmd = "LK0;",
     .freqReplyPrefix = "FA", .modeReplyPrefix = "MD0", .ifReplyPrefix = "IF",
     .idReplyPrefix = "ID", .omReplyPrefix = "OM", .smeterReplyPrefix = "SM0",
-    .powerReplyPrefix = "RM5", .swrReplyPrefix = "RM6", .tunerReplyPrefix = "AC",
+    .powerReplyPrefix = "RM5", .swrReplyPrefix = "RM6", .nrReplyPrefix = "NR0",
+    .nbReplyPrefix = "NB0", .tunerReplyPrefix = "AC",
     .splitReplyPrefix = "ST", .vfoReplyPrefix = "VS", .notchReplyPrefix = "BP00",
-    .lockReplyPrefix = "LK",
+    .autoNotchReplyPrefix = "BC0", .lockReplyPrefix = "LK",
 };
 
 constexpr ModeCodes kYaesuAsciiModes = {
@@ -553,10 +698,11 @@ constexpr MeterCalPoint kFt891Swr[] = {{12, 100}, {39, 135}, {65, 150}, {89, 200
 // --- The profiles, in slot order ---------------------------------------------
 //
 // Free slots, and what they are kept for:
-//   19-20   Kenwood and Elecraft (TS-590, K3/K3S)
-//   25-30   Xiegu and other compact radios (G90, X6200), experimental and protocol test profiles
-// (24 is the IC-7300 on its own USB port, next to the IC-705 on USB in 23.)
-//   31-39   other test equipment
+//   20      Kenwood and Elecraft (TS-590, K3/K3S; 19 is the TS-2000)
+//   21-24   USB host: QMX (21), Xiegu X6100 (22), IC-705 USB (23), IC-7300 USB (24)
+//   26, 28  Icom: IC-7100 USB, IC-7110 USB (25 IC-7100 CI-V, 27 IC-7110 CI-V)
+//   29-39   Xiegu and other compact radios (G90, X6200), protocol test profiles, other test equipment
+// (70 is the NanoVNA, a USB host device with no radio function.)
 
 constexpr RadioProfile kProfiles[] = {
     {.slot = 1, .name = "Icom IC-7300", .vendor = VoiceVendor::Icom, .voiceDigits = "7300",
@@ -566,7 +712,7 @@ constexpr RadioProfile kProfiles[] = {
     {.slot = 2, .name = "Icom 706", .vendor = VoiceVendor::Icom, .voiceDigits = "706",
      .protocol = PROTO_CIV,
      .link = {.port = RadioPort::CivJack, .baud = 9600, .bauds = kCivBauds, .civAddr = 0x58},
-     .caps = kIc706Caps},
+     .caps = kIc706Caps, .smeterScale = kIc706SMeter},
     {.slot = 3, .name = "Icom 7300 rs232", .vendor = VoiceVendor::Icom, .voiceDigits = "7300232",
      .model = RadioModel::Ic7300, .protocol = PROTO_CIV,
      .link = {.port = RadioPort::Rs232, .baud = 9600, .bauds = kCivBauds, .civAddr = 0x94},
@@ -574,7 +720,7 @@ constexpr RadioProfile kProfiles[] = {
     {.slot = 4, .name = "Icom 706 rs232", .vendor = VoiceVendor::Icom, .voiceDigits = "706232",
      .protocol = PROTO_CIV,
      .link = {.port = RadioPort::Rs232, .baud = 9600, .bauds = kCivBauds, .civAddr = 0x58},
-     .caps = kIc706Caps},
+     .caps = kIc706Caps, .smeterScale = kIc706SMeter},
     {.slot = 5, .name = "Xiegu 106", .vendor = VoiceVendor::Xiegu, .voiceDigits = "106",
      .protocol = PROTO_CIV,
      .link = {.port = RadioPort::CatTtl, .baud = 19200, .bauds = kCivBauds, .civAddr = 0x76},
@@ -643,6 +789,11 @@ constexpr RadioProfile kProfiles[] = {
      .link = {.port = RadioPort::CivJack, .baud = 19200, .bauds = kCivBauds, .civAddr = 0xB2},
      .caps = kIc7760Caps, .settings = kIc7760Settings, .rfPowerMaxWatts = 200,
      .swrScale = kIcomSwr},
+    {.slot = 19, .name = "Kenwood TS-2000", .vendor = VoiceVendor::Kenwood, .voiceDigits = "2000",
+     .model = RadioModel::Ts2000, .protocol = PROTO_KENWOOD_ASCII,
+     .link = {.port = RadioPort::Rs232, .baud = 9600, .bauds = kTs2000Bauds},
+     .caps = kTs2000Caps, .commands = &kTs2000Commands, .modes = &kTs480Modes, .settings = kTs2000Settings,
+     .smeterScale = kTs2000SMeter, .swrScale = kTs2000Swr},
     {.slot = 21, .name = "QRP Labs QMX", .vendor = VoiceVendor::QrpLabs, .voiceDigits = "qmx",
      .model = RadioModel::Qmx, .protocol = PROTO_KENWOOD_ASCII,
      .link = {.port = RadioPort::UsbHost, .baud = 9600, .bauds = kQmxBauds},
@@ -671,6 +822,18 @@ constexpr RadioProfile kProfiles[] = {
      .link = {.port = RadioPort::UsbHost, .baud = 19200, .bauds = kCivBauds, .civAddr = 0x94,
               .usbSerialIndex = 0, .usbDtr = false, .usbRts = false},
      .caps = kIc7300Caps, .settings = kIc7300Settings, .swrScale = kIcomSwr},
+    // The CI-V jack ([REMOTE], 3.5 mm). Address 88h, the radio's default; its CI-V baud rate is
+    // Auto by default, so it follows HamTRC.
+    {.slot = 25, .name = "Icom IC-7100", .vendor = VoiceVendor::Icom, .voiceDigits = "7100",
+     .model = RadioModel::Ic7100, .protocol = PROTO_CIV,
+     .link = {.port = RadioPort::CivJack, .baud = 9600, .bauds = kCivBauds, .civAddr = 0x88},
+     .caps = kIc7100Caps, .settings = kIc7100Settings, .swrScale = kIcomSwr},
+    // The [REMOTE] jack on the RF unit (3.5 mm mono). Address BAh, the radio's default; its CI-V
+    // baud rate is Auto by default.
+    {.slot = 27, .name = "Icom IC-7110", .vendor = VoiceVendor::Icom, .voiceDigits = "7110",
+     .model = RadioModel::Ic7110, .protocol = PROTO_CIV,
+     .link = {.port = RadioPort::CivJack, .baud = 9600, .bauds = kCivBauds, .civAddr = 0xBA},
+     .caps = kIc7110Caps, .settings = kIc7110Settings, .swrScale = kIcomSwr},
     {.slot = 70, .name = "NanoVNA", .vendor = VoiceVendor::NanoVna, .protocol = PROTO_NANOVNA,
      .link = {.port = RadioPort::UsbHost, .baud = 115200, .bauds = kNanoVnaBauds}},
 };
@@ -694,9 +857,9 @@ constexpr bool defaultBaudsAreOffered() {
   return true;
 }
 
-constexpr bool civRadiosHaveAnAddress() {
+constexpr bool civRadiosHaveARadioAddress() {
   for (const RadioProfile& p : kProfiles) {
-    if (p.protocol == PROTO_CIV && p.link.civAddr == 0) return false;
+    if (p.protocol == PROTO_CIV && !civIsRadioAddress(p.link.civAddr)) return false;
   }
   return true;
 }
@@ -747,10 +910,19 @@ constexpr bool rfGainCapsHaveAnEncoding() {
   return true;
 }
 
+// A Kenwood's CTCSS tone is sent as its number in TN and CN, which only its table knows.
+constexpr bool kenwoodCtcssCapsHaveATable() {
+  for (const RadioProfile& p : kProfiles) {
+    const bool ctcss = p.caps.getCtcss || p.caps.setCtcss;
+    if (p.protocol == PROTO_KENWOOD_ASCII && ctcss && p.settings.kenwoodTone == KenwoodToneTable::None) return false;
+  }
+  return true;
+}
+
 static_assert(kProfileCount > 0, "no profiles");
 static_assert(slotsAscendAndAreUnique(), "kProfiles: slots must be unique, above 0 and in ascending order");
 static_assert(defaultBaudsAreOffered(), "kProfiles: a default baud is missing from that radio's bauds");
-static_assert(civRadiosHaveAnAddress(), "kProfiles: a CI-V radio has no CI-V address");
+static_assert(civRadiosHaveARadioAddress(), "kProfiles: a CI-V radio's address is missing or reserved");
 static_assert(asciiRadiosHaveFreqAndModeCommands(), "kProfiles: an ASCII radio lacks freq or mode commands");
 // civModes is read on CI-V only; a mask without LSB and USB would leave mode select empty.
 constexpr bool civModesOnCivOnly() {
@@ -776,6 +948,7 @@ static_assert(civModesOnCivOnly(), "kProfiles: civModes is for CI-V radios, and 
 static_assert(usbSettingsOnUsbOnly(), "kProfiles: usbSerialIndex is for USB host radios");
 static_assert(meterScalesAscend(), "kProfiles: a meter scale is not in ascending order");
 static_assert(swrRadiosHaveAScale(), "kProfiles: a radio with getSwr has no swrScale");
+static_assert(kenwoodCtcssCapsHaveATable(), "kProfiles: a Kenwood with CTCSS caps has no kenwoodTone table");
 static_assert(rfGainCapsHaveAnEncoding(), "kProfiles: an RF gain cap without an encoding for its protocol");
 
 }  // namespace
@@ -815,7 +988,10 @@ const char* radioModelName(RadioModel model) {
     case RadioModel::Ic7300: return "IC-7300";
     case RadioModel::Ic705: return "IC-705";
     case RadioModel::Ic7760: return "IC-7760";
+    case RadioModel::Ic7100: return "IC-7100";
+    case RadioModel::Ic7110: return "IC-7110";
     case RadioModel::Ts480: return "TS-480";
+    case RadioModel::Ts2000: return "TS-2000";
     case RadioModel::Ft817: return "FT-817";
     case RadioModel::Ft818: return "FT-818";
     case RadioModel::Ft857: return "FT-857/897";

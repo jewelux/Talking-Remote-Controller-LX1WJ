@@ -1,8 +1,16 @@
 #include "cat_setting_codec.h"
 
+#include "bcd_codec.h"
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+// The TS-2000 AGC time constants HamTRC sets, as Hamlib; a constant between two reads as the
+// slower one.
+static constexpr int kGtTimeFast = 5;
+static constexpr int kGtTimeMid = 10;
+static constexpr int kGtTimeSlow = 20;
 
 uint8_t levelScaleToPercent(LevelScale scale, uint16_t raw) {
   if (raw <= scale.rawMin || scale.rawMax <= scale.rawMin) return 0;
@@ -168,6 +176,7 @@ const char* asciiAgcReadCommand(AgcEncoding encoding) {
   switch (encoding) {
     case AgcEncoding::YaesuGt0: return "GT0;";
     case AgcEncoding::KenwoodGt:
+    case AgcEncoding::KenwoodGtTime:
     case AgcEncoding::ElecraftGt: return "GT;";
     case AgcEncoding::None:
     case AgcEncoding::CivWithOff: break;
@@ -189,6 +198,13 @@ bool asciiAgcDecode(AgcEncoding encoding, const char* digits, AgcMode& out) {
     case AgcEncoding::KenwoodGt:
       if (!exactDigits(digits, 3, value) || value > 2) return false;
       out = value == 0 ? AgcMode::Off : value == 1 ? AgcMode::Fast : AgcMode::Slow;
+      return true;
+    case AgcEncoding::KenwoodGtTime:
+      if (!exactDigits(digits, 3, value) || value > kGtTimeSlow) return false;
+      out = value == 0             ? AgcMode::Off
+            : value <= kGtTimeFast ? AgcMode::Fast
+            : value <= kGtTimeMid  ? AgcMode::Mid
+                                   : AgcMode::Slow;
       return true;
     case AgcEncoding::ElecraftGt:
       if (!exactDigits(digits, 3, value) || (value != 2 && value != 4)) return false;
@@ -217,6 +233,12 @@ bool asciiAgcEncode(AgcEncoding encoding, AgcMode mode, char* out, size_t size) 
       else if (mode == AgcMode::Fast) code = 1;
       else if (mode == AgcMode::Slow) code = 2;
       break;
+    case AgcEncoding::KenwoodGtTime:
+      if (mode == AgcMode::Off) code = 0;
+      else if (mode == AgcMode::Fast) code = kGtTimeFast;
+      else if (mode == AgcMode::Mid) code = kGtTimeMid;
+      else if (mode == AgcMode::Slow) code = kGtTimeSlow;
+      break;
     case AgcEncoding::ElecraftGt:
       if (mode == AgcMode::Fast) code = 2;
       else if (mode == AgcMode::Slow) code = 4;
@@ -234,16 +256,13 @@ bool civPreampDecode(uint8_t raw, uint8_t levels, uint8_t& levelOut) {
 }
 
 bool civAttDecode(uint8_t raw, uint8_t& dbOut) {
-  const uint8_t tens = raw >> 4;
-  const uint8_t ones = raw & 0x0F;
-  if (tens > 9 || ones > 9) return false;
-  dbOut = (uint8_t)(tens * 10 + ones);
+  if (!bcdByteValid(raw)) return false;
+  dbOut = bcdByteDecode(raw);
   return true;
 }
 
 uint8_t civAttEncode(uint8_t db) {
-  if (db > 99) db = 99;
-  return (uint8_t)(((db / 10) << 4) | (db % 10));
+  return bcdByteEncode(db > 99 ? 99 : db);
 }
 
 const char* asciiPreampReadCommand(FrontEndEncoding encoding) {
@@ -265,7 +284,8 @@ const char* asciiAttReadCommand(FrontEndEncoding encoding) {
 }
 
 // What follows PA or RA: Yaesu "0n"; Kenwood width digits, which the TS-480 follows with width
-// zeros.
+// zeros and the TS-2000 with the sub receiver's setting (its PC control command table). Hamlib
+// too reads the first value only.
 static bool frontEndDecode(FrontEndEncoding encoding, size_t width, const char* digits, uint8_t max,
                            uint8_t& out) {
   int value = 0;
@@ -275,7 +295,7 @@ static bool frontEndDecode(FrontEndEncoding encoding, size_t width, const char* 
     const int scale = width == 1 ? 10 : 100;
     int both = 0;
     if (!exactDigits(digits, width, value)) {
-      if (!exactDigits(digits, width * 2, both) || both % scale != 0) return false;
+      if (!exactDigits(digits, width * 2, both)) return false;
       value = both / scale;
     }
   } else {
@@ -348,7 +368,8 @@ bool asciiRfPowerEncode(uint16_t watts, char* out, size_t size) {
 bool rfGainScaleFor(RfGainEncoding encoding, LevelScale& out) {
   switch (encoding) {
     case RfGainEncoding::Civ:
-    case RfGainEncoding::YaesuRg0: out = {0, 255}; return true;
+    case RfGainEncoding::YaesuRg0:
+    case RfGainEncoding::KenwoodRg255: out = {0, 255}; return true;
     case RfGainEncoding::YaesuRg0Ft891: out = {0, 30}; return true;
     case RfGainEncoding::KenwoodRg: out = {0, 100}; return true;
     case RfGainEncoding::ElecraftRg: out = {190, 250}; return true;
@@ -362,6 +383,7 @@ const char* rfGainReplyPrefix(RfGainEncoding encoding) {
     case RfGainEncoding::YaesuRg0:
     case RfGainEncoding::YaesuRg0Ft891: return "RG0";
     case RfGainEncoding::KenwoodRg:
+    case RfGainEncoding::KenwoodRg255:
     case RfGainEncoding::ElecraftRg: return "RG";
     case RfGainEncoding::Civ:
     case RfGainEncoding::None: break;
@@ -374,6 +396,7 @@ const char* rfGainReadCommand(RfGainEncoding encoding) {
     case RfGainEncoding::YaesuRg0:
     case RfGainEncoding::YaesuRg0Ft891: return "RG0;";
     case RfGainEncoding::KenwoodRg:
+    case RfGainEncoding::KenwoodRg255:
     case RfGainEncoding::ElecraftRg: return "RG;";
     case RfGainEncoding::Civ:
     case RfGainEncoding::None: break;
@@ -436,6 +459,19 @@ uint16_t civCwPitchHzToRaw(uint16_t hz) {
   if (hz < 300) hz = 300;
   if (hz > 900) hz = 900;
   return (uint16_t)(((hz - 300) * 255U + 300U) / 600U);
+}
+
+uint16_t civCwSpeedRawToWpm(uint16_t raw) {
+  if (raw > 255) raw = 255;
+  return (uint16_t)(kCivCwSpeedMinWpm + (raw + 5U) * (kCivCwSpeedMaxWpm - kCivCwSpeedMinWpm) / 255U);
+}
+
+uint16_t civCwSpeedWpmToRaw(uint16_t wpm) {
+  constexpr uint32_t kSpan = kCivCwSpeedMaxWpm - kCivCwSpeedMinWpm;
+  if (wpm < kCivCwSpeedMinWpm) wpm = kCivCwSpeedMinWpm;
+  if (wpm > kCivCwSpeedMaxWpm) wpm = kCivCwSpeedMaxWpm;
+  // Rounded up, so it never falls short of the speed.
+  return (uint16_t)(((wpm - kCivCwSpeedMinWpm) * 255U + kSpan - 1) / kSpan);
 }
 
 bool yaesuKpDecode(const char* digits, uint16_t& hzOut) {
@@ -502,26 +538,93 @@ uint8_t meterPercent(uint16_t raw, uint16_t fullScale) {
 
 void civToneEncode(uint16_t tenths, uint8_t out[3]) {
   if (tenths > 9999) tenths = 9999;
-  out[0] = 0x00;
-  out[1] = (uint8_t)(((tenths / 1000) << 4) | ((tenths / 100) % 10));
-  out[2] = (uint8_t)((((tenths / 10) % 10) << 4) | (tenths % 10));
+  bcdEncodeMsbFirst(tenths, out, 3);
 }
 
 bool civToneDecode(const uint8_t* bcd, uint16_t& tenthsOut) {
-  if (bcd[0] != 0x00) return false;
-  uint16_t value = 0;
-  for (int i = 1; i < 3; ++i) {
-    const uint8_t hi = bcd[i] >> 4;
-    const uint8_t lo = bcd[i] & 0x0F;
-    if (hi > 9 || lo > 9) return false;
-    value = (uint16_t)(value * 100 + hi * 10 + lo);
-  }
-  tenthsOut = value;
+  if (bcd[0] != 0x00 || !bcdBytesValid(bcd + 1, 2)) return false;
+  tenthsOut = (uint16_t)bcdDecodeMsbFirst(bcd + 1, 2);
   return true;
 }
 
-bool asciiLockDigitDecode(char digit, const char* offDigits, bool& onOut) {
-  if (digit < '0' || digit > '9') return false;
-  onOut = strchr(offDigits, digit) == nullptr;
+bool asciiLockDecode(const char* digits, const char* offDigits, bool& onOut) {
+  if (!digits || !digits[0] || digits[0] == ';') return false;
+  bool on = false;
+  for (const char* c = digits; *c && *c != ';'; ++c) {
+    if (*c < '0' || *c > '9') return false;
+    if (!strchr(offDigits, *c)) on = true;
+  }
+  onOut = on;
   return true;
+}
+
+namespace {
+
+// The TS-2000 PC control command table and Hamlib ts2000_ctcss_list: TN/CN 01..38.
+constexpr uint16_t kKenwoodTs2000Tenths[] = {
+    670,  719,  744,  770,  797,  825,  854,  885,  915,  948,  974,  1000, 1035,
+    1072, 1109, 1148, 1188, 1230, 1273, 1318, 1365, 1413, 1462, 1514, 1567, 1622,
+    1679, 1738, 1799, 1862, 1928, 2035, 2107, 2181, 2257, 2336, 2418, 2503,
+};
+
+// The TS-480 instruction manual's tone and CTCSS tables (TN 00..42, CN 00..41; its PC command
+// reference gives the ranges) and Hamlib kenwood42_ctcss_list: 00..41.
+constexpr uint16_t kKenwoodTs480Tenths[] = {
+    670,  693,  719,  744,  770,  797,  825,  854,  885,  915,  948,  974,  1000, 1035,
+    1072, 1109, 1148, 1188, 1230, 1273, 1318, 1365, 1413, 1462, 1514, 1567, 1622, 1679,
+    1738, 1799, 1862, 1928, 2035, 2065, 2107, 2181, 2257, 2291, 2336, 2418, 2503, 2541,
+};
+
+struct ToneTable {
+  const uint16_t* tenths = nullptr;
+  uint8_t count = 0;
+  uint8_t firstNumber = 0;
+};
+
+ToneTable toneTableOf(KenwoodToneTable table) {
+  switch (table) {
+    case KenwoodToneTable::Ts2000:
+      return {kKenwoodTs2000Tenths, (uint8_t)(sizeof(kKenwoodTs2000Tenths) / sizeof(kKenwoodTs2000Tenths[0])), 1};
+    case KenwoodToneTable::Ts480:
+      return {kKenwoodTs480Tenths, (uint8_t)(sizeof(kKenwoodTs480Tenths) / sizeof(kKenwoodTs480Tenths[0])), 0};
+    case KenwoodToneTable::None: break;
+  }
+  return {};
+}
+
+}  // namespace
+
+bool kenwoodCtcssToneNumber(KenwoodToneTable table, uint16_t tenths, uint8_t& numberOut) {
+  const ToneTable t = toneTableOf(table);
+  for (uint8_t i = 0; i < t.count; ++i) {
+    if (t.tenths[i] != tenths) continue;
+    numberOut = (uint8_t)(i + t.firstNumber);
+    return true;
+  }
+  return false;
+}
+
+bool kenwoodCtcssToneAt(KenwoodToneTable table, uint8_t number, uint16_t& tenthsOut) {
+  const ToneTable t = toneTableOf(table);
+  if (t.count == 0 || number < t.firstNumber || number - t.firstNumber >= t.count) return false;
+  tenthsOut = t.tenths[number - t.firstNumber];
+  return true;
+}
+
+uint16_t kenwoodCtcssToneStep(KenwoodToneTable table, uint16_t tenths, int8_t dir) {
+  const ToneTable t = toneTableOf(table);
+  if (t.count == 0) return tenths;
+  if (dir > 0) {
+    for (uint8_t i = 0; i < t.count; ++i) {
+      if (t.tenths[i] > tenths) return t.tenths[i];
+    }
+    return t.tenths[t.count - 1];
+  }
+  if (dir < 0) {
+    for (uint8_t i = t.count; i-- > 0;) {
+      if (t.tenths[i] < tenths) return t.tenths[i];
+    }
+    return t.tenths[0];
+  }
+  return tenths;
 }

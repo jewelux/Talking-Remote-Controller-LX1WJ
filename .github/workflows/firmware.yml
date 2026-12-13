@@ -25,6 +25,9 @@ env:
 jobs:
   host-tests:
     runs-on: ubuntu-latest
+    env:
+      # Builds the suites with AddressSanitizer (tests/common/host_tests.mk)
+      SANITIZE: address
     steps:
       - uses: actions/checkout@v7
 
@@ -57,6 +60,9 @@ jobs:
 
       - name: Audio unit tests
         run: make -C tests/audio
+
+      - name: Console command table unit tests
+        run: make -C tests/console_table
 
       - name: Spoken tokens have clips
         run: python3 firmware/voice_assets/check_voice_tokens.py
@@ -97,7 +103,7 @@ jobs:
             esac
           fi
           mkdir -p "build/$ino"
-          cp firmware/*.ino firmware/*.cpp firmware/*.h firmware/partitions.csv "build/$ino/"
+          cp firmware/*.ino firmware/*.cpp firmware/*.h firmware/*.inc firmware/partitions.csv "build/$ino/"
           echo "ino=$ino" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "slug=$slug" >> "$GITHUB_OUTPUT"
@@ -105,7 +111,7 @@ jobs:
           echo "Building $ino ($version)"
 
       - name: Compile
-        run: arduino-cli compile --fqbn "$FQBN" --export-binaries --output-dir out "build/${{ steps.meta.outputs.ino }}"
+        run: arduino-cli compile --fqbn "$FQBN" --warnings all --export-binaries --output-dir out "build/${{ steps.meta.outputs.ino }}"
 
       - name: Package factory image and manifest
         env:

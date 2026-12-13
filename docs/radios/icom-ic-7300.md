@@ -249,13 +249,14 @@ After `3`, `B`/`C` walk the CTCSS tones and set each at once. The repeater offse
 | Command family | Commands | Bank / keys |
 |---|---|---|
 | Tuner | `TUNER?`, `TUNER ON/OFF`, `TUNE` | Bank 7: `0` short / `0` long / `0` double click |
+| Keyer speed | `CWSPEED?`, `CWSPEED <6..48>` | Bank 7: `1` short / `1` long |
 | Break-in | `BK?`, `BK OFF / SEMI / FULL` | Bank 7: `2` short / `2` long (off, semi, full) |
 | CW pitch | `CWPITCH?`, `CWPITCH <300..900>` | Bank 7: `5` short / `5` long |
 | RF power | `RFPOWER?`, `RFPOWER <W>` | Bank 7: `8` short / `8` long |
 
-`A`, `B` and `C` act on the last of break-in, pitch and RF power touched: `B`/`C` walk the
-break-in and step the pitch by 10 Hz. The keyer, its speed, the sidetone, weight, key reverse and
-break-in delay say "not available".
+`A`, `B` and `C` act on the last of keyer speed, break-in, pitch and RF power touched: `B`/`C` step
+the speed by 1 WPM, walk the break-in and step the pitch by 10 Hz. The sidetone, weight, key
+reverse and break-in delay say "not available".
 
 ### Bank 8 - Transceive
 

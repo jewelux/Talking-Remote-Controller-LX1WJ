@@ -52,14 +52,23 @@ struct RadioCapabilities {
   bool setNotch = false;
   bool getNotchWidth = false;
   bool setNotchWidth = false;
-  bool getAutoNotch = false;  // Icom 16 41, Yaesu BC0 (not the manual notch above)
+  // Icom 16 41, the ASCII radios' commands->autoNotchGet (not the manual notch above).
+  bool getAutoNotch = false;
   bool setAutoNotch = false;
+  // The TS-2000's auto beat cancel (BC1), apart from its auto notch (NT). Its manual one (BC2) is
+  // getNotch.
+  bool getAutoBeatCancel = false;
+  bool setAutoBeatCancel = false;
   // CAT tone squelch (CTCSS encode, or encode and decode), its tone, and the repeater shift. The
   // FT-8x7 has its own (radio_features_tone.cpp, Bank 6) and leaves these off.
   bool getTone = false;
   bool setTone = false;
   bool getCtcss = false;
   bool setCtcss = false;
+  // The DCS code, and with set also DCS on (encode and decode): the TS-2000. The FT-891 reads a DCS
+  // that is on with getTone alone.
+  bool getDcs = false;
+  bool setDcs = false;
   bool getRptShift = false;
   bool setRptShift = false;
   // Tone decode only (RX only: the squelch waits for the tone, none is sent), on the FT-8x7 and
@@ -229,7 +238,10 @@ enum class RadioModel : uint8_t {
   Ic7300,  // CI-V menu addresses (VOX delay)
   Ic705,
   Ic7760,  // CI-V main/sub receiver selection
+  Ic7100,  // CI-V menu addresses (VOX delay, transceive)
+  Ic7110,  // CI-V menu addresses (VOX delay, transceive)
   Ts480,   // two-level NR
+  Ts2000,  // two-level NR, as the TS-480
   Ft817,   // FT-8x7 EEPROM map, VFO tracking and keypad layout
   Ft818,
   Ft857,   // FT-857 and FT-897
@@ -277,6 +289,11 @@ struct AsciiCommandSet {
   const char* notchGet = "";
   const char* notchOnCmd = "";
   const char* notchOffCmd = "";
+  const char* autoNotchGet = "";
+  const char* autoNotchOnCmd = "";
+  // The second auto notch, where the radio has two: autoNotchOnCmd is then the first.
+  const char* autoNotchOn2Cmd = "";
+  const char* autoNotchOffCmd = "";
   const char* lockGet = "";
   const char* lockOnCmd = "";
   const char* lockOffCmd = "";
@@ -298,6 +315,7 @@ struct AsciiCommandSet {
   const char* splitReplyPrefix = "";
   const char* vfoReplyPrefix = "";
   const char* notchReplyPrefix = "";
+  const char* autoNotchReplyPrefix = "";
   const char* lockReplyPrefix = "";
 };
 
@@ -359,7 +377,7 @@ struct SettingEncodings {
   uint8_t rfPowerMinWatts = 0;
   // An ASCII radio's CW: KS in WPM, cwSpeedMinWpm..cwSpeedMaxWpm (0 where none); KP the Yaesu
   // way, 00..75 = 300..1050 Hz; SD as cwDelay says, cwDelayMinMs..cwDelayMaxMs (YaesuSteps the
-  // VD table, Ms4 in cwDelayStepMs steps). CI-V uses 14 09 for the pitch.
+  // VD table, Ms4 in cwDelayStepMs steps). CI-V uses 14 0C for the speed and 14 09 for the pitch.
   uint8_t cwSpeedMinWpm = 0;
   uint8_t cwSpeedMaxWpm = 0;
   bool cwPitchKp = false;
@@ -369,6 +387,8 @@ struct SettingEncodings {
   uint16_t cwDelayStepMs = 0;
   // The receive filter commands (caps.getIfShift ... getRxCut).
   RxFilterEncoding rxFilter = RxFilterEncoding::None;
+  // A Kenwood's tone numbers in TN and CN (caps.getCtcss).
+  KenwoodToneTable kenwoodTone = KenwoodToneTable::None;
 };
 
 // RadioProfile::civModes: the bit of CI-V mode byte mode (0x00 LSB .. 0x08 RTTY-R).

@@ -104,10 +104,10 @@ arduino-cli lib install Keypad
 
 # arduino-cli needs the sketch folder to be named like the .ino, so stage a copy:
 INO=TalkingRemoteControllerLX1WJ_V3_5_8
-mkdir -p build/$INO && cp firmware/*.ino firmware/*.cpp firmware/*.h firmware/partitions.csv build/$INO/
+mkdir -p build/$INO && cp firmware/*.ino firmware/*.cpp firmware/*.h firmware/*.inc firmware/partitions.csv build/$INO/
 arduino-cli compile \
   --fqbn esp32:esp32:esp32s3:FlashSize=16M,FlashMode=dio,CDCOnBoot=default,USBMode=hwcdc,PartitionScheme=custom \
-  build/$INO
+  --warnings all build/$INO
 ```
 
 - **All sources are flat in `firmware/`.** Arduino does not compile
@@ -145,6 +145,7 @@ make -C tests/keypad FILTER=hold   # only tests whose name contains "hold"
 make -C tests/ft8x7                # FT-817/857/897 CAT fields and EEPROM map
 make -C tests/cat                  # CAT setting values (CI-V levels, Yaesu ASCII steps)
 make -C tests/audio                # voice pack layout, speech speed
+make -C tests/audio SANITIZE=address  # with AddressSanitizer, as CI runs them
 ```
 
 A source under test must not include `Arduino.h`; its suite's `Makefile`
@@ -664,21 +665,18 @@ An on/off setting is an `Ft8x7Flag` with one row per model in
 the row reports it unsupported. Add a test row in `tests/ft8x7` with the
 address and bit you measured on the radio.
 
-**4. Façade.** Add one dispatch per protocol in `radio_protocol.cpp`, and
-declare it in the header:
+**4. Façade.** In `radio_protocol.cpp`, add a `setPreamp` entry to
+`ProtocolOps`, fill it in the tables of the protocols that have it
+(`kCivOps`, `kAsciiOps`), and add the public call, declared in the header:
 
 ```cpp
-bool setPreamp(bool on) {
-  ProtocolType pt = currentProtocolType();
-  const RadioProfile& sp = currentProfile();
-  if (pt == PROTO_CIV) return civSetPreamp(sp, on);
-  if (pt == PROTO_KENWOOD_ASCII || pt == PROTO_ELECRAFT_ASCII || pt == PROTO_YAESU_FTDX_ASCII) return asciiSetPreamp(sp, on);
-  return false;
-}
+bool setPreamp(bool on) { return callOp<&ProtocolOps::setPreamp>(on); }
 ```
 
-If only some protocols can ever do it, also add `protocolSupportsPreamp()`
-next to `protocolSupportsTuner()`, and keep it in sync with the dispatch.
+A protocol whose table leaves the entry null fails the call without talking
+to the radio. If only some protocols can ever do it, also add
+`protocolSupportsPreamp()` next to `protocolSupportsTuner()`; it reads the
+table, so it cannot drift from the dispatch.
 
 **5. Tracked state (optional).** The NB counterparts are `nbOn`, `nbValid`,
 `rememberLiveNb`, `refreshLiveNb` and `applyNbAndTrack`. Do this when a toggle
@@ -704,12 +702,16 @@ FeatureStatus preampToggle(bool& on) {
 ```
 
 `failure()` turns a result into `Timeout` when the radio said nothing
-(`g_radioReplyTimedOut`). Put the text and speech (`preampStateText`,
+(`radioReplyTimedOut()`). Put the text and speech (`preampStateText`,
 `speakPreampState`) in `ui_features.*`.
 
-**7. Console.** In `ui_console.cpp`, add `PREAMP?`, `PREAMP ON`, `PREAMP OFF`
-and `PREAMP TOGGLE` next to `handleConsoleFeatureCommand()`, calling the same
-functions, and list them in `printHelp()` as one line,
+**7. Console.** In `ui_console.cpp`, add a handler for `PREAMP?` and one for
+`PREAMP ON`, `PREAMP OFF` and `PREAMP TOGGLE`, calling the same functions. Give each
+pattern a line in `ui_console_commands.inc`, next to `NR?`:
+`CONSOLE_WORD(cmdPreampQuery, "PREAMP?", Exact, Any)`. The scope says which radios the
+command is for; on the others it answers "not available" by itself, so the handler needs
+no protocol check. `make -C tests/console_table` checks that no command hides another.
+List the commands in `printHelp()` as one line,
 `helpLine("PREAMP? | PREAMP ON | OFF | TOGGLE")`, under the radio's
 `HELP_RADIO` heading (raw protocol tools go under `HELP_DIAG`). Existing console commands for
 the same setting (as the raw FTDX `PA?` was) should move onto the shared operation rather than
@@ -742,7 +744,7 @@ comment above `kProfiles` lists the free slots and which family each is kept
 for.
 
 ```cpp
-{.slot = 25, .name = "Icom IC-9700", .vendor = VoiceVendor::Icom, .voiceDigits = "9700",
+{.slot = 29, .name = "Icom IC-9700", .vendor = VoiceVendor::Icom, .voiceDigits = "9700",
  .protocol = PROTO_CIV,
  .link = {.port = RadioPort::CivJack, .baud = 19200, .bauds = kCivBauds, .civAddr = 0xA2},
  .caps = kCivBasicCaps},
@@ -818,14 +820,17 @@ through this checklist:
    the checks at its end with what every radio of the protocol needs.
 3. **Framing.** Add `packet_x.*` and `protocol_x.*` on top of
    `transport_serial.h`.
-   - Set `g_radioReplyTimedOut` when the radio stays silent; the UI's
+   - Call `clearRadioReplyTimeout()` when a wait for a reply starts and
+     `markRadioReplyTimeout()` when the radio stays silent; the UI's
      "timeout" depends on it.
    - Flush stale input before each request.
 4. **Ops.** Add `protocol_ops_x.*`. Each function has the form
    `xQueryFoo(const RadioProfile& sp, …)` and checks `sp.caps` first.
-5. **Dispatch.** In `radio_protocol.cpp`, add a `PROTO_X` line to every
-   function it supports, plus `canSetMode`, `sMeterFromRaw` and the
-   `protocolSupports*` helpers.
+5. **Dispatch.** In `radio_protocol.cpp`, add a `ProtocolOps` table for
+   the protocol and return it from `currentOps()`; put behaviour that is more
+   than one call in an adapter next to the tables. The table also holds the
+   checks (`canSetMode`, `canSetVfoFrequency`, `canSetVfoMode`) and the
+   S-meter decoder (`sMeterFromRaw`).
 6. **Serial.** In `selectActiveProfile` (`radio_catalog.cpp`), pick the
    protocol's `SerialFraming`; `serialTransportApplyProfile`
    (`transport_serial.cpp`) applies it.
@@ -1020,7 +1025,7 @@ pattern):
 | Change what A, B and C do on the focus | `ui_keypad_settings.cpp` |
 | Change what Enter does for an entry | `ui_keypad_entry.cpp` |
 | Change gestures, timing, Enter/Clear rules | `keypad_input.cpp`, then `test_keypad_input.cpp` |
-| Add a console command | `ui_console.cpp` (plus `printHelp`) |
+| Add a console command | `ui_console.cpp`, `ui_console_commands.inc` (plus `printHelp`) |
 | Share an operation between key and console | `radio_features.*` + `ui_features.*` |
 | Talk to the radio in a new way | `protocol_ops_*` + `radio_protocol.*` |
 | Add a capability flag | `radio_profile_types.h`, `radio_profile_table.cpp`, `radio_profile.cpp` |

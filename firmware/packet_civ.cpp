@@ -1,5 +1,6 @@
 #include "packet_civ.h"
 
+#include "civ_frame.h"
 #include "transport_serial.h"
 
 size_t civPacketReadFrame(uint8_t* buf, size_t bufMax, uint32_t timeoutMs) {
@@ -12,14 +13,14 @@ size_t civPacketReadFrame(uint8_t* buf, size_t bufMax, uint32_t timeoutMs) {
     while (serialTransportAvailable()) {
       uint8_t b = (uint8_t)serialTransportRead();
       if (n == 0) {
-        if (b == 0xFE) {
+        if (b == kCivPreamble) {
           buf[n++] = b;
           feCount = 1;
         }
         continue;
       }
       if (n == 1) {
-        if (b == 0xFE && feCount == 1) buf[n++] = b;
+        if (b == kCivPreamble && feCount == 1) buf[n++] = b;
         else {
           n = 0;
           feCount = 0;
@@ -28,7 +29,7 @@ size_t civPacketReadFrame(uint8_t* buf, size_t bufMax, uint32_t timeoutMs) {
       }
       if (n < bufMax) buf[n++] = b;
       else overflow = true;
-      if (b == 0xFD) {
+      if (b == kCivEndOfFrame) {
         if (!overflow) return n;
         n = 0;
         feCount = 0;
@@ -41,10 +42,10 @@ size_t civPacketReadFrame(uint8_t* buf, size_t bufMax, uint32_t timeoutMs) {
 }
 
 void civPacketSendFrame(uint8_t to, uint8_t from, uint8_t cmd, const uint8_t* data, size_t dataLen) {
-  const uint8_t pre[4] = {0xFE, 0xFE, to, from};
+  const uint8_t pre[4] = {kCivPreamble, kCivPreamble, to, from};
   serialTransportWrite(pre, sizeof(pre));
   serialTransportWriteByte(cmd);
   if (data && dataLen) serialTransportWrite(data, dataLen);
-  serialTransportWriteByte(0xFD);
+  serialTransportWriteByte(kCivEndOfFrame);
   serialTransportFlushOutput();
 }

@@ -62,6 +62,21 @@ TEST(ascii_radios_have_freq_and_mode_commands) {
   }
 }
 
+// A mode set over ASCII CAT is read back to check it, so each code has to name one mode only.
+TEST(ascii_mode_codes_are_distinct) {
+  for (size_t i = 0; i < profileCount(); ++i) {
+    const RadioProfile& p = profileAt(i);
+    if (!isAsciiProtocol(p.protocol)) continue;
+    const char* codes[] = {p.modes->lsb, p.modes->usb,  p.modes->am,   p.modes->cw,  p.modes->rtty, p.modes->fm,
+                           p.modes->cwr, p.modes->rttyR, p.modes->digi, p.modes->pkt, p.modes->wfm};
+    for (size_t a = 0; a < sizeof(codes) / sizeof(codes[0]); ++a) {
+      for (size_t b = a + 1; b < sizeof(codes) / sizeof(codes[0]); ++b) {
+        if (codes[a][0] && codes[b][0]) CHECK(strcmp(codes[a], codes[b]) != 0);
+      }
+    }
+  }
+}
+
 TEST(non_civ_radios_have_mode_codes) {
   for (size_t i = 0; i < profileCount(); ++i) {
     const RadioProfile& p = profileAt(i);
@@ -102,6 +117,22 @@ TEST(icom_caps_per_model) {
   CHECK(ic7760.caps.getFilterShape && ic7760.caps.getNotchWidth);
   CHECK(!ic7760.caps.getTransceive && !ic7760.caps.setTransceive);
 
+  // The IC-7100's CI-V table has no 21, 25, 26 or 1C 03.
+  const RadioProfile& ic7100 = slot(25);
+  CHECK(ic7100.caps.getSmeter && ic7100.caps.getPower && ic7100.caps.getSwr && ic7100.caps.getRxTx);
+  CHECK(ic7100.caps.getSplit && ic7100.caps.getDialLock && ic7100.caps.getTuner && ic7100.caps.getRptShift);
+  CHECK(ic7100.caps.getFilterShape && ic7100.caps.getNotchWidth && ic7100.caps.getTransceive);
+  CHECK(!ic7100.caps.getRit && !ic7100.caps.setRit && !ic7100.caps.getTxFreq);
+  CHECK(!ic7100.caps.getVfo && !ic7100.caps.setVfo && !ic7100.caps.getVfoMode && !ic7100.caps.setVfoMode);
+  CHECK(!ic7100.caps.getBandStack);
+
+  // The IC-7110's guide has 21, 25, 26 and 1C 03; its band codes differ.
+  const RadioProfile& ic7110 = slot(27);
+  CHECK(ic7110.caps.getRit && ic7110.caps.setRit && ic7110.caps.getTxFreq);
+  CHECK(ic7110.caps.getVfo && ic7110.caps.setVfo && ic7110.caps.getVfoMode && ic7110.caps.setVfoMode);
+  CHECK(ic7110.caps.getRptShift && ic7110.caps.getTuner && ic7110.caps.getTransceive);
+  CHECK(!ic7110.caps.getBandStack);
+
   const uint8_t ic706[] = {2, 4};
   for (uint8_t s : ic706) {
     CHECK(slot(s).caps.getSmeter);
@@ -115,11 +146,17 @@ TEST(profile_for_slot_finds_used_slots_only) {
   CHECK_EQ(slot(18).name, "Icom IC-7760");
   CHECK(profileForSlot(0) == nullptr);
   CHECK_EQ(slot(16).name, "Yaesu FT-847");
-  CHECK(profileForSlot(19) == nullptr);
+  CHECK_EQ(slot(19).name, "Kenwood TS-2000");
+  CHECK(profileForSlot(20) == nullptr);
+  CHECK_EQ(slot(21).name, "QRP Labs QMX");
   CHECK_EQ(slot(22).name, "Xiegu X6100");
   CHECK_EQ(slot(23).name, "Icom IC-705 USB");
   CHECK_EQ(slot(24).name, "Icom IC-7300 USB");
-  CHECK(profileForSlot(25) == nullptr);
+  CHECK_EQ(slot(25).name, "Icom IC-7100");
+  CHECK(profileForSlot(26) == nullptr);
+  CHECK_EQ(slot(27).name, "Icom IC-7110");
+  CHECK(profileForSlot(28) == nullptr);
+  CHECK_EQ(slot(70).name, "NanoVNA");
   CHECK(profileForSlot(255) == nullptr);
 }
 
@@ -127,24 +164,31 @@ TEST(default_slot_is_used) {
   CHECK(profileForSlot(kDefaultProfileSlot) != nullptr);
 }
 
-// Slots 1-18 are all in use since the FT-847 took 16; the QMX has 21, the X6100 22, the IC-705 on
-// USB 23, the IC-7300 on USB 24 and the NanoVNA 70; 19-20 and 25-69 are free.
+// Slots 1-19 are all in use since the TS-2000 took 19; the QMX has 21, the X6100 22, the IC-705 on
+// USB 23, the IC-7300 on USB 24, the IC-7100 25, the IC-7110 27 and the NanoVNA 70; 20, 26 and
+// 28-69 are free.
 TEST(adjacent_slot_skips_free_slots) {
   CHECK_EQ(adjacentProfileSlot(15, 1), 16);
   CHECK_EQ(adjacentProfileSlot(16, 1), 17);
   CHECK_EQ(adjacentProfileSlot(17, -1), 16);
-  CHECK_EQ(adjacentProfileSlot(18, 1), 21);
-  CHECK_EQ(adjacentProfileSlot(21, -1), 18);
+  CHECK_EQ(adjacentProfileSlot(18, 1), 19);
   CHECK_EQ(adjacentProfileSlot(19, -1), 18);
   CHECK_EQ(adjacentProfileSlot(19, 1), 21);
+  CHECK_EQ(adjacentProfileSlot(20, 1), 21);
+  CHECK_EQ(adjacentProfileSlot(20, -1), 19);
+  CHECK_EQ(adjacentProfileSlot(21, -1), 19);
   CHECK_EQ(adjacentProfileSlot(21, 1), 22);
   CHECK_EQ(adjacentProfileSlot(22, 1), 23);
   CHECK_EQ(adjacentProfileSlot(23, 1), 24);
-  CHECK_EQ(adjacentProfileSlot(24, 1), 70);
-  CHECK_EQ(adjacentProfileSlot(70, -1), 24);
+  CHECK_EQ(adjacentProfileSlot(24, 1), 25);
+  CHECK_EQ(adjacentProfileSlot(25, -1), 24);
+  CHECK_EQ(adjacentProfileSlot(25, 1), 27);
+  CHECK_EQ(adjacentProfileSlot(27, -1), 25);
+  CHECK_EQ(adjacentProfileSlot(27, 1), 70);
+  CHECK_EQ(adjacentProfileSlot(70, -1), 27);
   CHECK_EQ(adjacentProfileSlot(24, -1), 23);
   CHECK_EQ(adjacentProfileSlot(23, -1), 22);
-  CHECK_EQ(adjacentProfileSlot(30, -1), 24);
+  CHECK_EQ(adjacentProfileSlot(30, -1), 27);
   CHECK_EQ(adjacentProfileSlot(30, 1), 70);
 }
 
@@ -169,11 +213,23 @@ TEST(ic7300_and_ic7760_link) {
   CHECK(slot(18).model == RadioModel::Ic7760);
 }
 
+TEST(ic7100_link) {
+  CHECK(slot(25).link.port == RadioPort::CivJack);
+  CHECK_EQ(slot(25).link.civAddr, 0x88);
+  CHECK_EQ(slot(25).link.baud, 9600u);
+  CHECK_EQ(slot(25).rfPowerMaxWatts, 100);
+  CHECK(slot(27).link.port == RadioPort::CivJack);
+  CHECK_EQ(slot(27).link.civAddr, 0xBA);
+  CHECK_EQ(slot(27).link.baud, 9600u);
+}
+
 // The model picks the CI-V menu addresses, e.g. the VOX delay.
 TEST(icom_models) {
   CHECK(slot(1).model == RadioModel::Ic7300);
   CHECK(slot(3).model == RadioModel::Ic7300);
   CHECK(slot(17).model == RadioModel::Ic705);
+  CHECK(slot(25).model == RadioModel::Ic7100);
+  CHECK(slot(27).model == RadioModel::Ic7110);
   CHECK(slot(2).model == RadioModel::Generic);  // IC-706
   CHECK(slot(5).model == RadioModel::Generic);  // Xiegu G106
   CHECK(slot(22).model == RadioModel::Generic);  // Xiegu X6100
@@ -277,12 +333,12 @@ TEST(usb_link_defaults) {
 // PROC?, MICGAIN? and VOX? say "not available" where the cap is off, instead of waiting for a
 // radio that has no such command.
 TEST(transmit_setting_caps) {
-  const uint8_t on[] = {1, 3, 17, 18, 22, 23, 8, 9, 10, 14, 11, 12, 13, 15, 7};
+  const uint8_t on[] = {1, 3, 17, 18, 22, 23, 25, 27, 8, 9, 10, 14, 11, 12, 13, 15, 7, 19};
   for (uint8_t s : on) {
     CHECK(slot(s).caps.getMicGain);
     CHECK(slot(s).caps.getVox);
   }
-  const uint8_t proc[] = {1, 3, 17, 18, 22, 23, 9, 10, 11, 15, 7};
+  const uint8_t proc[] = {1, 3, 17, 18, 22, 23, 25, 27, 9, 10, 11, 15, 7, 19};
   for (uint8_t s : proc) CHECK(slot(s).caps.getProc);
   const uint8_t off[] = {2, 4, 5, 6, 16};
   for (uint8_t s : off) {
@@ -330,15 +386,16 @@ TEST(every_vox_delay_encoding_is_complete) {
 // AGC: Icom 16 12, the ASCII radios by their GT encoding, the FT-8x7 from its EEPROM (set only
 // with EXPERIMENTAL on).
 TEST(agc_caps_and_encodings) {
-  const uint8_t settable[] = {1, 3, 17, 18, 22, 23, 6, 7, 11, 12, 13, 15};
+  const uint8_t settable[] = {1, 3, 17, 18, 22, 23, 25, 27, 6, 7, 11, 12, 13, 15, 19};
   for (uint8_t s : settable) CHECK(slot(s).caps.getAgc && slot(s).caps.setAgc);
-  const uint8_t icom[] = {1, 3, 17, 18, 23};
+  const uint8_t icom[] = {1, 3, 17, 18, 23, 25, 27};
   for (uint8_t s : icom) CHECK(slot(s).settings.agc == AgcEncoding::None);
   CHECK(slot(22).caps.getAgc && slot(22).caps.setAgc);
   CHECK(slot(22).settings.agc == AgcEncoding::CivWithOff);
   const uint8_t yaesu[] = {11, 12, 13, 15};
   for (uint8_t s : yaesu) CHECK(slot(s).settings.agc == AgcEncoding::YaesuGt0);
   CHECK(slot(7).settings.agc == AgcEncoding::KenwoodGt);
+  CHECK(slot(19).settings.agc == AgcEncoding::KenwoodGtTime);
   CHECK(slot(6).settings.agc == AgcEncoding::ElecraftGt);
   const uint8_t ft8x7[] = {8, 9, 10, 14};
   for (uint8_t s : ft8x7) CHECK(slot(s).caps.getAgc && !slot(s).caps.setAgc);
@@ -365,14 +422,14 @@ TEST(every_ascii_agc_cap_has_an_encoding) {
 // Preamp and attenuator: the Icoms by 16 02 and 11, the ASCII radios by PA and RA, the FT-857/897
 // ATT from its EEPROM, read only.
 TEST(preamp_and_att_caps_and_encodings) {
-  const uint8_t settable[] = {1, 3, 17, 18, 23, 6, 7, 11, 12, 13, 15};
+  const uint8_t settable[] = {1, 3, 17, 18, 23, 25, 27, 6, 7, 11, 12, 13, 15};
   for (uint8_t s : settable) {
     const RadioCapabilities& c = slot(s).caps;
     CHECK(c.getPreamp && c.setPreamp && c.getAtt && c.setAtt);
     CHECK(slot(s).settings.preampLevels >= 1 && slot(s).settings.preampLevels <= 2);
     CHECK(slot(s).settings.attLevels >= 1 && slot(s).settings.attLevels <= 3);
   }
-  const uint8_t icom7300[] = {1, 3, 17, 23};
+  const uint8_t icom7300[] = {1, 3, 17, 23, 27};
   for (uint8_t s : icom7300) {
     CHECK_EQ(slot(s).settings.preampLevels, 2);
     CHECK_EQ(slot(s).settings.attLevels, 1);
@@ -383,6 +440,9 @@ TEST(preamp_and_att_caps_and_encodings) {
   // The X6100: one preamp, and no attenuator (its 11 toggles).
   CHECK(slot(22).caps.getPreamp && slot(22).caps.setPreamp && !slot(22).caps.getAtt);
   CHECK_EQ(slot(22).settings.attLevels, 0);
+  CHECK_EQ(slot(25).settings.preampLevels, 2);  // IC-7100: 11 12, its CI-V table
+  CHECK_EQ(slot(25).settings.attLevels, 1);
+  CHECK_EQ(slot(25).settings.attDb[0], 12);
   const uint8_t ftdx[] = {11, 12, 13};
   for (uint8_t s : ftdx) {
     CHECK(slot(s).settings.frontEnd == FrontEndEncoding::Yaesu);
@@ -468,10 +528,10 @@ TEST(break_in_and_keyer_caps) {
 
 // CW speed, pitch and delay where the sources agree.
 TEST(cw_level_caps_and_ranges) {
-  const uint8_t icom[] = {1, 3, 17, 18, 23};
+  const uint8_t icom[] = {1, 3, 17, 18, 23, 25, 27};
   for (uint8_t s : icom) {
     const RadioCapabilities& c = slot(s).caps;
-    CHECK(c.getCwPitch && c.setCwPitch && !c.getCwSpeed && !c.getCwDelay);
+    CHECK(c.getCwSpeed && c.setCwSpeed && c.getCwPitch && c.setCwPitch && !c.getCwDelay);
   }
   const uint8_t all[] = {11, 15};
   for (uint8_t s : all) {
@@ -500,12 +560,12 @@ TEST(cw_level_caps_and_ranges) {
   }
 }
 
-// An ASCII radio's CW caps come with their encodings, and CI-V has the pitch only.
+// An ASCII radio's CW caps come with their encodings, and CI-V has no delay.
 TEST(every_cw_level_cap_has_an_encoding) {
   for (size_t i = 0; i < profileCount(); ++i) {
     const RadioProfile& p = profileAt(i);
     const SettingEncodings& s = p.settings;
-    if (p.protocol == PROTO_CIV) CHECK(!p.caps.getCwSpeed && !p.caps.getCwDelay);
+    if (p.protocol == PROTO_CIV) CHECK(!p.caps.getCwDelay);
     if (!isAsciiProtocol(p.protocol)) continue;
     if (p.caps.getCwSpeed) CHECK(s.cwSpeedMaxWpm > s.cwSpeedMinWpm);
     if (p.caps.getCwPitch) CHECK(s.cwPitchKp && p.protocol == PROTO_YAESU_FTDX_ASCII);
@@ -525,38 +585,121 @@ TEST(alc_caps) {
   for (uint8_t s : none) CHECK(!slot(s).caps.getAlc);
 }
 
-// Auto notch: Icom 16 41, Yaesu BC0.
+// Auto notch: Icom 16 41, Yaesu BC0, TS-480 BC, TS-2000 NT.
 TEST(auto_notch_caps) {
-  const uint8_t yes[] = {1, 3, 17, 18, 23, 11, 12, 13, 15};
+  const uint8_t yes[] = {1, 3, 17, 18, 23, 11, 12, 13, 15, 7, 19};
   for (uint8_t s : yes) CHECK(slot(s).caps.getAutoNotch && slot(s).caps.setAutoNotch);
-  const uint8_t no[] = {2, 4, 5, 6, 7, 8, 9, 10, 14, 16, 22};
+  const uint8_t no[] = {2, 4, 5, 6, 8, 9, 10, 14, 16, 22};
   for (uint8_t s : no) CHECK(!slot(s).caps.getAutoNotch);
 }
 
-// NR and NB levels: CI-V 14 06 and 14 12 (IC-7300 family), Yaesu RL0 and NL0.
+TEST(auto_notch_commands) {
+  struct {
+    uint8_t slot;
+    const char* get;
+    const char* on;
+    const char* on2;  // the TS-480's BC2 alone; on the TS-2000 BC2 is a manual notch
+    const char* off;
+    const char* prefix;
+  } const kExpected[] = {
+      {7, "BC;", "BC1;", "BC2;", "BC0;", "BC"},  {19, "NT;", "NT1;", "", "NT0;", "NT"},
+      {11, "BC0;", "BC01;", "", "BC00;", "BC0"}, {12, "BC0;", "BC01;", "", "BC00;", "BC0"},
+      {13, "BC0;", "BC01;", "", "BC00;", "BC0"}, {15, "BC0;", "BC01;", "", "BC00;", "BC0"},
+  };
+  for (const auto& e : kExpected) {
+    const AsciiCommandSet& c = *slot(e.slot).commands;
+    CHECK_EQ(c.autoNotchGet, e.get);
+    CHECK_EQ(c.autoNotchOnCmd, e.on);
+    CHECK_EQ(c.autoNotchOn2Cmd, e.on2);
+    CHECK_EQ(c.autoNotchOffCmd, e.off);
+    CHECK_EQ(c.autoNotchReplyPrefix, e.prefix);
+  }
+}
+
+TEST(every_ascii_auto_notch_cap_has_its_commands) {
+  for (size_t i = 0; i < profileCount(); ++i) {
+    const RadioProfile& p = profileAt(i);
+    if (!isAsciiProtocol(p.protocol)) continue;
+    const AsciiCommandSet& c = *p.commands;
+    const bool has = c.autoNotchGet[0] && c.autoNotchOnCmd[0] && c.autoNotchOffCmd[0] && c.autoNotchReplyPrefix[0];
+    CHECK_EQ(p.caps.getAutoNotch, has);
+  }
+}
+
+// The TS-2000 has a manual notch (BC2, BP) and an auto beat cancel (BC1); the TS-480's BC is its auto
+// notch, and it has neither.
+TEST(ts2000_beat_cancel_caps) {
+  const RadioCapabilities& ts2000 = slot(19).caps;
+  CHECK(ts2000.getNotch && ts2000.setNotch && ts2000.getNotchFreq && ts2000.setNotchFreq);
+  for (size_t i = 0; i < profileCount(); ++i) {
+    const RadioProfile& p = profileAt(i);
+    const bool expected = p.model == RadioModel::Ts2000;
+    CHECK(p.caps.getAutoBeatCancel == expected && p.caps.setAutoBeatCancel == expected);
+  }
+  const RadioCapabilities& ts480 = slot(7).caps;
+  CHECK(!ts480.getNotch && !ts480.setNotch && !ts480.getNotchFreq);
+}
+
+// The TX monitor and its level: Icom 16 45 and 14 15, Yaesu ML0 and ML1, Kenwood ML.
+TEST(monitor_caps) {
+  const uint8_t yes[] = {1, 3, 17, 18, 25, 27, 11, 12, 13, 15, 7, 19};
+  for (uint8_t s : yes) {
+    const RadioCapabilities& c = slot(s).caps;
+    CHECK(c.getMonitor && c.setMonitor && c.getMonitorLevel && c.setMonitorLevel);
+  }
+  const uint8_t no[] = {2, 4, 5, 6, 8, 9, 10, 14, 16};
+  for (uint8_t s : no) CHECK(!slot(s).caps.getMonitor && !slot(s).caps.getMonitorLevel);
+}
+
+// NR and NB on and off, and RX or TX, are the same commands on every newcat radio.
+TEST(newcat_nr_nb_and_tx_state) {
+  const uint8_t newcat[] = {11, 12, 13, 15};
+  for (uint8_t s : newcat) {
+    const RadioCapabilities& caps = slot(s).caps;
+    const AsciiCommandSet& c = *slot(s).commands;
+    CHECK(caps.getNr && caps.setNr && caps.getNb && caps.setNb && caps.getRxTx);
+    CHECK_EQ(c.nrGet, "NR0;");
+    CHECK_EQ(c.nrOnCmd, "NR01;");
+    CHECK_EQ(c.nrOffCmd, "NR00;");
+    CHECK_EQ(c.nrReplyPrefix, "NR0");
+    CHECK_EQ(c.nbGet, "NB0;");
+    CHECK_EQ(c.nbOnCmd, "NB01;");
+    CHECK_EQ(c.nbOffCmd, "NB00;");
+    CHECK_EQ(c.nbReplyPrefix, "NB0");
+  }
+}
+
+// NR and NB levels: CI-V 14 06 and 14 12 (IC-7300 family), Yaesu RL0 and NL0, Kenwood RL and NL.
 TEST(nr_nb_level_caps) {
-  const uint8_t yes[] = {1, 3, 17, 18, 22, 23, 11, 12, 13, 15};
+  const uint8_t yes[] = {1, 3, 17, 18, 22, 23, 7, 11, 12, 13, 15, 19};
   for (uint8_t s : yes) {
     const RadioCapabilities& c = slot(s).caps;
     CHECK(c.getNrLevel && c.setNrLevel && c.getNbLevel && c.setNbLevel);
   }
-  const uint8_t no[] = {2, 4, 5, 6, 7, 8, 14, 16};
+  const uint8_t no[] = {2, 4, 5, 6, 8, 14, 16};
   for (uint8_t s : no) CHECK(!slot(s).caps.getNrLevel && !slot(s).caps.getNbLevel);
 }
 
 // Tone squelch and its CTCSS tone: the Icoms (16 42/43, 1B 00) and the Yaesu ASCII radios (CT0,
-// CN00); the repeater shift on the IC-705 (0F) and these Yaesus (OS0). The FT-8x7 has its own.
+// CN00) and the TS-480 and TS-2000 (TO, CT, TN, CN); the repeater shift on the IC-705 (0F), these
+// Yaesus (OS0) and the TS-2000 (OS). The FT-8x7 has its own.
 TEST(tone_and_repeater_caps) {
-  const uint8_t tone[] = {1, 3, 17, 18, 23, 11, 12, 13, 15};
+  const uint8_t tone[] = {1, 3, 17, 18, 23, 11, 12, 13, 15, 7, 19};
   for (uint8_t s : tone) {
     const RadioCapabilities& c = slot(s).caps;
     CHECK(c.getTone && c.setTone && c.getCtcss && c.setCtcss);
   }
-  const uint8_t rpt[] = {17, 23, 11, 12, 13, 15};
+  const uint8_t rpt[] = {17, 23, 11, 12, 13, 15, 19};
   for (uint8_t s : rpt) CHECK(slot(s).caps.getRptShift && slot(s).caps.setRptShift);
-  const uint8_t noRpt[] = {1, 3, 18};
+  const uint8_t noRpt[] = {1, 3, 18, 7};
   for (uint8_t s : noRpt) CHECK(!slot(s).caps.getRptShift);
-  const uint8_t none[] = {2, 4, 5, 6, 7, 8, 9, 10, 14, 16, 22};
+  // DCS over CAT: the TS-2000 alone (DQ, QC).
+  for (size_t i = 0; i < profileCount(); ++i) {
+    const RadioProfile& p = profileAt(i);
+    CHECK_EQ(p.caps.getDcs, p.slot == 19);
+    CHECK_EQ(p.caps.setDcs, p.slot == 19);
+  }
+  const uint8_t none[] = {2, 4, 5, 6, 8, 9, 10, 14, 16, 22};
   for (uint8_t s : none) CHECK(!slot(s).caps.getTone && !slot(s).caps.getCtcss && !slot(s).caps.getRptShift);
 }
 
@@ -646,6 +789,71 @@ TEST(ts480_model_and_nr) {
   CHECK_EQ(slot(7).commands->nrGet, "NR;");
 }
 
+// Both Kenwoods: VFO, split, RIT, the tuner, the lock, the TX monitor and the DSP levels.
+TEST(kenwood_operating_commands) {
+  const uint8_t kenwoods[] = {7, 19};
+  for (uint8_t s : kenwoods) {
+    const RadioCapabilities& caps = slot(s).caps;
+    const AsciiCommandSet& commands = *slot(s).commands;
+    CHECK(caps.getVfo && caps.setVfo && caps.getSplit && caps.setSplit && caps.getTxFreq && caps.getRxTx);
+    CHECK(caps.getRit && caps.setRit && caps.getTuner && caps.setTuner && caps.startTune);
+    CHECK(caps.getDialLock && caps.setDialLock && caps.getMonitor && caps.setMonitor);
+    CHECK(caps.getMonitorLevel && caps.setMonitorLevel);
+    CHECK(caps.getNrLevel && caps.setNrLevel && caps.getNbLevel && caps.setNbLevel);
+    // MD is the mode of the VFO in use, and the sources disagree on the scale of the ALC meter.
+    CHECK(!caps.getVfoMode && !caps.setVfoMode && !caps.getAlc);
+    CHECK_EQ(commands.vfoBGet, "FB;");
+    CHECK_EQ(commands.vfoBSetFormat, "FB%011llu;");
+    CHECK_EQ(commands.lockOnCmd, "LK11;");
+    CHECK_EQ(commands.lockOffCmd, "LK00;");
+    CHECK_EQ(commands.lockOffDigits, "0");
+    CHECK_EQ(commands.tunerOnCmd, "AC110;");
+    CHECK_EQ(commands.tunerOffCmd, "AC100;");
+    CHECK_EQ(commands.tuneStartCmd, "AC111;");
+  }
+}
+
+// The TS-2000: the TS-480's commands and settings, except what its command table gives otherwise.
+TEST(ts2000_profile) {
+  const RadioProfile& ts2000 = slot(19);
+  CHECK(ts2000.vendor == VoiceVendor::Kenwood);
+  CHECK_EQ(ts2000.voiceDigits, "2000");
+  CHECK(ts2000.model == RadioModel::Ts2000);
+  CHECK(ts2000.protocol == PROTO_KENWOOD_ASCII);
+  CHECK(ts2000.link.port == RadioPort::Rs232);
+  CHECK_EQ(ts2000.link.baud, 9600u);
+  CHECK(ts2000.link.bauds.contains(57600));
+  CHECK(!ts2000.link.bauds.contains(115200));
+  CHECK(ts2000.caps.getFreq && ts2000.caps.setFreq && ts2000.caps.getMode && ts2000.caps.setMode);
+  CHECK(ts2000.caps.getSmeter && ts2000.caps.getSwr && ts2000.caps.setRfPower);
+  CHECK(ts2000.caps.setNr && ts2000.caps.setNb && ts2000.caps.setPreamp && ts2000.caps.setAtt);
+  CHECK(ts2000.caps.setRfGain && ts2000.caps.setCwSpeed && ts2000.caps.setRxCut);
+  // GT is a time constant 000..020 on the TS-2000, not the TS-480's fast and slow.
+  CHECK(ts2000.settings.agc == AgcEncoding::KenwoodGtTime);
+  CHECK(ts2000.caps.getAutoNotch && ts2000.caps.setAutoNotch);
+  // Tone (TO, TN), CTCSS (CT, CN) on its own tone table, and the shift (OS), which the TS-480 lacks.
+  CHECK(ts2000.caps.getTone && ts2000.caps.setTone && ts2000.caps.getCtcss && ts2000.caps.setCtcss);
+  CHECK(ts2000.caps.getRptShift && ts2000.caps.setRptShift && !ts2000.caps.setToneDecodeOnly);
+  CHECK(ts2000.settings.kenwoodTone == KenwoodToneTable::Ts2000);
+  CHECK(slot(7).caps.getTone && slot(7).caps.setCtcss && !slot(7).caps.getRptShift);
+  CHECK(slot(7).settings.kenwoodTone == KenwoodToneTable::Ts480);
+  for (size_t i = 0; i < profileCount(); ++i) {
+    const RadioProfile& p = profileAt(i);
+    if (p.protocol != PROTO_KENWOOD_ASCII) CHECK(p.settings.kenwoodTone == KenwoodToneTable::None);
+  }
+  CHECK(ts2000.settings.rfGain == RfGainEncoding::KenwoodRg255);
+  CHECK(ts2000.settings.rxFilter == RxFilterEncoding::KenwoodTs2000);
+  CHECK(ts2000.settings.frontEnd == FrontEndEncoding::Kenwood);
+  CHECK_EQ(ts2000.settings.rfPowerMinWatts, 5);
+  CHECK_EQ(ts2000.rfPowerMaxWatts, 100);
+  CHECK_EQ(ts2000.commands->smeterGet, "SM0;");
+  CHECK_EQ(ts2000.commands->swrGet, "RM1;RM;");
+  CHECK_EQ(ts2000.commands->swrReplyPrefix, "RM1");
+  CHECK_EQ(ts2000.commands->nrGet, "NR;");
+  CHECK_EQ(ts2000.modes->rttyR, "9");
+  CHECK_EQ(ts2000.modes->digi, "");
+}
+
 TEST(ft857_and_ft897_cannot_pick_the_vfo) {
   CHECK(!slot(9).caps.setVfo);
   CHECK(!slot(10).caps.setVfo);
@@ -666,7 +874,6 @@ TEST(ft891_keeps_the_ftdx_lock_tuner_and_split) {
   CHECK(ft891.caps.setDialLock);
   CHECK(ft891.caps.startTune);
   CHECK(ft891.caps.setSplit);
-  CHECK(!ft891.caps.getNr);
   CHECK_EQ(ft891.commands->lockGet, "LK;");
   CHECK_EQ(ft891.link.baud, 4800u);
 }
@@ -714,7 +921,8 @@ TEST(rx_filter_caps_and_encodings) {
       {3, RxFilterEncoding::Icom, false, true, false, false, false, false, false},
       {17, RxFilterEncoding::Icom, false, true, false, false, false, false, false},
       {18, RxFilterEncoding::Icom, false, true, false, false, false, false, false},
-      {7, RxFilterEncoding::KenwoodTs480, false, false, false, false, false, false, true},
+      {7, RxFilterEncoding::KenwoodTs480, false, true, false, false, false, false, true},
+      {19, RxFilterEncoding::KenwoodTs2000, false, true, false, true, false, false, true},
       {11, RxFilterEncoding::YaesuFtdx10, true, true, true, true, true, true, true},
       {12, RxFilterEncoding::YaesuFtdx101, true, true, true, true, true, true, true},
       {13, RxFilterEncoding::YaesuFtdx101, true, true, true, true, true, true, true},
@@ -803,4 +1011,5 @@ TEST(model_names_are_set) {
   CHECK_EQ(radioModelName(RadioModel::Ft857), "FT-857/897");
   CHECK_EQ(radioModelName(RadioModel::Ftdx10), "FTDX10");
   CHECK_EQ(radioModelName(RadioModel::Qmx), "QMX");
+  CHECK_EQ(radioModelName(RadioModel::Ts2000), "TS-2000");
 }

@@ -8,7 +8,7 @@
 > Questions are welcome: [open a build enquiry](https://github.com/jewelux/Talking-Remote-Controller-LX1WJ/issues/new?template=build-enquiry.yml).
 
 > **Status: current V2 build (2026-11-25).** Derived from [`circuit-diagram-V2.pdf`](circuit-diagram-V2.pdf)
-> and [`pcb-layout-V2.pdf`](pcb-layout-V2.pdf), plus the parts added since (marked \*). Wiring details: [`hardware_wiring_v2.md`](hardware_wiring_v2.md).
+> and [`pcb-layout-one-layer-V2.pdf`](pcb-layout-one-layer-V2.pdf), plus the parts added since (marked \*). Wiring details: [`hardware_wiring_v2.md`](hardware_wiring_v2.md).
 > KiCad source files: [`MiniHamTRC-V2-KiCad/`](MiniHamTRC-V2-KiCad/).
 
 ## Modules
@@ -34,8 +34,8 @@
 | Q1 | 1 | BC547 | NPN, TO-92 (BC548 / BC549 also fine) | CI-V open-collector driver |
 | C5 | 1 | 100 nF | ceramic capacitor, THT, 5 mm pitch | 5 V rail decoupling, in parallel with C6 |
 | C6 | 1 | 470 µF | electrolytic capacitor, ≥ 10 V, radial, 5 mm pitch | 5 V rail and MAX98357A `Vin` buffer; minus to GND (pad 2) |
-| R5 | 1 | 12 kΩ | resistor ¼ W, axial THT (variant B, as in the schematic) | GPIO 9 protection: RXD → GPIO 9 |
-| \* | (1 + 1) | 4.7 kΩ + 10 kΩ | resistors ¼ W (variant A, instead of R5) | GPIO 9 protection: 4.7 kΩ RXD → GPIO 9, 10 kΩ GPIO 9 → GND |
+| R5 | 1 | 3.3 kΩ | resistor ¼ W, axial THT | GPIO 9 divider: RXD → GPIO 9 |
+| R6 | 1 | 6.8 kΩ | resistor ¼ W, axial THT; not placed on the PCB yet, soldered on top between R5 (GPIO 9 end) and the ZD1 anode (GND), see the KiCad README | GPIO 9 divider: GPIO 9 → GND |
 
 ## Connectors
 
@@ -53,7 +53,7 @@
 
 | Qty | Item | Notes |
 |---|---|---|
-| 1 | PCB HamTRC V2, single-sided | per `pcb-layout-V2.pdf` |
+| 1 | PCB HamTRC V2, single-sided | per `pcb-layout-one-layer-V2.pdf` |
 | 6 | wire bridges (tinned copper wire) | red links in the layout PDF (+1 for D1 if no diode) |
 | 4 | M3 spacers + screws | corner mounting holes |
 | 1 | 5 V supply, at least 1 A | good, stable plug-in supply; socket or cable to J5 as the builder prefers. With a USB-C socket without CC resistors: USB-A supply with USB-A to USB-C cable (see notes) |

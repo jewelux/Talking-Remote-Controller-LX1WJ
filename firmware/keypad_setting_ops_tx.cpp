@@ -95,7 +95,8 @@ FeatureStatus voxGainWrite(int32_t value, int32_t& readBack) {
 String voxGainTextOf(int32_t value) { return voxGainText((uint8_t)value); }
 void speakVoxGainOf(int32_t value) { speakVoxGain((uint8_t)value); }
 
-// ---- Monitor and its level: CI-V ----
+// ---- Monitor and its level: CI-V in percent, the Yaesu ASCII radios 0 to 100, the Kenwoods 0
+// (off) to 9 ----
 
 bool monitorAvailable() { return protocolSupportsMonitor() && currentProfile().caps.getMonitor; }
 
@@ -127,6 +128,7 @@ void speakMonitor(int32_t value) {
 bool monitorLevelAvailable() { return protocolSupportsMonitor() && currentProfile().caps.getMonitorLevel; }
 
 FeatureStatus monitorLevelLimits(ValueSpec& spec) {
+  if (!isCiv()) return steppedLevelLimits(spec, RxLevel::Monitor);
   if (!monitorLevelAvailable() || !currentProfile().caps.setMonitorLevel) return FeatureStatus::Unsupported;
   return levelSettingLimits(spec, 0, 100, " %");
 }
@@ -134,18 +136,29 @@ FeatureStatus monitorLevelLimits(ValueSpec& spec) {
 FeatureStatus monitorLevelRead(int32_t& value) {
   if (!monitorLevelAvailable()) return FeatureStatus::Unsupported;
   uint16_t raw = 0;
+  if (!isCiv()) {
+    const FeatureStatus status = steppedLevelQuery(RxLevel::Monitor, raw);
+    value = raw;
+    return status;
+  }
   if (!queryMonitorLevel(raw, kCatReplyTimeoutMs)) return failure(FeatureStatus::NoReply);
   value = levelRawToPercent(raw);
   return FeatureStatus::Ok;
 }
 
 FeatureStatus monitorLevelWrite(int32_t value, int32_t& readBack) {
+  if (!isCiv()) {
+    uint16_t level = 0;
+    const FeatureStatus status = steppedLevelSet(RxLevel::Monitor, (uint16_t)value, level);
+    readBack = level;
+    return status;
+  }
   if (!setMonitorLevel(levelPercentToRaw(value))) return failure(FeatureStatus::Failed);
   if (monitorLevelRead(readBack) != FeatureStatus::Ok) readBack = value;
   return FeatureStatus::Ok;
 }
 
-String monitorLevelText(int32_t value) { return "MONLEVEL " + String(value) + "%"; }
+String monitorLevelText(int32_t value) { return "MONLEVEL " + String(value) + (isCiv() ? "%" : ""); }
 
 void speakMonitorLevel(int32_t value) {
   if (!g_speechEnabled) return;

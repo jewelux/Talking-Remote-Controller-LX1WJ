@@ -47,8 +47,8 @@
 //           today): the generic keys plus Bank 6
 //   QMX     PROTO_KENWOOD_ASCII, RadioModel::Qmx: the generic keys with no
 //           settings, and its PA voltage on the RF power keys
-// Monitor, transceive, band stack and RIT support are PROTO_CIV only
-// (radio_protocol.cpp), so they follow the family and need no trait of their own.
+// Monitor and RIT support are PROTO_CIV and PROTO_KENWOOD_ASCII only, transceive and band
+// stack PROTO_CIV only (radio_protocol.cpp), so they follow the family and need no trait of their own.
 //
 // Actions are named after the existing function where one exists, with its
 // arguments. Inline code in the old dispatchers gets a name here:
@@ -121,14 +121,15 @@ KEYMAP_ROW(FT817,           2, '0', "queryBank2Ft817Antenna", "toggleBank2Ft817A
 // fixed: auto notch moved to '3' (2026-11-23); '0' is the contour where the radio has one.
 KEYMAP_ROW(FTDX10 | FT891,  2, '0', "settingSay(CONTOUR)",   "settingNext(CONTOUR)",   "-", "none", "CONTOURFREQ")
 KEYMAP_ROW(CIV | TS480 | FT857 | FT8X7_OTHER | QMX, 2, '0', "unassigned", "none",            "-", "none", "-")
-KEYMAP_ROW(IC7300 | FTDX10 | FT891 | FT857, 2, '1', "queryBank2Nr", "toggleBank2Nr", "settingSay(NRLEVEL)", "settingEntry(NRLEVEL)", "NRLEVEL")
-KEYMAP_ROW(IC706 | TS480 | FT817 | FT8X7_OTHER | QMX, 2, '1', "queryBank2Nr", "toggleBank2Nr", "-", "none", "-")
-KEYMAP_ROW(IC7300 | FTDX10 | FT891 | FT857, 2, '2', "queryBank2Nb", "toggleBank2Nb", "settingSay(NBLEVEL)", "settingEntry(NBLEVEL)", "NBLEVEL")
-KEYMAP_ROW(IC706 | TS480 | FT817 | FT8X7_OTHER | QMX, 2, '2', "queryBank2Nb", "toggleBank2Nb", "-", "none", "-")
+KEYMAP_ROW(IC7300 | TS480 | FTDX10 | FT891 | FT857, 2, '1', "queryBank2Nr", "toggleBank2Nr", "settingSay(NRLEVEL)", "settingEntry(NRLEVEL)", "NRLEVEL")
+KEYMAP_ROW(IC706 | FT817 | FT8X7_OTHER | QMX, 2, '1', "queryBank2Nr", "toggleBank2Nr", "-", "none", "-")
+KEYMAP_ROW(IC7300 | TS480 | FTDX10 | FT891 | FT857, 2, '2', "queryBank2Nb", "toggleBank2Nb", "settingSay(NBLEVEL)", "settingEntry(NBLEVEL)", "NBLEVEL")
+KEYMAP_ROW(IC706 | FT817 | FT8X7_OTHER | QMX, 2, '2', "queryBank2Nb", "toggleBank2Nb", "-", "none", "-")
 // fixed: the auto notch on the short and hold, the manual notch on the double (2026-11-23).
 KEYMAP_ROW(IC7300,          2, '3', "queryBank2AutoNotch",   "toggleBank2AutoNotch",   "queryBank2Notch", "toggleBank2Notch", "NOTCH")
 KEYMAP_ROW(FTDX10 | FT891,  2, '3', "queryBank2AutoNotch",   "toggleBank2AutoNotch",   "queryBank2Notch", "toggleBank2Notch", "NOTCHFREQ")
-KEYMAP_ROW(IC706 | TS480 | QMX, 2, '3', "queryBank2Notch",       "none",                   "-", "none", "-")
+KEYMAP_ROW(TS480,           2, '3', "queryBank2AutoNotch",   "toggleBank2AutoNotch",   "-", "none", "-")
+KEYMAP_ROW(IC706 | QMX,     2, '3', "queryBank2Notch",       "none",                   "-", "none", "-")
 KEYMAP_ROW(FT8X7,           2, '3', "queryBank2Ft8x7AutoNotch", "toggleBank2Ft8x7AutoNotch", "-", "none", "-")
 KEYMAP_ROW(FT857,           2, '4', "settingSay(HPF)",       "settingEntry(HPF)",      "-", "none", "HPF")
 KEYMAP_ROW(FT817 | FT8X7_OTHER, 2, '4', "settingSay(HPF)",   "settingEntry(HPF)",      "-", "none", "-")
@@ -140,7 +141,8 @@ KEYMAP_ROW(FT817 | FT8X7_OTHER, 2, '5', "queryBank2Ft8x7Dbf", "none",           
 KEYMAP_ROW(IC7300,          2, '5', "settingSay(FILWIDTH)",  "settingNext(FILWIDTH)",  "send(FILSHAPE?)", "toggleBank2FilterShape", "FILWIDTH")
 KEYMAP_ROW(FTDX10,          2, '5', "settingSay(WIDTH)",     "settingEntry(WIDTH)",    "settingSay(NAR)", "settingNext(NAR)", "WIDTH")
 KEYMAP_ROW(FT891,           2, '5', "settingSay(NAR)",       "settingNext(NAR)",       "-", "none", "-")
-KEYMAP_ROW(IC706 | TS480 | QMX, 2, '5', "settingSay(FILWIDTH)",  "none",                   "-", "none", "-")
+KEYMAP_ROW(TS480,           2, '5', "settingSay(WIDTH)",     "settingEntry(WIDTH)",    "-", "none", "WIDTH")
+KEYMAP_ROW(IC706 | QMX,     2, '5', "settingSay(FILWIDTH)",  "none",                   "-", "none", "-")
 KEYMAP_ROW(FT857,           2, '6', "settingSay(LPF)",       "settingEntry(LPF)",      "-", "none", "LPF")
 KEYMAP_ROW(FT817 | FT8X7_OTHER, 2, '6', "settingSay(LPF)",   "settingEntry(LPF)",      "-", "none", "-")
 KEYMAP_ROW(IC7300,          2, '6', "settingSay(PBT2)",      "settingEntry(PBT2)",     "-", "none", "PBT2")
@@ -205,9 +207,9 @@ KEYMAP_ROW(NOT(FTDX10),     4, '0', "queryBank4Tuner",       "toggleBank4Tuner",
 KEYMAP_ROW(IC7300 | TS480 | FTDX10 | FT891 | FT857, 4, '1', "settingSay(PROC)", "settingNext(PROC)", "settingSay(PROCLEVEL)", "settingEntry(PROCLEVEL)", "PROCLEVEL")
 KEYMAP_ROW(IC706 | FT817 | FT8X7_OTHER | QMX, 4, '1', "settingSay(PROC)", "none",              "-", "none", "-")
 KEYMAP_ROW(IC7300 | TS480 | FTDX10 | FT891 | FT817 | FT857, 4, '2', "settingSay(VOX)", "settingNext(VOX)", "settingSay(VOXGAIN)", "settingEntry(VOXGAIN)", "VOXGAIN")
-KEYMAP_ROW(IC706 | FT8X7_OTHER | QMX, 4, '2', "settingSay(VOX)", "none",                   "-", "none", "-")
-KEYMAP_ROW(IC7300,          4, '3', "settingSay(MONITOR)",   "settingNext(MONITOR)",   "settingSay(MONLEVEL)", "settingEntry(MONLEVEL)", "MONLEVEL")
-KEYMAP_ROW(NOT(IC7300),     4, '3', "settingSay(MONITOR)",   "none",                   "-", "none", "-")
+KEYMAP_ROW(IC706 | FT8X7_OTHER | QMX, 4, '2', "settingSay(VOX)",    "none",                   "-", "none", "-")
+KEYMAP_ROW(IC7300 | TS480 | FTDX10 | FT891, 4, '3', "settingSay(MONITOR)", "settingNext(MONITOR)", "settingSay(MONLEVEL)", "settingEntry(MONLEVEL)", "MONLEVEL")
+KEYMAP_ROW(NOT(IC7300 | TS480 | FTDX10 | FT891), 4, '3', "settingSay(MONITOR)", "none",        "-", "none", "-")
 KEYMAP_ROW(FT857,           4, '4', "settingSay(TXLOWCUT)",  "settingNext(TXLOWCUT)",  "-", "none", "-")
 KEYMAP_ROW(NOT(FT857),      4, '4', "settingSay(TXLOWCUT)",  "none",                   "-", "none", "-")
 KEYMAP_ROW(FT857,           4, '5', "settingSay(MICEQ)",     "settingEntry(MICEQ)",    "-", "none", "MICEQ")
@@ -240,21 +242,21 @@ KEYMAP_ROW(ALL,             5, 'C', "focusStep(-1)",         "focusBigStep(-1)",
 // ---- Bank 6 ----------------------------------------------------------------
 // The CAT radios: fixed, the keys were unassigned before Bank 6 came to them. The shift
 // where the profile sets it (FTDX10, FT-891), CTCSS and the tone where it has them (also
-// the IC-7300); the rest says "not available". '6' (split tone) stays FT-8x7 only.
+// the IC-7300 and the Kenwoods); the rest says "not available". '6' (split tone) stays FT-8x7 only.
 KEYMAP_ROW(FT8X7 | FTDX10 | FT891, 6, '0', "setBank6RepeaterOff", "setBank6RepeaterMinus", "setBank6RepeaterPlus", "none", "-")
 KEYMAP_ROW(IC7300 | IC706 | TS480 | QMX, 6, '0', "settingSay(RPT)",   "none",                   "-", "none", "-")
 KEYMAP_ROW(FT8X7,           6, '1', "setBank6RepeaterOffsetPreset(1)", "setBank6RepeaterOffsetPreset(2)", "beginBank6RepeaterOffsetEntry", "none", "-")
 KEYMAP_ROW(NOT(FT8X7),      6, '1', "setBank6RepeaterOffsetPreset(1)", "none",           "-", "none", "-")
 // '2' double hold (a short press, then a hold): setBank6ToneModeDcs, checked in test_keymap.cpp.
 KEYMAP_ROW(FT8X7,           6, '2', "queryBank6Tone",        "setBank6ToneModeCtcss",  "setBank6ToneOff", "setBank6ToneModeDcs", "-")
-KEYMAP_ROW(IC7300 | FTDX10 | FT891, 6, '2', "queryBank6Tone", "setBank6ToneModeCtcss",  "setBank6ToneOff", "none", "-")
-KEYMAP_ROW(IC706 | TS480 | QMX, 6, '2', "queryBank6Tone",        "none",                   "-", "none", "-")
-KEYMAP_ROW(FT8X7 | IC7300 | FTDX10 | FT891, 6, '3', "settingSay(CTCSS)", "settingEntry(CTCSS)", "-", "none", "CTCSS")
-KEYMAP_ROW(IC706 | TS480 | QMX, 6, '3', "settingSay(CTCSS)",     "none",                   "-", "none", "-")
+KEYMAP_ROW(IC7300 | TS480 | FTDX10 | FT891, 6, '2', "queryBank6Tone", "setBank6ToneModeCtcss",  "setBank6ToneOff", "none", "-")
+KEYMAP_ROW(IC706 | QMX,     6, '2', "queryBank6Tone",        "none",                   "-", "none", "-")
+KEYMAP_ROW(FT8X7 | IC7300 | TS480 | FTDX10 | FT891, 6, '3', "settingSay(CTCSS)", "settingEntry(CTCSS)", "-", "none", "CTCSS")
+KEYMAP_ROW(IC706 | QMX,     6, '3', "settingSay(CTCSS)",     "none",                   "-", "none", "-")
 KEYMAP_ROW(FT8X7,           6, '4', "settingSay(DCS)",       "settingEntry(DCS)",      "-", "none", "DCS")
 KEYMAP_ROW(NOT(FT8X7),      6, '4', "settingSay(DCS)",       "none",                   "-", "none", "-")
-KEYMAP_ROW(FT8X7 | IC7300 | FTDX10 | FT891, 6, '5', "queryBank6ToneDir", "stepBank6ToneDir", "-", "none", "-")
-KEYMAP_ROW(IC706 | TS480 | QMX, 6, '5', "queryBank6ToneDir",     "none",                   "-", "none", "-")
+KEYMAP_ROW(FT8X7 | IC7300 | TS480 | FTDX10 | FT891, 6, '5', "queryBank6ToneDir", "stepBank6ToneDir", "-", "none", "-")
+KEYMAP_ROW(IC706 | QMX,     6, '5', "queryBank6ToneDir",     "none",                   "-", "none", "-")
 KEYMAP_ROW(FT8X7,           6, '6', "queryBank6SplitTone",   "none",                   "-", "none", "-")
 KEYMAP_ROW(NOT(FT8X7),      6, '6', "unassigned",            "none",                   "-", "none", "-")
 KEYMAP_ROW(ALL,             6, 'A', "focusSay",              "focusEntry",             "-", "none", "-")
@@ -269,8 +271,8 @@ KEYMAP_ROW(FTDX10,          7, '0', "send(TUNER?)",          "send(TUNER TOGGLE)
 KEYMAP_ROW(NOT(FTDX10),     7, '0', "queryBank4Tuner",       "toggleBank4Tuner",       "triggerBank4Tune", "none", "-")
 KEYMAP_ROW(FTDX10 | FT891 | FT817 | FT857, 7, '1', "settingSay(KYR)", "settingNext(KYR)", "settingSay(CWSPEED)", "settingEntry(CWSPEED)", "CWSPEED")
 // No keyer, but its speed: the speed's own key.
-KEYMAP_ROW(TS480,           7, '1', "settingSay(CWSPEED)",   "settingEntry(CWSPEED)",  "-", "none", "CWSPEED")
-KEYMAP_ROW(IC7300 | IC706 | FT8X7_OTHER | QMX, 7, '1', "settingSay(KYR)", "none",            "-", "none", "-")
+KEYMAP_ROW(IC7300 | TS480,  7, '1', "settingSay(CWSPEED)",   "settingEntry(CWSPEED)",  "-", "none", "CWSPEED")
+KEYMAP_ROW(IC706 | FT8X7_OTHER | QMX, 7, '1', "settingSay(KYR)",   "none",                   "-", "none", "-")
 KEYMAP_ROW(FT857,           7, '2', "settingSay(BK)",        "settingNext(BK)",        "settingSay(QSK)", "settingEntry(QSK)", "QSK")
 KEYMAP_ROW(IC7300,          7, '2', "settingSay(BK)",        "settingNext(BK)",        "-", "none", "BK")
 KEYMAP_ROW(FTDX10 | FT891 | FT817, 7, '2', "settingSay(BK)", "settingNext(BK)",        "-", "none", "-")

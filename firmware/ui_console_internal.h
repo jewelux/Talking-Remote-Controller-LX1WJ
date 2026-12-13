@@ -6,6 +6,12 @@
 #include "radio_features.h"
 #include "radio_globals.h"
 
+// One console line for a command handler: as typed, and in upper case.
+struct ConsoleInput {
+  const String& line;
+  const String& upper;
+};
+
 // A shared feature operation (radio_features.h) that did not succeed: prints why, with the speech
 // the other console commands give. Ok: false.
 bool reportFeatureFailure(FeatureStatus status, const char* label);

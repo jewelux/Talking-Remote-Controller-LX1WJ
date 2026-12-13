@@ -17,7 +17,7 @@ static constexpr uint32_t KEYPAD_ANSWER_SPEECH_QUIET_MS = 2000;
 static uint32_t s_writesBeforeKey = 0;
 
 void keypadForgetRadioActivity() {
-  g_radioReplyTimedOut = false;
+  clearRadioReplyTimeout();
   s_writesBeforeKey = serialTransportWriteCount();
 }
 
@@ -132,7 +132,7 @@ bool KeypadAnswer::unavailable(bool available) {
 }
 
 bool KeypadAnswer::timedOut() {
-  if (!g_radioReplyTimedOut) return false;
+  if (!radioReplyTimedOut()) return false;
   fail(KeypadFailure::Timeout);
   return true;
 }
@@ -335,7 +335,7 @@ void speakVfoFrequency(char which, uint64_t hz) {
 }
 
 void holdKeypadPolling() {
-  g_suspendPollingUntilMs = millis() + KEYPAD_POLL_SUSPEND_MS;
+  holdPollingForMs(KEYPAD_POLL_SUSPEND_MS);
 }
 
 void prepareKeypadSpeechResponse() {
@@ -345,7 +345,7 @@ void prepareKeypadSpeechResponse() {
 }
 
 void prepareKeypadRadioWrite() {
-  g_suspendPollingUntilMs = millis() + KEYPAD_WRITE_POLL_SUSPEND_MS;
+  holdPollingForMs(KEYPAD_WRITE_POLL_SUSPEND_MS);
   g_suppressFreqSpeakUntilMs = millis() + KEYPAD_ANSWER_SPEECH_QUIET_MS;
   cancelPendingFreqAnnouncement();
 }

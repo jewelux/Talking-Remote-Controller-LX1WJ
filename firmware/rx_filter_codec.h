@@ -26,6 +26,9 @@ FilterModeGroup civFilterModeGroup(uint8_t mode);
 // Whether encoding is one of the Yaesu newcat radios (FTDX10, FTDX101, FT-891).
 bool rxFilterEncodingIsYaesu(RxFilterEncoding encoding);
 
+// Whether encoding is a Kenwood's SL and SH (TS-480, TS-2000).
+bool rxFilterEncodingIsKenwood(RxFilterEncoding encoding);
+
 // Whether level's values depend on the mode (the width, the cuts and their slopes).
 bool rxFilterLevelByMode(RxFilterLevel level);
 // Whether level is a cut slope (6 or 18 dB/oct), which takes only its exact values.
@@ -61,7 +64,8 @@ struct RxFilterScale {
 enum class RxFilterRead : uint8_t { Ok, NoReply, Unknown };
 
 // The scale of level (Width, LowCut, HighCut and the slopes) in group on a radio of encoding;
-// false where it has none (a Yaesu width in AM or FM, a TS-480 cut in CW, FM on the FT-891).
+// false where it has none (a Yaesu width in AM or FM, a TS-480 cut in CW or width in SSB, FM on the
+// FT-891).
 bool rxFilterScaleFor(RxFilterEncoding encoding, RxFilterLevel level, FilterModeGroup group,
                       RxFilterScale& out);
 // The code of value: 0 is the zero code where the scale has one; any other value goes to the
@@ -127,11 +131,20 @@ bool yaesuCutMenu(RxFilterEncoding encoding, RxFilterLevel level, FilterModeGrou
                   size_t size);
 uint8_t yaesuCutDigits(RxFilterLevel level);
 
-// --- Kenwood TS-480 ---
+// --- Kenwood TS-480 and TS-2000 ---
 // SL and SH, the slope tune: the low cut and the high cut as a code of two digits. Read "SL;" and
-// "SH;", the reply prefix without ';'. Codes as kenwoodTs480 scales give them.
+// "SH;", the reply prefix without ';'. Codes as the radio's scales give them.
 bool kenwoodCutDecode(const char* digits, uint8_t& codeOut);
 bool kenwoodCutEncode(RxFilterLevel level, uint8_t code, char* out, size_t size);
+// FWnnnn, the width in CW and FSK, in Hz: the values of the scale. Read "FW;", reply prefix "FW". In
+// the other modes FW is something else (narrow, normal) or refused, and is not used.
+bool kenwoodWidthDecode(const char* digits, uint16_t& hzOut);
+bool kenwoodWidthEncode(uint16_t hz, char* out, size_t size);
+// BPnnn, the TS-2000's manual beat cancel frequency, nnn = 000..063 (its command table). The table
+// gives no Hz: 200 Hz and 50 Hz a step, 200..3350, is flrig's scale; the manual says approx.
+// 300..3000. Read "BP;", reply prefix "BP". The encoder takes only a multiple of 50 Hz.
+bool kenwoodNotchFreqDecode(const char* digits, int16_t& hzOut);
+bool kenwoodNotchFreqEncode(int16_t hz, char* out, size_t size);
 
 // --- Icom CI-V ---
 // 1A 03: the width of the current filter as one BCD byte, 00..40 (SSB, CW), 00..31 (RTTY), 00..49

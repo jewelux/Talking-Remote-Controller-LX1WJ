@@ -5,6 +5,7 @@
 #include "protocol_ascii.h"
 #include "protocol_ops_ascii.h"
 #include "protocol_ops_civ.h"
+#include "protocol_ops_kenwood.h"
 #include "radio_catalog.h"
 #include "radio_globals.h"
 #include "radio_protocol.h"
@@ -21,8 +22,10 @@ static bool isFt817WithoutDsp() {
   return currentIsFt817Family();
 }
 
-static bool isTs480() {
-  return currentRadioModel() == RadioModel::Ts480;
+// The TS-480 and TS-2000: NR0 off, NR1 and NR2 the two levels.
+static bool hasKenwoodTwoLevelNr() {
+  const RadioModel model = currentRadioModel();
+  return model == RadioModel::Ts480 || model == RadioModel::Ts2000;
 }
 
 // ---- AGC ----
@@ -98,79 +101,139 @@ FeatureStatus agcSet(AgcMode mode, AgcMode& out) {
   return status;
 }
 
-// ---- Yaesu ASCII NR and NB levels ----
+// ---- ASCII levels in the radio's steps ----
 
-bool yaesuRxLevelRange(RxLevel level, uint16_t& minOut, uint16_t& maxOut) {
-  if (currentProtocolType() != PROTO_YAESU_FTDX_ASCII) return false;
-  const RadioCapabilities& caps = currentProfile().caps;
-  if (level == RxLevel::Nr ? !caps.getNrLevel : !caps.getNbLevel) return false;
-  minOut = level == RxLevel::Nr ? 1 : 0;
-  maxOut = level == RxLevel::Nr ? 15 : 10;
-  return true;
+bool steppedLevelRange(RxLevel level, uint16_t& minOut, uint16_t& maxOut) {
+  return asciiRxLevelRange(currentProfile(), level, false, minOut, maxOut);
 }
 
-FeatureStatus yaesuRxLevelQuery(RxLevel level, uint16_t& valueOut) {
+bool steppedLevelSetRange(RxLevel level, uint16_t& minOut, uint16_t& maxOut) {
+  return asciiRxLevelRange(currentProfile(), level, true, minOut, maxOut);
+}
+
+FeatureStatus steppedLevelQuery(RxLevel level, uint16_t& valueOut) {
   uint16_t min = 0;
   uint16_t max = 0;
-  if (!yaesuRxLevelRange(level, min, max)) return FeatureStatus::Unsupported;
+  if (!steppedLevelRange(level, min, max)) return FeatureStatus::Unsupported;
   return asciiQueryRxLevel(currentProfile(), level, valueOut, kCatReplyTimeoutMs) ? FeatureStatus::Ok
                                                                      : failure(FeatureStatus::NoReply);
 }
 
-FeatureStatus yaesuRxLevelSet(RxLevel level, uint16_t value, uint16_t& valueOut) {
+FeatureStatus steppedLevelSet(RxLevel level, uint16_t value, uint16_t& valueOut) {
   uint16_t min = 0;
   uint16_t max = 0;
-  const RadioCapabilities& caps = currentProfile().caps;
-  if (!yaesuRxLevelRange(level, min, max) || (level == RxLevel::Nr ? !caps.setNrLevel : !caps.setNbLevel)) {
-    return FeatureStatus::Unsupported;
-  }
+  if (!steppedLevelSetRange(level, min, max)) return FeatureStatus::Unsupported;
   if (value < min || value > max) return FeatureStatus::Invalid;
   if (!asciiSetRxLevel(currentProfile(), level, value)) return failure(FeatureStatus::Failed);
   valueOut = value;
   return FeatureStatus::Ok;
 }
 
-FeatureStatus yaesuRxLevelStep(RxLevel level, int delta, uint16_t& valueOut) {
+FeatureStatus steppedLevelStep(RxLevel level, int delta, uint16_t& valueOut) {
   uint16_t min = 0;
   uint16_t max = 0;
-  if (!yaesuRxLevelRange(level, min, max)) return FeatureStatus::Unsupported;
+  if (!steppedLevelRange(level, min, max)) return FeatureStatus::Unsupported;
   uint16_t now = 0;
-  const FeatureStatus status = yaesuRxLevelQuery(level, now);
+  const FeatureStatus status = steppedLevelQuery(level, now);
   if (status != FeatureStatus::Ok) return status;
   int next = (int)now + delta;
   if (next < min) next = min;
   if (next > max) next = max;
-  return yaesuRxLevelSet(level, (uint16_t)next, valueOut);
+  return steppedLevelSet(level, (uint16_t)next, valueOut);
 }
 
 // ---- Auto notch ----
 
-FeatureStatus autoNotchQuery(bool& on) {
+uint8_t autoNotchLevelCount() {
+  const RadioProfile& sp = currentProfile();
+  if (!sp.caps.getAutoNotch || !isAsciiProtocol(currentProtocolType())) return 0;
+  const uint8_t levels = asciiAutoNotchLevels(sp);
+  return levels > 1 ? levels : 0;
+}
+
+// The radio's value: 0 off, 1 on or the first auto notch, 2 the second.
+static AutoNotchState autoNotchState(uint8_t value) {
+  return {value != 0, autoNotchLevelCount() ? value : (uint8_t)0};
+}
+
+static FeatureStatus autoNotchRead(uint8_t& value) {
   const RadioProfile& sp = currentProfile();
   if (!sp.caps.getAutoNotch) return FeatureStatus::Unsupported;
   bool ok = false;
-  if (currentProtocolType() == PROTO_CIV) ok = civQueryAutoNotch(sp, on, kCatReplyTimeoutMs);
-  else if (currentProtocolType() == PROTO_YAESU_FTDX_ASCII) ok = asciiQueryAutoNotch(sp, on, kCatReplyTimeoutMs);
-  else return FeatureStatus::Unsupported;
+  if (currentProtocolType() == PROTO_CIV) {
+    bool on = false;
+    ok = civQueryAutoNotch(sp, on, kCatReplyTimeoutMs);
+    value = on ? 1 : 0;
+  } else if (isAsciiProtocol(currentProtocolType())) {
+    ok = asciiQueryAutoNotch(sp, value, kCatReplyTimeoutMs);
+  } else {
+    return FeatureStatus::Unsupported;
+  }
   return ok ? FeatureStatus::Ok : failure(FeatureStatus::NoReply);
 }
 
-FeatureStatus autoNotchSet(bool on) {
+static FeatureStatus autoNotchWrite(uint8_t value, AutoNotchState& out) {
   const RadioProfile& sp = currentProfile();
   if (!sp.caps.getAutoNotch || !sp.caps.setAutoNotch) return FeatureStatus::Unsupported;
   bool ok = false;
-  if (currentProtocolType() == PROTO_CIV) ok = civSetAutoNotch(sp, on);
-  else if (currentProtocolType() == PROTO_YAESU_FTDX_ASCII) ok = asciiSetAutoNotch(sp, on);
+  if (currentProtocolType() == PROTO_CIV) ok = civSetAutoNotch(sp, value != 0);
+  else if (isAsciiProtocol(currentProtocolType())) ok = asciiSetAutoNotch(sp, value);
   else return FeatureStatus::Unsupported;
-  return ok ? FeatureStatus::Ok : failure(FeatureStatus::Failed);
+  if (!ok) return failure(FeatureStatus::Failed);
+  out = autoNotchState(value);
+  return FeatureStatus::Ok;
 }
 
-FeatureStatus autoNotchToggle(bool& on) {
+FeatureStatus autoNotchQuery(AutoNotchState& out) {
+  uint8_t value = 0;
+  const FeatureStatus status = autoNotchRead(value);
+  if (status == FeatureStatus::Ok) out = autoNotchState(value);
+  return status;
+}
+
+FeatureStatus autoNotchSet(bool on, AutoNotchState& out) {
+  return autoNotchWrite(on ? 1 : 0, out);
+}
+
+FeatureStatus autoNotchSetLevel(uint8_t level, AutoNotchState& out) {
+  const uint8_t levels = autoNotchLevelCount();
+  if (!levels) return FeatureStatus::Unsupported;
+  if (level > levels) return FeatureStatus::Invalid;
+  return autoNotchWrite(level, out);
+}
+
+FeatureStatus autoNotchToggle(AutoNotchState& out) {
   if (!currentProfile().caps.setAutoNotch) return FeatureStatus::Unsupported;
-  bool now = false;
-  const FeatureStatus status = autoNotchQuery(now);
+  uint8_t value = 0;
+  const FeatureStatus status = autoNotchRead(value);
   if (status != FeatureStatus::Ok) return status;
-  const FeatureStatus set = autoNotchSet(!now);
+  const uint8_t last = autoNotchLevelCount() ? autoNotchLevelCount() : 1;
+  return autoNotchWrite(value >= last ? 0 : value + 1, out);
+}
+
+// ---- Auto beat cancel ----
+
+// With EXPERIMENTAL every cap is on, but only the TS-2000 has it.
+static bool hasAutoBeatCancel() {
+  return currentRadioModel() == RadioModel::Ts2000 && currentProfile().caps.getAutoBeatCancel;
+}
+
+FeatureStatus autoBeatCancelQuery(bool& on) {
+  if (!hasAutoBeatCancel()) return FeatureStatus::Unsupported;
+  return kenwoodQueryAutoBeatCancel(currentProfile(), on, kCatReplyTimeoutMs) ? FeatureStatus::Ok
+                                                                              : failure(FeatureStatus::NoReply);
+}
+
+FeatureStatus autoBeatCancelSet(bool on) {
+  if (!hasAutoBeatCancel() || !currentProfile().caps.setAutoBeatCancel) return FeatureStatus::Unsupported;
+  return kenwoodSetAutoBeatCancel(currentProfile(), on) ? FeatureStatus::Ok : failure(FeatureStatus::Failed);
+}
+
+FeatureStatus autoBeatCancelToggle(bool& on) {
+  bool now = false;
+  const FeatureStatus status = autoBeatCancelQuery(now);
+  if (status != FeatureStatus::Ok) return status;
+  const FeatureStatus set = autoBeatCancelSet(!now);
   if (set == FeatureStatus::Ok) on = !now;
   return set;
 }
@@ -364,19 +427,17 @@ FeatureStatus rfGainStep(int deltaPercent, uint8_t& percentOut) {
 
 // ---- Noise reduction ----
 
-// The TS-480 NR has two levels, which the plain on/off commands cannot reach.
+// The TS-480 and TS-2000 NR has two levels, which the plain on/off commands cannot reach.
 static constexpr uint8_t kTs480NrLevels = 2;
 
 static bool ts480ReadNrLevel(uint8_t& level) {
   const RadioProfile& sp = currentProfile();
-  String line;
-  if (!transactAsciiCommand(sp.commands->nrGet, line, sp.commands->nrReplyPrefix, kCatReplyTimeoutMs)) return false;
-  int start = (int)strlen(sp.commands->nrReplyPrefix);
-  int semi = line.indexOf(';', start);
-  if (semi < 0) semi = line.length();
-  String value = line.substring(start, semi);
-  value.trim();
-  const int parsed = value.toInt();
+  int32_t parsed = 0;
+  AsciiReply line;
+  if (!transactAsciiCommand(sp.commands->nrGet, line, sp.commands->nrReplyPrefix, kCatReplyTimeoutMs) ||
+      !parseAsciiSignedResponse(line, sp.commands->nrReplyPrefix, parsed)) {
+    return false;
+  }
   level = parsed <= 0 ? 0 : parsed >= kTs480NrLevels ? kTs480NrLevels : (uint8_t)parsed;
   return true;
 }
@@ -401,7 +462,7 @@ static FeatureStatus ts480NrStep(NrState& out) {
 
 FeatureStatus nrQuery(NrState& out) {
   if (!currentProfile().caps.getNr || isFt817WithoutDsp()) return FeatureStatus::Unsupported;
-  if (isTs480()) {
+  if (hasKenwoodTwoLevelNr()) {
     uint8_t level = 0;
     if (!ts480ReadNrLevel(level)) return failure(FeatureStatus::NoReply);
     rememberLiveNr(level != 0, millis());
@@ -423,7 +484,7 @@ FeatureStatus nrSet(bool on) {
 }
 
 uint8_t nrLevelCount() {
-  return isTs480() ? kTs480NrLevels : 0;
+  return hasKenwoodTwoLevelNr() ? kTs480NrLevels : 0;
 }
 
 FeatureStatus nrSetLevel(uint8_t level, NrState& out) {
@@ -434,7 +495,7 @@ FeatureStatus nrSetLevel(uint8_t level, NrState& out) {
 FeatureStatus nrToggle(NrState& out) {
   if (isFt817WithoutDsp()) return FeatureStatus::Unsupported;
   if (!currentProfile().caps.setNr) return capWriteAccess(&RadioCapabilities::setNr);
-  if (isTs480()) return ts480NrStep(out);
+  if (hasKenwoodTwoLevelNr()) return ts480NrStep(out);
   bool next = false;
   if (isFt8x7()) {
     const FeatureStatus status = ft8x7ToggleFlag(Ft8x7Flag::Dnr, next);

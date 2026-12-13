@@ -1244,7 +1244,7 @@
 				)
 			)
 		)
-		(property "Value" "12K"
+		(property "Value" "3.3K"
 			(at 5.08 2.37 90)
 			(layer "F.Fab")
 			(uuid "064dd917-101b-4111-94b2-ae291d8ca4c0")
@@ -1283,6 +1283,12 @@
 		(path "/a07093f0-2ddc-4753-b623-4b1e1ff4cc73")
 		(sheetname "/")
 		(sheetfile "MiniHamTRC-V2-KiCad.kicad_sch")
+		(units
+			(unit
+				(name "A")
+				(pins "1" "2")
+			)
+		)
 		(attr through_hole)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
@@ -1579,6 +1585,187 @@
 			(net "Net-(Q1-B)")
 			(pintype "passive")
 			(uuid "6f16a3b9-ecdb-47ac-96f0-fda865567626")
+		)
+		(embedded_fonts no)
+		(model "${KICAD9_3DMODEL_DIR}/Resistor_THT.3dshapes/R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal.step"
+			(offset
+				(xyz 0 0 0)
+			)
+			(scale
+				(xyz 1 1 1)
+			)
+			(rotate
+				(xyz 0 0 0)
+			)
+		)
+	)
+	(footprint "_MyFootprintsLX1WJ:R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal_CNC"
+		(layer "F.Cu")
+		(uuid "473a4230-5951-4564-a6c0-54aa640852f1")
+		(at 94.6 91.425)
+		(descr "Resistor, Axial_DIN0207 series, Axial, Horizontal, pin pitch=10.16mm, 0.25W = 1/4W, length*diameter=6.3*2.5mm^2, http://cdn-reichelt.de/documents/datenblatt/B400/1_4W%23YAG.pdf")
+		(tags "Resistor Axial_DIN0207 series Axial Horizontal pin pitch 10.16mm 0.25W = 1/4W length 6.3mm diameter 2.5mm")
+		(property "Reference" "R6"
+			(at 5.08 -2.37 0)
+			(layer "F.SilkS")
+			(uuid "720e2048-9bea-4398-962e-f448ef27d727")
+			(effects
+				(font
+					(size 1 1)
+					(thickness 0.15)
+				)
+			)
+		)
+		(property "Value" "6.8K"
+			(at 5.08 2.37 0)
+			(layer "F.Fab")
+			(uuid "546f0d04-0c46-4fc8-8a78-db852b3d5a2c")
+			(effects
+				(font
+					(size 1 1)
+					(thickness 0.15)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 0 0 0)
+			(layer "F.Fab")
+			(hide yes)
+			(uuid "703606c4-8dd1-458f-8c84-861bb1c130b2")
+			(effects
+				(font
+					(size 1.27 1.27)
+					(thickness 0.15)
+				)
+			)
+		)
+		(property "Description" "Resistor"
+			(at 0 0 0)
+			(layer "F.Fab")
+			(hide yes)
+			(uuid "08e93024-e206-4aa9-b69f-ea40d14876f8")
+			(effects
+				(font
+					(size 1.27 1.27)
+					(thickness 0.15)
+				)
+			)
+		)
+		(property ki_fp_filters "R_*")
+		(path "/24706ba9-62ef-4f1f-8a02-d132fb02eb7e")
+		(sheetname "/")
+		(sheetfile "MiniHamTRC-V2-KiCad.kicad_sch")
+		(units
+			(unit
+				(name "A")
+				(pins "1" "2")
+			)
+		)
+		(attr through_hole)
+		(duplicate_pad_numbers_are_jumpers no)
+		(fp_line
+			(start 1.04 0)
+			(end 1.81 0)
+			(stroke
+				(width 0.12)
+				(type solid)
+			)
+			(layer "F.SilkS")
+			(uuid "54136550-093d-4e39-9d57-852de731d5d3")
+		)
+		(fp_line
+			(start 9.12 0)
+			(end 8.35 0)
+			(stroke
+				(width 0.12)
+				(type solid)
+			)
+			(layer "F.SilkS")
+			(uuid "a20da8ed-fbab-40d6-a936-b863a32f8922")
+		)
+		(fp_rect
+			(start 1.81 -1.37)
+			(end 8.35 1.37)
+			(stroke
+				(width 0.12)
+				(type solid)
+			)
+			(fill no)
+			(layer "F.SilkS")
+			(uuid "7603fa24-c097-453a-aa32-9102aafcd721")
+		)
+		(fp_rect
+			(start -1.05 -1.5)
+			(end 11.21 1.5)
+			(stroke
+				(width 0.05)
+				(type solid)
+			)
+			(fill no)
+			(layer "F.CrtYd")
+			(uuid "0dd1e871-8f63-4fb4-b544-af17891caf18")
+		)
+		(fp_line
+			(start 0 0)
+			(end 1.93 0)
+			(stroke
+				(width 0.1)
+				(type solid)
+			)
+			(layer "F.Fab")
+			(uuid "9d44a080-8c7f-4b03-a6a0-5e679d3aef70")
+		)
+		(fp_line
+			(start 10.16 0)
+			(end 8.23 0)
+			(stroke
+				(width 0.1)
+				(type solid)
+			)
+			(layer "F.Fab")
+			(uuid "05b5f274-533e-48a0-807e-11933e4df5f1")
+		)
+		(fp_rect
+			(start 1.93 -1.25)
+			(end 8.23 1.25)
+			(stroke
+				(width 0.1)
+				(type solid)
+			)
+			(fill no)
+			(layer "F.Fab")
+			(uuid "3f68186e-3ce8-445d-827c-ef5d0174f890")
+		)
+		(fp_text user "${REFERENCE}"
+			(at 5.08 0 0)
+			(layer "F.Fab")
+			(uuid "39a2cd09-a53a-4923-834d-0593c150b67d")
+			(effects
+				(font
+					(size 1 1)
+					(thickness 0.15)
+				)
+			)
+		)
+		(pad "1" thru_hole circle
+			(at 0 0)
+			(size 3 3)
+			(drill 0.8)
+			(layers "*.Cu" "*.Mask")
+			(remove_unused_layers no)
+			(net "GND")
+			(pintype "passive")
+			(uuid "c9fc76b7-f190-4140-bac7-c4d84aa92398")
+		)
+		(pad "2" thru_hole circle
+			(at 10.16 0)
+			(size 3 3)
+			(drill 0.8)
+			(layers "*.Cu" "*.Mask")
+			(remove_unused_layers no)
+			(net "Net-(U1-GPIO9)")
+			(pintype "passive")
+			(uuid "7e8c8e24-3533-4a81-a344-5bff34d6e6a9")
 		)
 		(embedded_fonts no)
 		(model "${KICAD9_3DMODEL_DIR}/Resistor_THT.3dshapes/R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal.step"

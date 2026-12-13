@@ -14,6 +14,11 @@
 #include "ft8x7_codec.h"
 #include "ft8x7_model.h"
 
+// The FT-857/897 EEPROM below this address (0x0000..0x0065) holds table data that starts A5 5A
+// A5 5A, most likely the calibration: ADMS files leave it out. YEEPROM! writes there only with
+// FORCE, on every FT-8x7 model.
+static constexpr uint16_t FT8X7_EEPROM_PROTECTED_END = 0x0066;
+
 // Settings kept as one bit, or as a group of bits of which any set means on.
 enum class Ft8x7Flag : uint8_t {
   Nb,

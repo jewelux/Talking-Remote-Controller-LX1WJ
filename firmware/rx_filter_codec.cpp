@@ -3,6 +3,7 @@
 #include <array>
 #include <stdio.h>
 
+#include "bcd_codec.h"
 #include "cat_setting_codec.h"
 
 namespace {
@@ -51,6 +52,18 @@ constexpr uint16_t kTs480LowCutsAm[] = {0, 100, 200, 500};
 constexpr uint16_t kTs480HighCutsSsbFm[] = {1000, 1200, 1400, 1600, 1800, 2000, 2200,
                                             2400, 2600, 2800, 3000, 3400, 4000, 5000};
 constexpr uint16_t kTs480HighCutsAm[] = {2500, 3000, 4000, 5000};
+
+// --- TS-2000 SL and SH (its PC control command table; Hamlib ts2000_slope_filter_low/high) ---
+// The low cuts and the AM high cuts are the TS-480's. In SSB and FM the high cut has 12 steps,
+// 1400..5000 Hz, where the TS-480 starts at 1000. (Hamlib's low cut table gives 1000 Hz as code 1
+// of the data filter by a typo; code 11 is 1000 Hz as on the TS-480.)
+constexpr uint16_t kTs2000HighCutsSsbFm[] = {1400, 1600, 1800, 2000, 2200, 2400,
+                                             2600, 2800, 3000, 3400, 4000, 5000};
+
+// --- TS-480 and TS-2000 FW (the PC command reference, the PC control command table; Hamlib
+// ts480_filter_width and ts2000_filter_width, flrig) ---
+constexpr uint16_t kKenwoodCwWidths[] = {50, 80, 100, 150, 200, 300, 400, 500, 600, 1000, 2000};
+constexpr uint16_t kKenwoodFskWidths[] = {250, 500, 1000, 1500};
 
 // --- Icom 1A 03 (the IC-7300 / IC-9700 / IC-7760 CI-V guides; Hamlib icom.c) ---
 // SSB, CW and RTTY: 00..09 = 50..500 Hz in 50 Hz steps, 10..40 = 600..3600 Hz in 100 Hz steps
@@ -183,6 +196,10 @@ bool rxFilterEncodingIsYaesu(RxFilterEncoding encoding) {
          encoding == RxFilterEncoding::YaesuFt891;
 }
 
+bool rxFilterEncodingIsKenwood(RxFilterEncoding encoding) {
+  return encoding == RxFilterEncoding::KenwoodTs480 || encoding == RxFilterEncoding::KenwoodTs2000;
+}
+
 bool rxFilterLevelByMode(RxFilterLevel level) {
   return level == RxFilterLevel::Width || isCutLevel(level);
 }
@@ -213,6 +230,11 @@ bool rxFilterScaleFor(RxFilterEncoding encoding, RxFilterLevel level, FilterMode
           return scaleOf(kIcomWidths, RxFilterZero::None, out);
         }
         return false;
+      case RxFilterEncoding::KenwoodTs480:
+      case RxFilterEncoding::KenwoodTs2000:
+        if (group == FilterModeGroup::Cw) return scaleOf(kKenwoodCwWidths, RxFilterZero::None, out);
+        if (group == FilterModeGroup::Rtty) return scaleOf(kKenwoodFskWidths, RxFilterZero::None, out);
+        return false;
       default: return false;
     }
   }
@@ -226,7 +248,7 @@ bool rxFilterScaleFor(RxFilterEncoding encoding, RxFilterLevel level, FilterMode
       default: return scaleOf(kYaesuCutSlopes, RxFilterZero::None, out);
     }
   }
-  if (encoding == RxFilterEncoding::KenwoodTs480) {
+  if (rxFilterEncodingIsKenwood(encoding)) {
     const bool am = group == FilterModeGroup::Am;
     if (!am && group != FilterModeGroup::Ssb && group != FilterModeGroup::Fm) return false;
     // A low cut of 0 Hz is no cut, below the other values.
@@ -235,8 +257,9 @@ bool rxFilterScaleFor(RxFilterEncoding encoding, RxFilterLevel level, FilterMode
                 : scaleOf(kTs480LowCutsSsbFm, RxFilterZero::Below, out);
     }
     if (level == RxFilterLevel::HighCut) {
-      return am ? scaleOf(kTs480HighCutsAm, RxFilterZero::None, out)
-                : scaleOf(kTs480HighCutsSsbFm, RxFilterZero::None, out);
+      if (am) return scaleOf(kTs480HighCutsAm, RxFilterZero::None, out);
+      return encoding == RxFilterEncoding::KenwoodTs2000 ? scaleOf(kTs2000HighCutsSsbFm, RxFilterZero::None, out)
+                                                         : scaleOf(kTs480HighCutsSsbFm, RxFilterZero::None, out);
     }
   }
   return false;
@@ -293,7 +316,14 @@ bool rxFilterScaleNext(const RxFilterScale& scale, uint16_t value, int delta, ui
   return true;
 }
 
+// The TS-2000's BP000..BP063 in Hz (flrig TS2000).
+static constexpr RxFilterSpan kTs2000NotchSpan = {200, 3350, 50};
+
 bool rxFilterSpanFor(RxFilterEncoding encoding, RxFilterLevel level, RxFilterSpan& out) {
+  if (encoding == RxFilterEncoding::KenwoodTs2000 && level == RxFilterLevel::NotchFreq) {
+    out = kTs2000NotchSpan;
+    return true;
+  }
   if (!rxFilterEncodingIsYaesu(encoding)) return false;
   switch (level) {
     case RxFilterLevel::IfShift: out = {-1200, 1200, 20}; return true;
@@ -462,14 +492,33 @@ bool kenwoodCutEncode(RxFilterLevel level, uint8_t code, char* out, size_t size)
   return false;
 }
 
+bool kenwoodWidthDecode(const char* digits, uint16_t& hzOut) {
+  return digits && asciiDigitsDecode(digits, 4, hzOut);
+}
+
+bool kenwoodWidthEncode(uint16_t hz, char* out, size_t size) {
+  return hz <= 9999 && fits(snprintf(out, size, "FW%04u;", (unsigned)hz), size);
+}
+
+bool kenwoodNotchFreqDecode(const char* digits, int16_t& hzOut) {
+  uint16_t value = 0;
+  if (!digits || !asciiDigitsDecode(digits, 3, value) || value > 63) return false;
+  hzOut = (int16_t)(kTs2000NotchSpan.min + value * kTs2000NotchSpan.step);
+  return true;
+}
+
+bool kenwoodNotchFreqEncode(int16_t hz, char* out, size_t size) {
+  const RxFilterSpan& span = kTs2000NotchSpan;
+  if (hz < span.min || hz > span.max || (hz - span.min) % span.step) return false;
+  return fits(snprintf(out, size, "BP%03d;", (hz - span.min) / span.step), size);
+}
+
 bool civWidthCodeDecode(uint8_t raw, uint8_t& codeOut) {
-  const uint8_t hi = raw >> 4;
-  const uint8_t lo = raw & 0x0F;
-  if (hi > 9 || lo > 9) return false;
-  codeOut = (uint8_t)(hi * 10 + lo);
+  if (!bcdByteValid(raw)) return false;
+  codeOut = bcdByteDecode(raw);
   return true;
 }
 
 uint8_t civWidthCodeEncode(uint8_t code) {
-  return (uint8_t)(((code / 10) << 4) | (code % 10));
+  return bcdByteEncode(code);
 }

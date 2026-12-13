@@ -136,9 +136,11 @@ bool handleConsoleRxFilter(const String& line, const String& upper) {
 
 void printRxFilterHelp() {
   const bool yaesu = rxFilterEncodingIsYaesu(currentProfile().settings.rxFilter);
+  const bool kenwood = rxFilterEncodingIsKenwood(currentProfile().settings.rxFilter);
   if (rxFilterLevelSupported(RxFilterLevel::Width)) {
     helpLine(yaesu ? "WIDTH? | WIDTH <Hz> | NORMAL | STEP <+-n>  (filter width of the mode, to its nearest width; not AM, FM)"
-                   : "WIDTH? | WIDTH <Hz> | STEP <+-n>  (width of the current filter, to its nearest width; not FM)");
+             : kenwood ? "WIDTH? | WIDTH <Hz> | STEP <+-n>  (filter width in CW and FSK, to its nearest width)"
+                       : "WIDTH? | WIDTH <Hz> | STEP <+-n>  (width of the current filter, to its nearest width; not FM)");
   }
   if (rxFilterSwitchSupported(RxFilterSwitch::Narrow)) {
     helpLine(isFt8x7() ? "NAR?  (narrow, of the current band)" : "NAR? | NAR OFF | ON | TOGGLE  (narrow)");
@@ -147,7 +149,8 @@ void printRxFilterHelp() {
     helpLine("IFSHIFT? | IFSHIFT <-1200..1200> | CENTER | STEP <+-n>  (Hz, 20 Hz steps)");
   }
   if (rxFilterLevelSupported(RxFilterLevel::NotchFreq)) {
-    helpLine("NOTCHFREQ? | NOTCHFREQ <10..3200> | STEP <+-n>  (manual notch, Hz, 10 Hz steps)");
+    helpLine(yaesu ? "NOTCHFREQ? | NOTCHFREQ <10..3200> | STEP <+-n>  (manual notch, Hz, 10 Hz steps)"
+                   : "NOTCHFREQ? | NOTCHFREQ <200..3350> | STEP <+-n>  (manual notch, about Hz, 50 Hz steps)");
   }
   if (rxFilterSwitchSupported(RxFilterSwitch::Contour)) helpLine("CONTOUR? | CONTOUR OFF | ON | TOGGLE");
   if (rxFilterLevelSupported(RxFilterLevel::ContourFreq)) {

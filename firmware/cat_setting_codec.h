@@ -126,6 +126,13 @@ bool asciiOnOffDigitDecode(const char* digits, bool& onOut);
 // to 5. The raw value of hz, kept within 300..900.
 uint16_t civCwPitchRawToHz(uint16_t raw);
 uint16_t civCwPitchHzToRaw(uint16_t hz);
+// Icom 14 0C, the keyer speed: 0..255 = 6..48 WPM, linear. The radio goes to a speed up to 5 raw
+// below its linear value (Hamlib's cw_lookup table, which decode gives at every point). Encode
+// keeps the WPM within the range.
+inline constexpr uint16_t kCivCwSpeedMinWpm = 6;
+inline constexpr uint16_t kCivCwSpeedMaxWpm = 48;
+uint16_t civCwSpeedRawToWpm(uint16_t raw);
+uint16_t civCwSpeedWpmToRaw(uint16_t wpm);
 // Yaesu KP: 00..75 = 300..1050 Hz in 10 Hz steps. Decode takes the two digits after "KP"; encode
 // the nearest step, kept within the range.
 bool yaesuKpDecode(const char* digits, uint16_t& hzOut);
@@ -153,6 +160,16 @@ uint8_t meterPercent(uint16_t raw, uint16_t fullScale);
 void civToneEncode(uint16_t tenths, uint8_t out[3]);
 bool civToneDecode(const uint8_t* bcd, uint16_t& tenthsOut);
 
-// An ASCII lock reply digit: on unless it is one of offDigits ("0", or "04" on the FTDX101).
-// False when digit is not a digit.
-bool asciiLockDigitDecode(char digit, const char* offDigits, bool& onOut);
+// An ASCII lock reply after its letters: on when any digit is not one of offDigits ("0", or "04"
+// on the FTDX101; the Kenwoods answer two digits for two locks). False on anything but digits (the
+// ';' may be left out).
+bool asciiLockDecode(const char* digits, const char* offDigits, bool& onOut);
+
+// Kenwood TN and CN: the tone number of tenths in table (radio_setting_types.h), and back. TN's
+// 1750 Hz burst (TS-2000 39, TS-480 42) is not a CTCSS tone and is left out. False for a tone the
+// radio does not have, or table None.
+bool kenwoodCtcssToneNumber(KenwoodToneTable table, uint16_t tenths, uint8_t& numberOut);
+bool kenwoodCtcssToneAt(KenwoodToneTable table, uint8_t number, uint16_t& tenthsOut);
+// The next tone of table from tenths, up (dir > 0) or down, kept at the ends; tenths itself need
+// not be one of them. tenths for table None.
+uint16_t kenwoodCtcssToneStep(KenwoodToneTable table, uint16_t tenths, int8_t dir);

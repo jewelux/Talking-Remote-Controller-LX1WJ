@@ -85,7 +85,7 @@ void toggleBank2FilterShape();
 // can be set to, then Enter sets it. On the FT-8x7 experimental, written to the EEPROM.
 void queryBank2Agc();
 void beginBank2AgcSelect();
-// The auto notch (autoNotchQuery) and its toggle.
+// The auto notch (autoNotchQuery) and its toggle (on the TS-480 off, 1, 2).
 void queryBank2AutoNotch();
 void toggleBank2AutoNotch();
 // The attenuator (attQuery) and the preamp (preampQuery); the steps go to the next level, from

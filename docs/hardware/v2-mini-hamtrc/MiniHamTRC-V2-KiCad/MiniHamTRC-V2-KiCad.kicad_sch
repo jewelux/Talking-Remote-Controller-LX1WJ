@@ -4591,6 +4591,12 @@
 		(uuid "0a781e39-61f0-4257-b482-0e87d00211e8")
 	)
 	(junction
+		(at 76.2 97.79)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "1568ffb2-75da-44f8-8a0b-6455f970ec48")
+	)
+	(junction
 		(at 62.23 157.48)
 		(diameter 0)
 		(color 0 0 0 0)
@@ -4866,7 +4872,7 @@
 	)
 	(wire
 		(pts
-			(xy 71.12 97.79) (xy 90.17 97.79)
+			(xy 71.12 97.79) (xy 76.2 97.79)
 		)
 		(stroke
 			(width 0)
@@ -4893,6 +4899,16 @@
 			(type default)
 		)
 		(uuid "2475af68-a895-46e2-a4e9-1bfb7f5664bf")
+	)
+	(wire
+		(pts
+			(xy 76.2 97.79) (xy 76.2 107.95)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "24cbdef9-8a00-44f1-80aa-e3e78a25478f")
 	)
 	(wire
 		(pts
@@ -4976,6 +4992,16 @@
 	)
 	(wire
 		(pts
+			(xy 68.58 107.95) (xy 76.2 107.95)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "370bf780-5440-458c-a54e-f151c3627d48")
+	)
+	(wire
+		(pts
 			(xy 77.47 115.57) (xy 77.47 165.1)
 		)
 		(stroke
@@ -4993,6 +5019,16 @@
 			(type default)
 		)
 		(uuid "38ccd2e9-2fcf-4222-a02d-c0aad24a952f")
+	)
+	(wire
+		(pts
+			(xy 68.58 119.38) (xy 68.58 107.95)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "3a92b65f-1312-4012-aabc-9feb4dc9bcaf")
 	)
 	(wire
 		(pts
@@ -5236,6 +5272,16 @@
 	)
 	(wire
 		(pts
+			(xy 53.34 97.79) (xy 63.5 97.79)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "6ff32121-6cf3-44e9-aacf-05c962aa5283")
+	)
+	(wire
+		(pts
 			(xy 62.23 143.51) (xy 62.23 149.86)
 		)
 		(stroke
@@ -5366,6 +5412,16 @@
 	)
 	(wire
 		(pts
+			(xy 76.2 97.79) (xy 90.17 97.79)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "9274a8f4-5a8d-4e5d-bc29-ce59a9c44330")
+	)
+	(wire
+		(pts
 			(xy 85.09 139.7) (xy 222.25 139.7)
 		)
 		(stroke
@@ -5383,16 +5439,6 @@
 			(type default)
 		)
 		(uuid "98e8411c-4819-415d-827f-5b1b3656af52")
-	)
-	(wire
-		(pts
-			(xy 53.34 97.79) (xy 63.5 97.79)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "991b3a6e-d34d-41df-a8d4-880a2f7c096f")
 	)
 	(wire
 		(pts
@@ -5533,6 +5579,16 @@
 			(type default)
 		)
 		(uuid "c9e5998b-f59d-434e-9e24-23e0457a429a")
+	)
+	(wire
+		(pts
+			(xy 68.58 127) (xy 68.58 128.27)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "cd180986-e901-4690-845c-4a468914d0f4")
 	)
 	(wire
 		(pts
@@ -34607,6 +34663,163 @@
 		)
 	)
 	(symbol
+		(lib_id "_MyLibraryLX1WJ:GND")
+		(at 68.58 128.27 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(uuid "1de1b362-1e89-48f5-8ebe-a07dcc28e497")
+		(property "Reference" "#PWR04"
+			(at 68.58 134.62 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "GND"
+			(at 68.58 133.35 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 68.58 128.27 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 68.58 128.27 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Power symbol creates a global label with name \"GND\" , ground"
+			(at 68.58 128.27 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "7721182f-4591-4236-abd1-5654b40541b9")
+		)
+		(instances
+			(project "MiniHamTRC-V2-KiCad"
+				(path "/dc9e535e-c17e-4e20-b2b4-3375017bb174"
+					(reference "#PWR04")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "_MyLibraryLX1WJ:R")
+		(at 68.58 123.19 180)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "24706ba9-62ef-4f1f-8a02-d132fb02eb7e")
+		(property "Reference" "R6"
+			(at 68.834 124.46 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "6.8K"
+			(at 68.834 121.666 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 0.762 0.762)
+				)
+			)
+		)
+		(property "Footprint" "_MyFootprintsLX1WJ:R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal_CNC"
+			(at 70.358 123.19 90)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 68.58 123.19 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Resistor"
+			(at 68.58 123.19 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "b8c60781-ea28-45a6-bc6b-18fb2eaf0a1b")
+		)
+		(pin "2"
+			(uuid "894f254c-b64c-4e1e-90c2-61ab51696ca9")
+		)
+		(instances
+			(project "MiniHamTRC-V2-KiCad"
+				(path "/dc9e535e-c17e-4e20-b2b4-3375017bb174"
+					(reference "R6")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
 		(lib_id "Connector_Generic:Conn_02x04_Odd_Even")
 		(at 102.87 177.8 0)
 		(unit 1)
@@ -35401,7 +35614,7 @@
 				)
 			)
 		)
-		(property "Value" "12K"
+		(property "Value" "3.3K"
 			(at 68.834 98.044 90)
 			(show_name no)
 			(do_not_autoplace no)

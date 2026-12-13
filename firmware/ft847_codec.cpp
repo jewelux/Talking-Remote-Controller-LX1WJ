@@ -1,5 +1,7 @@
 #include "ft847_codec.h"
 
+#include "bcd_codec.h"
+
 void ft847BuildFrame(uint8_t opcode, uint8_t frame[5]) {
   frame[0] = 0x00;
   frame[1] = 0x00;
@@ -9,26 +11,15 @@ void ft847BuildFrame(uint8_t opcode, uint8_t frame[5]) {
 }
 
 uint64_t ft847DecodeFreqHz(const uint8_t data[4]) {
-  uint64_t digits = 0;
-  for (int i = 0; i < 4; ++i) {
-    digits = digits * 100ULL + (uint64_t)(((data[i] >> 4) & 0x0F) * 10 + (data[i] & 0x0F));
-  }
-  return digits * 10ULL;
+  return bcdDecodeMsbFirst(data, 4) * 10ULL;
 }
 
 void ft847EncodeFreqHz(uint64_t hz, uint8_t out[4]) {
-  uint32_t units10 = (uint32_t)((hz / 10ULL) % 100000000ULL);
-  for (int i = 3; i >= 0; --i) {
-    const uint8_t pair = (uint8_t)(units10 % 100);
-    units10 /= 100;
-    out[i] = (uint8_t)(((pair / 10) << 4) | (pair % 10));
-  }
+  bcdEncodeMsbFirst(hz / 10ULL, out, 4);
 }
 
 bool ft847FreqFieldValid(const uint8_t data[4]) {
-  for (int i = 0; i < 4; ++i) {
-    if (((data[i] >> 4) & 0x0F) > 9 || (data[i] & 0x0F) > 9) return false;
-  }
+  if (!bcdBytesValid(data, 4)) return false;
   const uint64_t hz = ft847DecodeFreqHz(data);
   return hz >= FT847_MIN_FREQ_HZ && hz <= FT847_MAX_FREQ_HZ;
 }

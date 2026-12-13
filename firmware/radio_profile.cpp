@@ -1,5 +1,6 @@
 #include "radio_profile.h"
 
+#include "civ_frame.h"
 #include "radio_catalog.h"
 #include "radio_prefs.h"
 #include "radio_state.h"
@@ -150,6 +151,7 @@ void printActiveProfileDetails() {
       {"width", &RadioCapabilities::getRxWidth, &RadioCapabilities::setRxWidth},
       {"nar", &RadioCapabilities::getNarrow, &RadioCapabilities::setNarrow},
       {"notchf", &RadioCapabilities::getNotchFreq, &RadioCapabilities::setNotchFreq},
+      {"beatc", &RadioCapabilities::getAutoBeatCancel, &RadioCapabilities::setAutoBeatCancel},
       {"contour", &RadioCapabilities::getContour, &RadioCapabilities::setContour},
       {"apf", &RadioCapabilities::getApf, &RadioCapabilities::setApf},
       {"cut", &RadioCapabilities::getRxCut, &RadioCapabilities::setRxCut},
@@ -212,11 +214,12 @@ void applyProfile(uint8_t slot, bool report) {
   if (!profile) profile = profileForSlot(kDefaultProfileSlot);
 
   // The baud and CI-V address saved for this slot, if any; a baud the radio
-  // does not offer falls back to its default.
+  // does not offer, or an address no radio can have, falls back to its default.
   uint8_t civAddr = profile->link.civAddr;
   uint32_t baud = profile->link.baud;
   (void)loadConnectionOverrideFromNvs(profile->slot, civAddr, baud);
   if (!profile->link.bauds.contains(baud)) baud = profile->link.baud;
+  if (!civIsRadioAddress(civAddr)) civAddr = profile->link.civAddr;
 
   // The USB host keeps the native USB socket until a restart, and the PC console needs it back.
   // A USB device of another protocol (the QMX and the NanoVNA) restarts too: what the open port
@@ -296,7 +299,7 @@ bool setCurrentBaud(uint32_t baud) {
 }
 
 bool setCurrentCivAddress(uint8_t civAddr) {
-  if (currentProtocolType() != PROTO_CIV) return false;
+  if (currentProtocolType() != PROTO_CIV || !civIsRadioAddress(civAddr)) return false;
   saveConnectionAndReapply(civAddr, currentConnectionProfile().baud);
   return true;
 }

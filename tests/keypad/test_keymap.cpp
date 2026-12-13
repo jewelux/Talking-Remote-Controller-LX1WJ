@@ -53,7 +53,7 @@ KeypadTraits traitsFor(uint16_t family) {
     add({S::NrLevel, S::NbLevel, S::Notch, S::AutoNotch, S::PbtInner, S::PbtOuter, S::FilterSlot, S::RxWidth, S::Agc,
          S::Preamp, S::Att});
   }
-  if (family == TS480) add({S::Agc, S::Preamp, S::Att, S::RxLowCut, S::RxHighCut});
+  if (family == TS480) add({S::NrLevel, S::NbLevel, S::AutoNotch, S::Agc, S::Preamp, S::Att, S::RxLowCut, S::RxHighCut});
   // RF gain over CAT: the Icoms but the IC-706 and G106, the TS-480 (and KX2), the Yaesu newcat radios.
   if (family == IC7300 || family == TS480 || family == FTDX10 || family == FT891) add({S::RfGain});
   if (family == FTDX10 || family == FT891) {
@@ -61,17 +61,17 @@ KeypadTraits traitsFor(uint16_t family) {
          S::Narrow, S::Contour, S::ContourFreq, S::Apf, S::ApfFreq});
   }
   // The FT-891 has no width over CAT.
-  if (family == FTDX10) add({S::RxWidth});
+  if (family == FTDX10 || family == TS480) add({S::RxWidth});
   if (family == FT817) add({S::Agc});
   if (family == FT857) add({S::NrLevel, S::NbLevel, S::RxLowCut, S::RxHighCut, S::BpfWidth, S::Narrow, S::Agc, S::Att});
-  if (family == IC7300) add({S::Monitor, S::MonitorLevel});
+  if (family == IC7300 || family == TS480 || family == FTDX10 || family == FT891) add({S::Monitor, S::MonitorLevel});
   if (family == IC7300 || family == TS480 || family == FTDX10 || family == FT891 || family == FT857) {
     add({S::Proc, S::ProcLevel});
   }
   if (family != IC706 && family != FT8X7_OTHER && family != QMX) add({S::Vox, S::VoxGain, S::MicGain, S::VoxDelay});
   if (family == FT857) add({S::TxEq, S::TxLowCut, S::TxHighCut});
   // Bank 7.
-  if (family == IC7300) add({S::BreakIn, S::CwPitch});
+  if (family == IC7300) add({S::CwSpeed, S::BreakIn, S::CwPitch});
   if (family == TS480) add({S::CwSpeed, S::CwDelay});
   if (family == FTDX10 || family == FT891) add({S::Keyer, S::CwSpeed, S::BreakIn, S::CwPitch, S::CwDelay});
   if (family == FT817 || family == FT857) {
@@ -80,7 +80,7 @@ KeypadTraits traitsFor(uint16_t family) {
   if (family == FT857) add({S::Qsk, S::Paddle});
   // Bank 6.
   if (family & (FT8X7 | FTDX10 | FT891)) add({S::RptShift, S::ToneType, S::Ctcss});
-  if (family == IC7300) add({S::ToneType, S::Ctcss});
+  if (family == IC7300 || family == TS480) add({S::ToneType, S::Ctcss});
   if (family & FT8X7) add({S::Dcs});
   return t;
 }
@@ -364,6 +364,29 @@ TEST(keymap_bank2_7_double_focus_is_rf_gain) {
   CHECK(ic7300.focusFor(true) == Setting::RfGain);
   const KeyBinding ft857 = keymapLookup(traitsFor(FT857), 2, '7');
   CHECK(ft857.focusFor(true) == Setting::Agc);
+}
+
+// A CAT radio that sets DCS (the TS-2000) has the FT-8x7's DCS keys.
+// The TS-2000: the TS-480's family with a manual notch and its frequency.
+TEST(keymap_ts2000_manual_notch) {
+  KeypadTraits t = traitsFor(TS480);
+  t.settings.add(Setting::NotchFreq);
+  const KeyBinding b = keymapLookup(t, 2, '3');
+  CHECK_EQ(outcome(b.shortAction, 2, '3', "SHORT", "-"), "queryBank2AutoNotch");
+  CHECK_EQ(outcome(b.holdAction, 2, '3', "LONG", "-"), "toggleBank2AutoNotch");
+  CHECK_EQ(outcome(b.doubleAction, 2, '3', "DOUBLE", "-"), "queryBank2Notch");
+  CHECK_EQ(outcome(b.doubleHoldAction, 2, '3', "DOUBLE HOLD", "-"), "toggleBank2Notch");
+  CHECK(b.focus == Setting::NotchFreq);
+}
+
+TEST(keymap_dcs_over_cat) {
+  KeypadTraits t = traitsFor(TS480);
+  CHECK(!keymapLookup(t, 6, '2').doubleHoldAction);
+  CHECK(!keymapLookup(t, 6, '4').holdAction);
+  t.settings.add(Setting::Dcs);
+  CHECK(keymapLookup(t, 6, '2').doubleHoldAction != nullptr);
+  CHECK(keymapLookup(t, 6, '4').shortAction && keymapLookup(t, 6, '4').holdAction);
+  CHECK(keymapLookup(t, 6, '4').focusFor(false) == Setting::Dcs);
 }
 
 // A waits for a double only when the focus has a centre; the bank's own focus is passed in.

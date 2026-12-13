@@ -16,4 +16,7 @@ uint32_t g_suspendPollingUntilMs = 0;
 LiveState live;
 bool g_yaesuCatTrace = false;
 bool g_experimentalCaps = false;
-bool g_radioReplyTimedOut = false;
+static bool s_radioReplyTimedOut = false;
+void clearRadioReplyTimeout() { s_radioReplyTimedOut = false; }
+void markRadioReplyTimeout() { s_radioReplyTimedOut = true; }
+bool radioReplyTimedOut() { return s_radioReplyTimedOut; }

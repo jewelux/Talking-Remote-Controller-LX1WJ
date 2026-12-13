@@ -16,8 +16,9 @@ enum class BreakInMode : uint8_t { Off, On, Semi, Full };
 // in ms (0 is full break-in where the radio has it).
 enum class CwLevel : uint8_t { Speed, Pitch, Delay };
 
-// The receive DSP levels: noise reduction and noise blanker.
-enum class RxLevel : uint8_t { Nr, Nb };
+// The receive DSP levels, noise reduction and noise blanker, and the TX monitor's, which the ASCII
+// radios set the same way.
+enum class RxLevel : uint8_t { Nr, Nb, Monitor };
 
 // The receive filter values (rx_filter_codec.h, radio_features.h rxFilterLevel*): the IF shift,
 // the width, the manual notch, contour and APF frequencies and the low and high cut in Hz, the
@@ -36,7 +37,15 @@ enum class RxFilterEncoding : uint8_t {
   YaesuFtdx10,   // SH00nn, IS00+nnnn, NA0, BP0, CO0, the EX cut menus of the FTDX10
   YaesuFtdx101,  // the same but the SSB width table and the EX menu numbers (main band)
   YaesuFt891,    // IS0 with an on digit, its 4-digit EX cut menus; no width (it depends on NA)
-  KenwoodTs480,  // SL and SH, the slope tune cuts in SSB, FM and AM
+  KenwoodTs480,  // SL and SH, the slope tune cuts in SSB, FM and AM; FW, the width in CW and FSK
+  KenwoodTs2000, // the same commands, but the TS-2000's high cuts (1400..5000 Hz in SSB and FM), and BP
+};
+
+// How a Kenwood numbers the CTCSS tones in TN and CN (cat_setting_codec.h kenwoodCtcssTone*).
+enum class KenwoodToneTable : uint8_t {
+  None,
+  Ts2000,  // 01..38, the 38 EIA tones 67.0..250.3 Hz (no 69.3); it has DCS too (DQ, QC)
+  Ts480,   // 00..41, 42 tones 67.0..254.1 Hz (with 69.3, 206.5, 229.1, 254.1); no DCS
 };
 
 // The repeater shift: simplex, or the TX frequency above or below.
@@ -47,6 +56,8 @@ enum class AgcEncoding : uint8_t {
   None,
   YaesuGt0,    // GT0n: 0 off, 1 fast, 2 mid, 3 slow, 4 auto; read 4..6 is auto (FTDX10/101, FT-891)
   KenwoodGt,   // GTnnn: 000 off, 001 fast, 002 slow (TS-480)
+  // GTnnn: 000 off, 001..020 the time constant (TS-2000)
+  KenwoodGtTime,
   ElecraftGt,  // GTnnn: 002 fast, 004 slow (KX2)
   // CI-V 16 12 with 00 off (the Xiegu X6100); the Icoms leave it None: their 16 12 has no off.
   CivWithOff,
@@ -57,7 +68,8 @@ enum class AgcEncoding : uint8_t {
 enum class FrontEndEncoding : uint8_t {
   None,
   Yaesu,    // PA0n, RA0n (FTDX10/101, FT-891)
-  Kenwood,  // PAn, RAnn (TS-480, KX2); the TS-480 answers PAn0 and RAnn00
+  Kenwood,  // PAn, RAnn (TS-480, KX2); the TS-480 answers PAn0 and RAnn00,
+            // the TS-2000 the sub receiver's setting in place of the zeros
 };
 
 // How an ASCII radio's PC reads and sets the RF power. The Icoms all use 14 0A.
@@ -74,5 +86,6 @@ enum class RfGainEncoding : uint8_t {
   YaesuRg0,      // RG0nnn, 000..255 (FTDX10; FTDX101 main band)
   YaesuRg0Ft891, // RG0nnn, 000..030 (FT-891)
   KenwoodRg,     // RGnnn, 000..100 (TS-480)
+  KenwoodRg255,  // RGnnn, 000..255 (TS-2000)
   ElecraftRg,    // RGnnn, 190..250 = -60..0 dB (KX2)
 };

@@ -27,8 +27,12 @@ extern LiveState live;
 extern bool g_yaesuCatTrace;
 // EXPERIMENTAL ON: every capability of the active profile counts as on. Not saved.
 extern bool g_experimentalCaps;
-// True when the most recent wait for a radio reply gave up without an answer.
-extern bool g_radioReplyTimedOut;
+// Whether the most recent wait for a radio reply gave up without an answer. A wait clears it when
+// it starts and marks it when it times out; a key or console command clears it before it runs,
+// so a timeout left by background polling is not blamed on it.
+void clearRadioReplyTimeout();
+void markRadioReplyTimeout();
+bool radioReplyTimedOut();
 extern volatile bool g_audioPlaying;
 extern uint8_t g_volumeLevel;
 extern bool g_keypadExecuting;

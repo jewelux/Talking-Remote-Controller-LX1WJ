@@ -1,4 +1,6 @@
 // Tests for the receive filter encodings (firmware/rx_filter_codec.*).
+#include <initializer_list>
+
 #include "rx_filter_codec.h"
 #include "test_runner.h"
 
@@ -283,6 +285,60 @@ TEST(ts480_cut_scales) {
   CHECK_EQ(cmd, "SH13;");
 }
 
+// FW on both Kenwoods (their command tables, Hamlib, flrig): the width in CW and FSK, in Hz.
+TEST(kenwood_width) {
+  for (RxFilterEncoding encoding : {RxFilterEncoding::KenwoodTs480, RxFilterEncoding::KenwoodTs2000}) {
+    const RxFilterScale cw = scaleOf(encoding, RxFilterLevel::Width, FilterModeGroup::Cw);
+    CHECK(!cw.hasZero());
+    CHECK_EQ(cw.last, 10);
+    const uint16_t widths[] = {50, 80, 100, 150, 200, 300, 400, 500, 600, 1000, 2000};
+    for (uint8_t i = 0; i <= cw.last; ++i) CHECK_EQ(cw.valueOf(i), widths[i]);
+    const RxFilterScale fsk = scaleOf(encoding, RxFilterLevel::Width, FilterModeGroup::Rtty);
+    CHECK_EQ(fsk.last, 3);
+    CHECK_EQ(fsk.valueOf(0), 250);
+    CHECK_EQ(fsk.valueOf(3), 1500);
+    for (FilterModeGroup group : {FilterModeGroup::Ssb, FilterModeGroup::Am, FilterModeGroup::Fm}) {
+      CHECK(!hasScale(encoding, RxFilterLevel::Width, group));
+    }
+    // One width up and down, kept within the table.
+    uint16_t next = 0;
+    CHECK(rxFilterScaleNext(cw, 600, 1, next) && next == 1000);
+    CHECK(rxFilterScaleNext(cw, 100, -1, next) && next == 80);
+    CHECK(rxFilterScaleNext(cw, 2000, 1, next) && next == 2000);
+    CHECK(rxFilterScaleNext(cw, 50, -1, next) && next == 50);
+  }
+  uint16_t hz = 0;
+  CHECK(kenwoodWidthDecode("0080;", hz) && hz == 80);
+  CHECK(kenwoodWidthDecode("2000;", hz) && hz == 2000);
+  CHECK(!kenwoodWidthDecode("80;", hz));
+  CHECK(!kenwoodWidthDecode("", hz));
+  char cmd[8];
+  CHECK(kenwoodWidthEncode(50, cmd, sizeof(cmd)));
+  CHECK_EQ(cmd, "FW0050;");
+  CHECK(kenwoodWidthEncode(2000, cmd, sizeof(cmd)));
+  CHECK_EQ(cmd, "FW2000;");
+  CHECK(!kenwoodWidthEncode(10000, cmd, sizeof(cmd)));
+}
+
+// TS-2000 SL and SH (its command table, Hamlib): the TS-480's low cuts and AM, its own SSB/FM high cuts.
+TEST(ts2000_cut_scales) {
+  const RxFilterScale low = scaleOf(RxFilterEncoding::KenwoodTs2000, RxFilterLevel::LowCut, FilterModeGroup::Ssb);
+  CHECK_EQ(low.last, 11);
+  CHECK_EQ(low.valueOf(1), 50);
+  CHECK_EQ(low.valueOf(11), 1000);
+  const RxFilterScale high = scaleOf(RxFilterEncoding::KenwoodTs2000, RxFilterLevel::HighCut, FilterModeGroup::Ssb);
+  CHECK(!high.hasZero());
+  CHECK_EQ(high.last, 11);
+  CHECK_EQ(high.valueOf(0), 1400);
+  CHECK_EQ(high.valueOf(9), 3400);
+  CHECK_EQ(high.valueOf(11), 5000);
+  CHECK_EQ(scaleOf(RxFilterEncoding::KenwoodTs2000, RxFilterLevel::HighCut, FilterModeGroup::Am).valueOf(3), 5000);
+  CHECK(!hasScale(RxFilterEncoding::KenwoodTs2000, RxFilterLevel::HighCut, FilterModeGroup::Cw));
+  CHECK(rxFilterEncodingIsKenwood(RxFilterEncoding::KenwoodTs2000));
+  CHECK(rxFilterEncodingIsKenwood(RxFilterEncoding::KenwoodTs480));
+  CHECK(!rxFilterEncodingIsKenwood(RxFilterEncoding::YaesuFtdx10));
+}
+
 // ---- Spans ----
 
 TEST(yaesu_spans) {
@@ -295,6 +351,35 @@ TEST(yaesu_spans) {
   CHECK(span.min == -250 && span.max == 250 && span.step == 10);
   CHECK(!rxFilterSpanFor(RxFilterEncoding::Icom, RxFilterLevel::IfShift, span));
   CHECK(!rxFilterSpanFor(RxFilterEncoding::KenwoodTs480, RxFilterLevel::NotchFreq, span));
+}
+
+// BP, the TS-2000's manual beat cancel: the notch alone, 64 steps of 50 Hz (flrig).
+TEST(ts2000_notch_frequency) {
+  RxFilterSpan span;
+  CHECK(rxFilterSpanFor(RxFilterEncoding::KenwoodTs2000, RxFilterLevel::NotchFreq, span));
+  CHECK(span.min == 200 && span.max == 3350 && span.step == 50);
+  CHECK(!rxFilterSpanFor(RxFilterEncoding::KenwoodTs2000, RxFilterLevel::IfShift, span));
+  CHECK(!rxFilterSpanFor(RxFilterEncoding::KenwoodTs2000, RxFilterLevel::ContourFreq, span));
+  int16_t hz = 0;
+  CHECK(kenwoodNotchFreqDecode("000;", hz) && hz == 200);
+  CHECK(kenwoodNotchFreqDecode("016;", hz) && hz == 1000);
+  CHECK(kenwoodNotchFreqDecode("063;", hz) && hz == 3350);
+  CHECK(!kenwoodNotchFreqDecode("064;", hz));
+  CHECK(!kenwoodNotchFreqDecode("16;", hz));
+  CHECK(!kenwoodNotchFreqDecode("", hz));
+  char cmd[8];
+  CHECK(kenwoodNotchFreqEncode(1000, cmd, sizeof(cmd)));
+  CHECK_EQ(cmd, "BP016;");
+  CHECK(kenwoodNotchFreqEncode(3350, cmd, sizeof(cmd)));
+  CHECK_EQ(cmd, "BP063;");
+  CHECK(!kenwoodNotchFreqEncode(1010, cmd, sizeof(cmd)));
+  CHECK(!kenwoodNotchFreqEncode(150, cmd, sizeof(cmd)));
+  CHECK(!kenwoodNotchFreqEncode(3400, cmd, sizeof(cmd)));
+  // Every value a step can land on can be sent and reads back as itself.
+  for (int value = span.min; value <= span.max; value += span.step) {
+    CHECK(kenwoodNotchFreqEncode(rxFilterSpanRound(span, value), cmd, sizeof(cmd)));
+    CHECK(kenwoodNotchFreqDecode(cmd + 2, hz) && hz == value);
+  }
 }
 
 TEST(span_rounding) {

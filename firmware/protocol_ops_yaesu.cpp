@@ -56,16 +56,16 @@ bool yaesuCatQueryMode(const RadioProfile& sp, uint8_t& modeOut, uint32_t timeou
     yaesuCatMarkLineDirty();
     return false;
   }
-  String code = byteToUpperHex((uint8_t)(rsp[4] & 0x7F));
+  char code[3];
+  formatHexByte((uint8_t)(rsp[4] & 0x7F), code);
   return profileInternalModeForCode(sp, code, modeOut);
 }
 
 bool yaesuCatSetMode(const RadioProfile& sp, uint8_t mode) {
   if (!sp.caps.setMode) return false;
-  String code;
+  const char* code = profileModeCodeForInternal(sp, mode);
   uint8_t modeByte = 0;
-  if (!profileModeCodeForInternal(sp, mode, code)) return false;
-  if (!parseHexByteString(code, modeByte)) return false;
+  if (!code || !parseHexByte(code, modeByte)) return false;
   yaesuCatSetModeRawByte(modeByte);
   delay(YAESU_CAT_FREQ_MODE_SETTLE_MS);
   return true;

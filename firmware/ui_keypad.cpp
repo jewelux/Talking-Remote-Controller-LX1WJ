@@ -46,10 +46,9 @@ void speakBankNumber() {
 }
 
 // A radio poll blocks the loop, and keys are only scanned between polls. While
-// the user is pressing keys, no poll runs; an existing longer pause is kept.
+// the user is pressing keys, no poll runs.
 static void suspendPollingForKeypad() {
-  const uint32_t until = millis() + KEYPAD_PRESS_SPEECH_QUIET_MS;
-  if ((int32_t)(until - g_suspendPollingUntilMs) > 0) g_suspendPollingUntilMs = until;
+  holdPollingForMs(KEYPAD_PRESS_SPEECH_QUIET_MS);
 }
 
 // Any key press interrupts the device: the user wants the answer to this key,

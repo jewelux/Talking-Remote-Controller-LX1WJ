@@ -11,7 +11,9 @@
   the IC-7300 CI-V reference and Hamlib). Before, it used S0 = 21 and S9 = 297, so a signal at
   S9 was spoken "3", S9+10 dB "4", and nothing above S8 was ever spoken. Above S9 it now says
   "9 plus 10" up to "9 plus 60", in 10 dB steps like the radio's scale. Host tests in
-  `tests/civmeter`. The IC-706 is assumed to use the same scale; not yet checked on a radio
+  `tests/civmeter`
+- the IC-706 has its own S-meter scale, measured on an IC-706MkIIG (Hamlib): no signal says S0
+  instead of S3, and S9 no longer says S9 plus 10. Not yet checked on a radio
 
 ### SWR
 
@@ -24,6 +26,8 @@
 
 ### Hardware documentation
 
+- Mini-HamTRC V2: GPIO 9 gets a voltage divider, R5 3.3 kΩ from the MAX3232's RXD and R6 6.8 kΩ to GND
+  (3.28 V high, 0.14 V low, measured); oscilloscope pictures in `MiniHamTRC-V2-KiCad/README.md`
 - the original board of the large enclosure (with SD module: schematic, PCB layout, photos) and the
   SD-card firmware are archived in the release `v3.5.8-sd-final`; `v1-hamtrc/` keeps the pin wiring
 - **new folder `docs/hardware/`**: all hardware files moved here (same layout on `main` and `development`).
@@ -139,8 +143,8 @@
   nothing
 - a frequency or mode the radio did not take says "error" on Icom, Kenwood, Elecraft and FTDX
   radios too. Before, only the FT-8x7 said it; the others stayed silent
-- TS-480 and KX2: the Bank 3 VFO A/B frequency and mode set keys say "not available" at once
-  instead of asking for the entry and then staying silent
+- KX2: the Bank 3 VFO A/B frequency and mode set keys, and TS-480: the mode set keys, say "not
+  available" at once instead of asking for the entry and then staying silent
 - FT-8x7: a CTCSS tone or DCS code that is not a standard one says "error". Before, it was silent.
 - a key whose radio command fails always answers: "timeout" when the radio does not reply, "error"
   when it refuses or answers wrongly, and "not available" when the radio or profile has no such
@@ -254,6 +258,20 @@
   tested on these radios
 - FTDX10 and FTDX101D/MP: `NOTCH ON | OFF` now sends the notch command as the CAT manual has it
   and reads it back; the FT-891 has `NOTCH` too (and Bank 2 `3`)
+- `CWSPEED` also works on the IC-7300, IC-705, IC-7760, IC-7100 and IC-7110 (6–48 WPM), on the keypad
+  Bank 7 `1`. Not yet tested on a radio
+- FTDX10, FTDX101D/MP and FT-891: the TX monitor, `MONITOR` and `MONLEVEL` (0–100), on the keypad
+  Bank 4 `3`. Not yet tested on a radio
+- FT-891: noise reduction and noise blanker on and off (`NR`, `NB`, Bank 2 `1` and `2`); before, only
+  their levels. FT-891 and FTDX101D/MP: RX or TX (`RXTX?`, Bank 1 `1`). Not yet tested on a radio
+- TS-480: auto notch (`ANOTCH`, Bank 2 `3`), the radio's beat canceller: off, BC1 or BC2 (`ANOTCH 1`,
+  `ANOTCH 2`). Not yet tested on a radio
+- TS-480 and TS-2000: the filter width in CW (50–2000 Hz) and FSK (250–1500 Hz), `WIDTH`, on the keypad
+  Bank 2 `5`. Not yet tested on a radio
+- TS-2000: the manual notch, on the radio the manual beat cancel: `NOTCH` and `NOTCHFREQ`
+  (200–3350 Hz), on the keypad Bank 2 `3` double press, then `B`/`C` move it. New `BEATCANCEL`
+  (`?`, `OFF`, `ON`, `TOGGLE`) is the radio's auto beat cancel; the radio runs one of the two at a
+  time. Not yet tested on a radio
 - new `RFGAIN` (`?`, `<0..100>`, `STEP <+-n>`): the RF gain in percent on the IC-7300, IC-705,
   IC-7760, FTDX10, FTDX101D/MP, FT-891, TS-480 and KX2. Not yet tested on these radios
 
@@ -264,6 +282,40 @@
   `slots.ini`: 1 IC-7300, 2 IC-706, 3 IC-7300 RS-232, 4 IC-706 RS-232, 5 G106, 6 KX2, 7 TS-480,
   8 FT-817, 9 FT-857, 10 FT-897, 11 FTDX10, 12 FTDX101D, 13 FTDX101MP, 14 FT-818, 15 FT-891,
   17 IC-705, 18 IC-7760
+- new profile 19: Kenwood TS-2000 on RS-232 (9600 baud; menu 56 offers 4800 to 57600). Built
+  from the TS-2000's PC control command table and Hamlib `ts2000.c`: as the TS-480, with the
+  S-meter on its 0..30 scale (S9 at 15), SWR read with `RM1;RM;` (the TS-2000 answers `RM` with
+  the selected meter only, so the radio's meter switches to SWR), `RFGAIN` on `RG` 000..255, the
+  low and high cut on its own steps (high cut 1400..5000 Hz), NR off, NR1, NR2, AGC off, fast, mid
+  and slow, and auto notch.
+  Not yet tested on a radio
+- TS-480 and TS-2000: VFO A and B, split and TX frequency (Bank 3), RIT and its offset (Bank 5), the
+  antenna tuner and the TX monitor with its level (Bank 4), the dial lock and RX or TX (Bank 1), and
+  the NR and NB levels (Bank 2); the same from the console. Not yet tested on a radio
+- TS-2000: tone squelch over CAT, the first Kenwood with it. `TONE` CTCSS both ways is `CT1`,
+  encode only `TO1`; `CTCSS` writes the tone to `TN` and `CN` alike, from the TS-2000's 38 EIA
+  tones (67.0 to 250.3 Hz, no 69.3; Bank 6 `B`/`C` skip the tones it lacks); `TONE DCS` switches
+  DCS on (`DQ1`) and `DCS <code>` sets its code (`QC`; Bank 6 `4`, `2` short then hold).
+  `RPT` sets the shift with `OS` (0 simplex, 1 plus, 2 minus). Bank 6 works as on the FTDX10. Not yet tested on a radio
+- TS-480: tone squelch over CAT too, with the same commands. Its tone numbers start at 00 and it has
+  42 tones (67.0 to 254.1 Hz, with 69.3, 206.5, 229.1 and 254.1), as its instruction manual's
+  tables and Hamlib's `kenwood42_ctcss_list` give them; its PC command reference has `TN` 00..42
+  (42 = 1750 Hz) and `CN` 00..41. FM only, on 29 and 51-54 MHz. No DCS and no `OS`, so `RPT` says
+  "not available". Untested: no tester with a TS-480 yet, and no second implementation (Hamlib
+  has none) to compare with
+- new profile 25: Icom IC-7100 on the CI-V jack (address 88h, 9600 baud; the radio's CI-V baud
+  rate is Auto by default). Built from the CI-V table in the IC-7100 Advanced Instructions,
+  chapter 20, and Hamlib: as the IC-7300, with the attenuator at 12 dB (`11 12`), `TRANSCEIVE`
+  at menu item 0095 and `VOXDELAY` at 0165, and the repeater shift on 144 and 430 MHz. The
+  IC-7100 has no RIT (`21`), no `25`/`26` and no `1C 03`, so `RIT`, `VFOA?`/`VFOB?`, `VFO A | B`,
+  `VFOA MODE` and `TXFREQ?` say "not available"; `BSTACK` too until its band codes are checked.
+  Not yet tested on a radio. A USB profile follows
+- new profile 27: Icom IC-7110 on the CI-V jack ([REMOTE] on the RF unit; address BAh, 9600 baud,
+  the radio's CI-V baud rate Auto by default). Built from the IC-7110 CI-V Reference Guide
+  (Icom, December 2026): as the IC-705, with `TRANSCEIVE` at menu item 0136 and `VOXDELAY` at
+  0425. The attenuator is 20 dB on HF, 50 and 70 MHz; the 10 dB step on 144 and 430 MHz is not
+  offered yet. `BSTACK` says "not available" until its band codes are checked. Not yet tested on
+  a radio. A USB profile follows
 - the baud rate can be set on every radio, not only on CI-V radios. Bank 8 `2` short says it
   ("baud 4 8 0 0"), `2` long picks one, Bank 8 `B` and `C` step up and down through the rates
   the radio offers (FT-817/818/857/897: 4800, 9600, 38400; FTDX10, FTDX101 and FT-891: 4800 to

@@ -15,8 +15,6 @@
 
 namespace {
 
-bool isYaesuAscii() { return currentProtocolType() == PROTO_YAESU_FTDX_ASCII; }
-
 // ---- FT-857/897 DSP menus, kept in the EEPROM ----
 //
 // Read on any FT-857/897; set only experimentally, so B and C open the entry, staged for Enter.
@@ -93,33 +91,29 @@ void ft857Speak(int32_t value) {
 
 // ---- NR and NB levels ----
 //
-// Icom in percent, the Yaesu ASCII radios in their RL0 and NL0 steps, the FT-857/897 its
-// menus 49 and 63.
+// Icom in percent, the Yaesu ASCII radios and the Kenwoods in their own steps, the FT-857/897
+// its menus 49 and 63.
 
 template <RxLevel L>
 bool rxLevelAvailable() {
   if (currentIsFt857Family()) return true;
   const RadioCapabilities& caps = currentProfile().caps;
-  if (!isCiv() && !isYaesuAscii()) return false;
-  return L == RxLevel::Nr ? caps.getNrLevel : caps.getNbLevel;
+  if (isCiv()) return L == RxLevel::Nr ? caps.getNrLevel : caps.getNbLevel;
+  uint16_t min = 0;
+  uint16_t max = 0;
+  return steppedLevelRange(L, min, max);
 }
 
 template <RxLevel L>
 FeatureStatus rxLevelLimits(ValueSpec& spec) {
   constexpr Ft8x7Setting kFt857 = L == RxLevel::Nr ? Ft8x7Setting::NrLevel : Ft8x7Setting::NbLevel;
   if (currentIsFt857Family()) return ft857Limits<kFt857>(spec);
+  if (!isCiv()) return steppedLevelLimits(spec, L);
   const RadioCapabilities& caps = currentProfile().caps;
   if (!rxLevelAvailable<L>() || !(L == RxLevel::Nr ? caps.setNrLevel : caps.setNbLevel)) {
     return FeatureStatus::Unsupported;
   }
-  if (isCiv()) return levelSettingLimits(spec, 0, 100, " %");
-  uint16_t min = 0;
-  uint16_t max = 0;
-  if (!yaesuRxLevelRange(L, min, max)) return FeatureStatus::Unsupported;
-  spec.min = min;
-  spec.max = max;
-  spec.maxDigits = 2;
-  return FeatureStatus::Ok;
+  return levelSettingLimits(spec, 0, 100, " %");
 }
 
 bool civQueryRxLevelPercent(RxLevel level, int32_t& percent) {
@@ -137,18 +131,9 @@ FeatureStatus rxLevelRead(int32_t& value) {
   if (!rxLevelAvailable<L>()) return FeatureStatus::Unsupported;
   if (isCiv()) return civQueryRxLevelPercent(L, value) ? FeatureStatus::Ok : failure(FeatureStatus::NoReply);
   uint16_t level = 0;
-  const FeatureStatus status = yaesuRxLevelQuery(L, level);
+  const FeatureStatus status = steppedLevelQuery(L, level);
   value = level;
   return status;
-}
-
-// An Icom with NR off may refuse its level: NR is switched on and the level sent again.
-bool civSetNrLevelPercent(int32_t percent) {
-  const uint16_t raw = levelPercentToRaw(percent);
-  if (setNrLevel(raw)) return true;
-  bool on = false;
-  if (!queryNr(on, kCatReplyTimeoutMs) || on) return false;
-  return setNr(true) && setNrLevel(raw);
 }
 
 template <RxLevel L>
@@ -157,13 +142,15 @@ FeatureStatus rxLevelWrite(int32_t value, int32_t& readBack) {
     return ft857Write<L == RxLevel::Nr ? Ft8x7Setting::NrLevel : Ft8x7Setting::NbLevel>(value, readBack);
   }
   if (isCiv()) {
-    const bool wrote = L == RxLevel::Nr ? civSetNrLevelPercent(value) : setNbLevel(levelPercentToRaw(value));
+    // civSetNrLevel switches NR on when an Icom refuses the level with NR off.
+    const uint16_t raw = levelPercentToRaw(value);
+    const bool wrote = L == RxLevel::Nr ? setNrLevel(raw) : setNbLevel(raw);
     if (!wrote) return failure(FeatureStatus::Failed);
     if (!civQueryRxLevelPercent(L, readBack)) readBack = value;
     return FeatureStatus::Ok;
   }
   uint16_t level = 0;
-  const FeatureStatus status = yaesuRxLevelSet(L, (uint16_t)value, level);
+  const FeatureStatus status = steppedLevelSet(L, (uint16_t)value, level);
   readBack = level;
   return status;
 }
