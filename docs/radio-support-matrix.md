@@ -93,7 +93,9 @@ On the TS-480 and TS-2000 (the PC command reference, the PC control command tabl
 manual notch of `NOTCH`: Icom `16 41` and Yaesu `BC0`, 0 off and 1 on (the CI-V guides and CAT
 manuals, Hamlib), and the TS-2000 `NT` (its command table, Hamlib, flrig). On the TS-480 it is the
 beat canceller, `BC` 0 off, 1 BC1, 2 BC2 (its PC command reference, Hamlib; flrig uses BC1 only):
-`ANOTCH 1 | 2` picks one, `ON` is BC1. `NOTCH OFF | ON` on the FTDX10,
+`ANOTCH 1 | 2` picks one, `ON` is BC1. On the TS-2000 `BC` is one setting for two others: BC2, the
+manual beat cancel, is `NOTCH`, and BC1, the auto beat cancel, is `BEATCANCEL` (console only); on
+switches the other off. `NOTCH OFF | ON` on the FTDX10,
 FTDX101D/MP and FT-891 sends `BP00000;` and `BP00001;` (three digits, as the CAT manuals, Hamlib
 and flrig have it) and is read back.
 
@@ -114,7 +116,7 @@ highest; back to `OFF` only by setting it. `WIDTH NORMAL` has no place among the
 | FTDX101D/MP | as FTDX10, SSB 300–3200 Hz | `NA0` | as FTDX10 | as FTDX10 | as FTDX10 | as FTDX10 | as FTDX10, its own menu numbers | CAT manuals, Hamlib, flrig; cuts CAT manuals |
 | FT-891 | – | `NA0` | `IS0`, on digit | `BP01` | as FTDX10 | as FTDX10 | its EX menus, no FM | CAT manual, Hamlib, flrig; cuts CAT manual |
 | TS-480 | – | – | – | – | – | – | `SL`, `SH` in SSB, FM and AM: low 0–1000 Hz, high 1000–5000 Hz | PC command reference, Hamlib |
-| TS-2000 | – | – | – | – | – | – | `SL`, `SH` in SSB, FM and AM: low 0–1000 Hz, high 1400–5000 Hz (AM 2500–5000) | PC control command table, Hamlib |
+| TS-2000 | – | – | – | `BP` 200–3350 Hz, 50 Hz steps (about) | – | – | `SL`, `SH` in SSB, FM and AM: low 0–1000 Hz, high 1400–5000 Hz (AM 2500–5000) | PC control command table, Hamlib |
 | FT-857/897 | – | `NAR?` (read) | – | – | – | – | `HPF`, `LPF`, menus 46 and 47 (experimental) | EEPROM map |
 
 The FTDX10 SSB widths 12–14 are 2250, 2400 and 2450 Hz in its CAT manual and flrig; Hamlib uses

@@ -316,6 +316,35 @@ TEST(yaesu_spans) {
   CHECK(!rxFilterSpanFor(RxFilterEncoding::KenwoodTs480, RxFilterLevel::NotchFreq, span));
 }
 
+// BP, the TS-2000's manual beat cancel: the notch alone, 64 steps of 50 Hz (flrig).
+TEST(ts2000_notch_frequency) {
+  RxFilterSpan span;
+  CHECK(rxFilterSpanFor(RxFilterEncoding::KenwoodTs2000, RxFilterLevel::NotchFreq, span));
+  CHECK(span.min == 200 && span.max == 3350 && span.step == 50);
+  CHECK(!rxFilterSpanFor(RxFilterEncoding::KenwoodTs2000, RxFilterLevel::IfShift, span));
+  CHECK(!rxFilterSpanFor(RxFilterEncoding::KenwoodTs2000, RxFilterLevel::ContourFreq, span));
+  int16_t hz = 0;
+  CHECK(kenwoodNotchFreqDecode("000;", hz) && hz == 200);
+  CHECK(kenwoodNotchFreqDecode("016;", hz) && hz == 1000);
+  CHECK(kenwoodNotchFreqDecode("063;", hz) && hz == 3350);
+  CHECK(!kenwoodNotchFreqDecode("064;", hz));
+  CHECK(!kenwoodNotchFreqDecode("16;", hz));
+  CHECK(!kenwoodNotchFreqDecode("", hz));
+  char cmd[8];
+  CHECK(kenwoodNotchFreqEncode(1000, cmd, sizeof(cmd)));
+  CHECK_EQ(cmd, "BP016;");
+  CHECK(kenwoodNotchFreqEncode(3350, cmd, sizeof(cmd)));
+  CHECK_EQ(cmd, "BP063;");
+  CHECK(!kenwoodNotchFreqEncode(1010, cmd, sizeof(cmd)));
+  CHECK(!kenwoodNotchFreqEncode(150, cmd, sizeof(cmd)));
+  CHECK(!kenwoodNotchFreqEncode(3400, cmd, sizeof(cmd)));
+  // Every value a step can land on can be sent and reads back as itself.
+  for (int value = span.min; value <= span.max; value += span.step) {
+    CHECK(kenwoodNotchFreqEncode(rxFilterSpanRound(span, value), cmd, sizeof(cmd)));
+    CHECK(kenwoodNotchFreqDecode(cmd + 2, hz) && hz == value);
+  }
+}
+
 TEST(span_rounding) {
   const RxFilterSpan shift = {-1200, 1200, 20};
   CHECK_EQ(rxFilterSpanRound(shift, 405), 400);

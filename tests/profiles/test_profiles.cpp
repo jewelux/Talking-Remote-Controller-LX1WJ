@@ -492,6 +492,20 @@ TEST(every_ascii_auto_notch_cap_has_its_commands) {
   }
 }
 
+// The TS-2000 has a manual notch (BC2, BP) and an auto beat cancel (BC1); the TS-480's BC is its auto
+// notch, and it has neither.
+TEST(ts2000_beat_cancel_caps) {
+  const RadioCapabilities& ts2000 = slot(19).caps;
+  CHECK(ts2000.getNotch && ts2000.setNotch && ts2000.getNotchFreq && ts2000.setNotchFreq);
+  for (size_t i = 0; i < profileCount(); ++i) {
+    const RadioProfile& p = profileAt(i);
+    const bool expected = p.model == RadioModel::Ts2000;
+    CHECK(p.caps.getAutoBeatCancel == expected && p.caps.setAutoBeatCancel == expected);
+  }
+  const RadioCapabilities& ts480 = slot(7).caps;
+  CHECK(!ts480.getNotch && !ts480.setNotch && !ts480.getNotchFreq);
+}
+
 // The TX monitor and its level: Icom 16 45 and 14 15, Yaesu ML0 and ML1, Kenwood ML.
 TEST(monitor_caps) {
   const uint8_t yes[] = {1, 3, 17, 18, 25, 27, 11, 12, 13, 15, 7, 19};
@@ -737,6 +751,7 @@ TEST(rx_filter_caps_and_encodings) {
       {17, RxFilterEncoding::Icom, false, true, false, false, false, false, false},
       {18, RxFilterEncoding::Icom, false, true, false, false, false, false, false},
       {7, RxFilterEncoding::KenwoodTs480, false, false, false, false, false, false, true},
+      {19, RxFilterEncoding::KenwoodTs2000, false, false, false, true, false, false, true},
       {11, RxFilterEncoding::YaesuFtdx10, true, true, true, true, true, true, true},
       {12, RxFilterEncoding::YaesuFtdx101, true, true, true, true, true, true, true},
       {13, RxFilterEncoding::YaesuFtdx101, true, true, true, true, true, true, true},

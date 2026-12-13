@@ -134,6 +134,13 @@ FeatureStatus autoNotchSetLevel(uint8_t level, AutoNotchState& out);
 // Off -> on -> off, on the TS-480 off -> 1 -> 2 -> off, from the state read.
 FeatureStatus autoNotchToggle(AutoNotchState& out);
 
+// The TS-2000's auto beat cancel (caps.getAutoBeatCancel), BC1. The radio has one setting for it and
+// the manual notch: on switches the manual notch off. Off leaves the manual notch as it is.
+FeatureStatus autoBeatCancelQuery(bool& on);
+FeatureStatus autoBeatCancelSet(bool on);
+// Off -> on -> off, from the state read.
+FeatureStatus autoBeatCancelToggle(bool& on);
+
 // AGC (caps.getAgc): Icom 16 12, the ASCII radios' GT (settings.agc), the FT-8x7 from its
 // EEPROM.
 FeatureStatus agcQuery(AgcMode& out);

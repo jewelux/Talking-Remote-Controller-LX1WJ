@@ -5,6 +5,7 @@
 #include "protocol_ascii.h"
 #include "protocol_ops_ascii.h"
 #include "protocol_ops_civ.h"
+#include "protocol_ops_kenwood.h"
 #include "radio_catalog.h"
 #include "radio_globals.h"
 #include "radio_protocol.h"
@@ -208,6 +209,33 @@ FeatureStatus autoNotchToggle(AutoNotchState& out) {
   if (status != FeatureStatus::Ok) return status;
   const uint8_t last = autoNotchLevelCount() ? autoNotchLevelCount() : 1;
   return autoNotchWrite(value >= last ? 0 : value + 1, out);
+}
+
+// ---- Auto beat cancel ----
+
+// With EXPERIMENTAL every cap is on, but only the TS-2000 has it.
+static bool hasAutoBeatCancel() {
+  return currentRadioModel() == RadioModel::Ts2000 && currentProfile().caps.getAutoBeatCancel;
+}
+
+FeatureStatus autoBeatCancelQuery(bool& on) {
+  if (!hasAutoBeatCancel()) return FeatureStatus::Unsupported;
+  return kenwoodQueryAutoBeatCancel(currentProfile(), on, kCatReplyTimeoutMs) ? FeatureStatus::Ok
+                                                                              : failure(FeatureStatus::NoReply);
+}
+
+FeatureStatus autoBeatCancelSet(bool on) {
+  if (!hasAutoBeatCancel() || !currentProfile().caps.setAutoBeatCancel) return FeatureStatus::Unsupported;
+  return kenwoodSetAutoBeatCancel(currentProfile(), on) ? FeatureStatus::Ok : failure(FeatureStatus::Failed);
+}
+
+FeatureStatus autoBeatCancelToggle(bool& on) {
+  bool now = false;
+  const FeatureStatus status = autoBeatCancelQuery(now);
+  if (status != FeatureStatus::Ok) return status;
+  const FeatureStatus set = autoBeatCancelSet(!now);
+  if (set == FeatureStatus::Ok) on = !now;
+  return set;
 }
 
 // ---- Attenuator ----

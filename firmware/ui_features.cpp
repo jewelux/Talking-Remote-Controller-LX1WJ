@@ -264,6 +264,14 @@ void speakAutoNotch(const AutoNotchState& state) {
   playDigit(state.level);
 }
 
+String autoBeatCancelText(bool on) {
+  return on ? "BEATCANCEL ON" : "BEATCANCEL OFF";
+}
+
+void speakAutoBeatCancel(bool on) {
+  speakTokenState("b c", on);
+}
+
 String attText(const AttState& state) {
   if (!state.on) return "ATT OFF";
   if (!state.db) return "ATT ON";

@@ -163,6 +163,56 @@ bool kenwoodSetMonitorEnabled(const RadioProfile& sp, bool on) {
   return true;
 }
 
+// ---- Beat cancel and manual notch ----
+
+// The BC digit on the TS-2000.
+enum class BeatCancel : uint8_t { Off = 0, Auto = 1, Manual = 2 };
+
+static bool queryBeatCancel(const RadioProfile& sp, BeatCancel& out, uint32_t timeoutMs) {
+  if (sp.model != RadioModel::Ts2000) return false;
+  AsciiReply line;
+  uint16_t digit = 0;
+  if (!transactAsciiCommand("BC;", line, "BC", timeoutMs) || !asciiDigitsDecode(line.c_str() + 2, 1, digit) ||
+      digit > (uint16_t)BeatCancel::Manual) {
+    return false;
+  }
+  out = (BeatCancel)digit;
+  return true;
+}
+
+static bool queryBeatCancelIs(const RadioProfile& sp, BeatCancel which, bool& onOut, uint32_t timeoutMs) {
+  BeatCancel now = BeatCancel::Off;
+  if (!queryBeatCancel(sp, now, timeoutMs)) return false;
+  onOut = now == which;
+  return true;
+}
+
+static bool setBeatCancelOn(const RadioProfile& sp, BeatCancel which, bool on) {
+  bool isOn = false;
+  if (!queryBeatCancelIs(sp, which, isOn, kCatReplyTimeoutMs)) return false;
+  // Nothing to send; BC0 for one that is off would switch the other off.
+  if (isOn == on) return true;
+  const BeatCancel target = on ? which : BeatCancel::Off;
+  const char cmd[] = {'B', 'C', (char)('0' + (uint8_t)target), ';', '\0'};
+  return asciiSendAndVerify(sp, cmd, queryBeatCancel, target);
+}
+
+bool kenwoodQueryNotch(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs) {
+  return sp.caps.getNotch && queryBeatCancelIs(sp, BeatCancel::Manual, onOut, timeoutMs);
+}
+
+bool kenwoodSetNotch(const RadioProfile& sp, bool on) {
+  return sp.caps.setNotch && setBeatCancelOn(sp, BeatCancel::Manual, on);
+}
+
+bool kenwoodQueryAutoBeatCancel(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs) {
+  return sp.caps.getAutoBeatCancel && queryBeatCancelIs(sp, BeatCancel::Auto, onOut, timeoutMs);
+}
+
+bool kenwoodSetAutoBeatCancel(const RadioProfile& sp, bool on) {
+  return sp.caps.setAutoBeatCancel && setBeatCancelOn(sp, BeatCancel::Auto, on);
+}
+
 // ---- DCS code ----
 
 bool kenwoodQueryDcsCode(const RadioProfile& sp, uint16_t& codeOut, uint32_t timeoutMs) {

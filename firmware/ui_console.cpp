@@ -854,6 +854,9 @@ static void printFrontEndHelp() {
              : autoNotchLevelCount() ? "ANOTCH? | ANOTCH OFF | ON | 1 | 2 | TOGGLE  (auto notch)"
                                      : "ANOTCH? | ANOTCH OFF | ON | TOGGLE  (auto notch)");
   }
+  if (caps.getAutoBeatCancel) {
+    helpLine("BEATCANCEL? | BEATCANCEL OFF | ON | TOGGLE  (auto beat cancel; on switches the manual NOTCH off)");
+  }
   const uint8_t levels = preampLevels();
   if (levels) {
     const bool set = currentProfile().caps.setPreamp;
@@ -1073,7 +1076,7 @@ void printHelp(const String& topicArg) {
     helpLine("LOCK? | LOCK OFF | ON | TOGGLE");
     helpLine("MONITOR? | MONITOR OFF | ON | TOGGLE");
     if (civ) helpLine("MONLEVEL? | MONLEVEL <0..100> | MONLEVEL STEP <+-n>");
-    helpLine("NOTCH? | NOTCH OFF | ON | TOGGLE | MID | NAR | WIDE");
+    helpLine(civ ? "NOTCH? | NOTCH OFF | ON | TOGGLE | MID | NAR | WIDE" : "NOTCH? | NOTCH OFF | ON | TOGGLE");
     if (civ) helpLine("NRLEVEL? | NRLEVEL <0..100> | NRLEVEL STEP <+-n>");
     helpLine("NR? | NR OFF | ON | TOGGLE");
     helpLine("PBT1? | PBT1 <-128..127> | CENTER | STEP <+-n>");
@@ -1955,10 +1958,11 @@ static bool handleConsoleAgc(const String& upper) {
 
 // ATT? | ATT OFF | ON | <dB>, ON the first step, <dB> one of the radio's steps; PREAMP? |
 // PREAMP OFF | ON | <level>, ON level 1; ANOTCH? | ANOTCH OFF | ON | TOGGLE, on the TS-480 also
-// ANOTCH 0 | 1 | 2, ON its 1.
+// ANOTCH 0 | 1 | 2, ON its 1; BEATCANCEL? | BEATCANCEL OFF | ON | TOGGLE (TS-2000).
 static bool handleConsoleFrontEnd(const String& upper) {
   AttState state;
   AutoNotchState notch;
+  bool on = false;
   uint8_t level = 0;
   if (upper == "ATT?") return replyFeature(attQuery(state), "ATT?", state, attText, speakAtt);
   if (upper == "ANOTCH?") return replyFeature(autoNotchQuery(notch), "ANOTCH?", notch, autoNotchText, speakAutoNotch);
@@ -1971,6 +1975,14 @@ static bool handleConsoleFrontEnd(const String& upper) {
     else if (arg.length() == 1 && isDigit(arg[0])) status = autoNotchSetLevel((uint8_t)(arg[0] - '0'), notch);
     else return false;
     return replyFeature(status, "ANOTCH", notch, autoNotchText, speakAutoNotch);
+  }
+  if (upper == "BEATCANCEL?") {
+    return replyFeature(autoBeatCancelQuery(on), "BEATCANCEL?", on, autoBeatCancelText, speakAutoBeatCancel);
+  }
+  if (upper == "BEATCANCEL ON" || upper == "BEATCANCEL OFF" || upper == "BEATCANCEL TOGGLE") {
+    on = upper == "BEATCANCEL ON";
+    const FeatureStatus status = upper == "BEATCANCEL TOGGLE" ? autoBeatCancelToggle(on) : autoBeatCancelSet(on);
+    return replyFeature(status, "BEATCANCEL", on, autoBeatCancelText, speakAutoBeatCancel);
   }
   if (upper == "PREAMP?") return replyFeature(preampQuery(level), "PREAMP?", level, preampText, speakPreamp);
   if (upper.startsWith("ATT ")) {

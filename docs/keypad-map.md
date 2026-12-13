@@ -126,8 +126,8 @@ row: AGC, preamp, attenuator.
 | `2` short, then hold | NB level entry | NB level entry | NB level entry; KX2, KX3: free | free | NB level entry (experimental) |
 | `3` short | auto notch (IC-706: not available) | auto notch | auto notch (FTDX101, FT-891, TS-480, TS-2000); KX2, KX3: not available | not available | auto notch |
 | `3` long | auto notch on/off (IC-706: free) | auto notch on/off | auto notch on/off; TS-480 off, 1, 2 | not available | auto notch on/off (experimental) |
-| `3` double | notch (IC-706: free) | notch | notch (FTDX101, FT-891) | free | free |
-| `3` short, then hold | notch off, narrow, mid, wide (IC-706: free) | notch on/off | notch on/off (FTDX101, FT-891) | free | free |
+| `3` double | notch (IC-706: free) | notch | notch (FTDX101, FT-891, TS-2000) | free | free |
+| `3` short, then hold | notch off, narrow, mid, wide (IC-706: free) | notch on/off | notch on/off (FTDX101, FT-891, TS-2000) | free | free |
 | `4` short | PBT inner | low cut | low cut (FTDX101, FT-891, TS-480, TS-2000); KX2, KX3: not available | not available | low cut |
 | `4` long | PBT inner entry | low cut entry | low cut entry | not available | low cut entry (experimental) |
 | `5` short | filter (1-3) | filter width | filter width (FTDX101); FT-891: narrow; Kenwood and Elecraft: not available | not available | DSP bandpass filter |

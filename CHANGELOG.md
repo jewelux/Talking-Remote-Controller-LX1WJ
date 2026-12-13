@@ -266,6 +266,10 @@
   their levels. FT-891 and FTDX101D/MP: RX or TX (`RXTX?`, Bank 1 `1`). Not yet tested on a radio
 - TS-480: auto notch (`ANOTCH`, Bank 2 `3`), the radio's beat canceller: off, BC1 or BC2 (`ANOTCH 1`,
   `ANOTCH 2`). Not yet tested on a radio
+- TS-2000: the manual notch, on the radio the manual beat cancel: `NOTCH` and `NOTCHFREQ`
+  (200–3350 Hz), on the keypad Bank 2 `3` double press, then `B`/`C` move it. New `BEATCANCEL`
+  (`?`, `OFF`, `ON`, `TOGGLE`) is the radio's auto beat cancel; the radio runs one of the two at a
+  time. Not yet tested on a radio
 - new `RFGAIN` (`?`, `<0..100>`, `STEP <+-n>`): the RF gain in percent on the IC-7300, IC-705,
   IC-7760, FTDX10, FTDX101D/MP, FT-891, TS-480 and KX2. Not yet tested on these radios
 

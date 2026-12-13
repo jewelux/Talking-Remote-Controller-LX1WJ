@@ -63,6 +63,10 @@ void speakRxFilterSwitch(RxFilterSwitch sw, bool on);
 String autoNotchText(const AutoNotchState& state);
 void speakAutoNotch(const AutoNotchState& state);
 
+// "BEATCANCEL ON"; "b c on", the letters on the TS-2000's key.
+String autoBeatCancelText(bool on);
+void speakAutoBeatCancel(bool on);
+
 // "ATT OFF", "ATT ON", or with its dB: "ATT 12 DB"; "attenuator 12".
 String attText(const AttState& state);
 void speakAtt(const AttState& state);

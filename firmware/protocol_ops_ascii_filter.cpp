@@ -1,5 +1,6 @@
 // The receive filter settings over ASCII CAT: the Yaesu newcat SH, IS, NA, BP0, CO0 and the EX cut
-// menus, the TS-480 and TS-2000 SL and SH. The encodings are in rx_filter_codec.h; each set is read back.
+// menus, the TS-480 and TS-2000 SL and SH, the TS-2000 BP. The encodings are in rx_filter_codec.h;
+// each set is read back.
 
 #include "protocol_ops_ascii.h"
 
@@ -63,9 +64,15 @@ bool encodeCode(const RadioProfile& sp, RxFilterLevel level, FilterModeGroup gro
   return written > 0 && (size_t)written < size;
 }
 
-// The levels the radio takes as a number (IF shift, notch, contour and APF frequencies).
+// The levels the radio takes as a number (IF shift, notch, contour and APF frequencies); a Kenwood
+// only the notch, on the TS-2000.
 bool queryNumber(const RadioProfile& sp, RxFilterLevel level, int16_t& valueOut, uint32_t timeoutMs) {
+  RxFilterSpan span;
+  if (!rxFilterSpanFor(sp.settings.rxFilter, level, span)) return false;
   AsciiReply rest;
+  if (isKenwoodFilter(sp)) {
+    return transactAfterPrefix("BP;", "BP", rest, timeoutMs) && kenwoodNotchFreqDecode(rest.c_str(), valueOut);
+  }
   if (level == RxFilterLevel::IfShift) {
     return transactAfterPrefix("IS0;", "IS0", rest, timeoutMs) &&
            yaesuIfShiftDecode(sp.settings.rxFilter, rest.c_str(), valueOut);
@@ -75,6 +82,9 @@ bool queryNumber(const RadioProfile& sp, RxFilterLevel level, int16_t& valueOut,
 }
 
 bool encodeNumber(const RadioProfile& sp, RxFilterLevel level, int16_t value, char* out, size_t size) {
+  RxFilterSpan span;
+  if (!rxFilterSpanFor(sp.settings.rxFilter, level, span)) return false;
+  if (isKenwoodFilter(sp)) return kenwoodNotchFreqEncode(value, out, size);
   if (level == RxFilterLevel::IfShift) return yaesuIfShiftEncode(sp.settings.rxFilter, value, out, size);
   return yaesuFreqEncode(level, value, out, size);
 }
@@ -101,7 +111,7 @@ RxFilterRead asciiQueryRxFilterLevel(const RadioProfile& sp, RxFilterLevel level
                                      int16_t& valueOut, uint32_t timeoutMs) {
   if (!filterReady(sp, level, false)) return RxFilterRead::NoReply;
   if (!rxFilterLevelByMode(level)) {
-    return isYaesuFilter(sp) && queryNumber(sp, level, valueOut, timeoutMs) ? RxFilterRead::Ok : RxFilterRead::NoReply;
+    return queryNumber(sp, level, valueOut, timeoutMs) ? RxFilterRead::Ok : RxFilterRead::NoReply;
   }
   RxFilterScale scale;
   uint8_t code = 0;
@@ -117,7 +127,7 @@ bool asciiSetRxFilterLevel(const RadioProfile& sp, RxFilterLevel level, FilterMo
   if (!filterReady(sp, level, true)) return false;
   char cmd[16];
   if (!rxFilterLevelByMode(level)) {
-    if (!isYaesuFilter(sp) || !encodeNumber(sp, level, value, cmd, sizeof(cmd))) return false;
+    if (!encodeNumber(sp, level, value, cmd, sizeof(cmd))) return false;
   } else {
     RxFilterScale scale;
     if (value < 0 || !rxFilterScaleFor(sp.settings.rxFilter, level, group, scale)) return false;

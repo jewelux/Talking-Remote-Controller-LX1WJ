@@ -135,6 +135,11 @@ uint8_t yaesuCutDigits(RxFilterLevel level);
 // "SH;", the reply prefix without ';'. Codes as the radio's scales give them.
 bool kenwoodCutDecode(const char* digits, uint8_t& codeOut);
 bool kenwoodCutEncode(RxFilterLevel level, uint8_t code, char* out, size_t size);
+// BPnnn, the TS-2000's manual beat cancel frequency, nnn = 000..063 (its command table). The table
+// gives no Hz: 200 Hz and 50 Hz a step, 200..3350, is flrig's scale; the manual says approx.
+// 300..3000. Read "BP;", reply prefix "BP". The encoder takes only a multiple of 50 Hz.
+bool kenwoodNotchFreqDecode(const char* digits, int16_t& hzOut);
+bool kenwoodNotchFreqEncode(int16_t hz, char* out, size_t size);
 
 // --- Icom CI-V ---
 // 1A 03: the width of the current filter as one BCD byte, 00..40 (SSB, CW), 00..31 (RTTY), 00..49

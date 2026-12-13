@@ -53,6 +53,10 @@ struct RadioCapabilities {
   // Icom 16 41, the ASCII radios' commands->autoNotchGet (not the manual notch above).
   bool getAutoNotch = false;
   bool setAutoNotch = false;
+  // The TS-2000's auto beat cancel (BC1), apart from its auto notch (NT). Its manual one (BC2) is
+  // getNotch.
+  bool getAutoBeatCancel = false;
+  bool setAutoBeatCancel = false;
   // CAT tone squelch (CTCSS encode, or encode and decode), its tone, and the repeater shift. The
   // FT-8x7 has its own (radio_features_tone.cpp, Bank 6) and leaves these off.
   bool getTone = false;

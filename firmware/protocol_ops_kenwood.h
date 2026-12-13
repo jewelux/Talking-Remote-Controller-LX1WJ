@@ -31,6 +31,14 @@ bool kenwoodSetRitOffsetHz(const RadioProfile& sp, int32_t hz);
 bool kenwoodQueryMonitorEnabled(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs);
 bool kenwoodSetMonitorEnabled(const RadioProfile& sp, bool on);
 
+// BC, the TS-2000's beat cancel, one setting: off, auto (BC1) or manual (BC2), the manual one its
+// manual notch (its frequency is RxFilterLevel::NotchFreq). Switching one on switches the other off;
+// switching one off leaves the other as it is. False on the TS-480, whose BC is two automatic ones.
+bool kenwoodQueryNotch(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs);
+bool kenwoodSetNotch(const RadioProfile& sp, bool on);
+bool kenwoodQueryAutoBeatCancel(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs);
+bool kenwoodSetAutoBeatCancel(const RadioProfile& sp, bool on);
+
 // QC, the TS-2000's DCS code (caps.getDcs, setDcs), sent as its place among the 104 standard codes:
 // 000 is 023, 103 is 754 (the command table, Hamlib ts2000.c). DCS on and off is asciiSetToneCode.
 bool kenwoodQueryDcsCode(const RadioProfile& sp, uint16_t& codeOut, uint32_t timeoutMs);

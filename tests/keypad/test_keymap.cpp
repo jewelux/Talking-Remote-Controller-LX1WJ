@@ -346,6 +346,18 @@ TEST(keymap_bank2_7_double_focus_is_rf_gain) {
 }
 
 // A CAT radio that sets DCS (the TS-2000) has the FT-8x7's DCS keys.
+// The TS-2000: the TS-480's family with a manual notch and its frequency.
+TEST(keymap_ts2000_manual_notch) {
+  KeypadTraits t = traitsFor(TS480);
+  t.settings.add(Setting::NotchFreq);
+  const KeyBinding b = keymapLookup(t, 2, '3');
+  CHECK_EQ(outcome(b.shortAction, 2, '3', "SHORT", "-"), "queryBank2AutoNotch");
+  CHECK_EQ(outcome(b.holdAction, 2, '3', "LONG", "-"), "toggleBank2AutoNotch");
+  CHECK_EQ(outcome(b.doubleAction, 2, '3', "DOUBLE", "-"), "queryBank2Notch");
+  CHECK_EQ(outcome(b.doubleHoldAction, 2, '3', "DOUBLE HOLD", "-"), "toggleBank2Notch");
+  CHECK(b.focus == Setting::NotchFreq);
+}
+
 TEST(keymap_dcs_over_cat) {
   KeypadTraits t = traitsFor(TS480);
   CHECK(!keymapLookup(t, 6, '2').doubleHoldAction);

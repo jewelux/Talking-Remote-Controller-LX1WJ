@@ -147,7 +147,8 @@ void printRxFilterHelp() {
     helpLine("IFSHIFT? | IFSHIFT <-1200..1200> | CENTER | STEP <+-n>  (Hz, 20 Hz steps)");
   }
   if (rxFilterLevelSupported(RxFilterLevel::NotchFreq)) {
-    helpLine("NOTCHFREQ? | NOTCHFREQ <10..3200> | STEP <+-n>  (manual notch, Hz, 10 Hz steps)");
+    helpLine(yaesu ? "NOTCHFREQ? | NOTCHFREQ <10..3200> | STEP <+-n>  (manual notch, Hz, 10 Hz steps)"
+                   : "NOTCHFREQ? | NOTCHFREQ <200..3350> | STEP <+-n>  (manual notch, about Hz, 50 Hz steps)");
   }
   if (rxFilterSwitchSupported(RxFilterSwitch::Contour)) helpLine("CONTOUR? | CONTOUR OFF | ON | TOGGLE");
   if (rxFilterLevelSupported(RxFilterLevel::ContourFreq)) {

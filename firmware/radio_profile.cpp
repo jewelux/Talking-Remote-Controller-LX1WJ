@@ -136,6 +136,7 @@ void printActiveProfileDetails() {
       {"width", &RadioCapabilities::getRxWidth, &RadioCapabilities::setRxWidth},
       {"nar", &RadioCapabilities::getNarrow, &RadioCapabilities::setNarrow},
       {"notchf", &RadioCapabilities::getNotchFreq, &RadioCapabilities::setNotchFreq},
+      {"beatc", &RadioCapabilities::getAutoBeatCancel, &RadioCapabilities::setAutoBeatCancel},
       {"contour", &RadioCapabilities::getContour, &RadioCapabilities::setContour},
       {"apf", &RadioCapabilities::getApf, &RadioCapabilities::setApf},
       {"cut", &RadioCapabilities::getRxCut, &RadioCapabilities::setRxCut},

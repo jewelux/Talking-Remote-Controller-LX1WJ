@@ -32,6 +32,8 @@ The TS-2000 speaks the TS-480's commands. The profile is the TS-480 entry with t
 | RF gain `RG` | 000–100 | 000–255 |
 | AGC `GT` | 000 off, 001 fast, 002 slow | a time constant, 000 off, 001–020: fast 5, mid 10, slow 20 (as Hamlib) |
 | Auto notch | the beat canceller, `BC`: off, BC1, BC2 | `NT`, on/off |
+| Manual notch | – | the manual beat cancel: `BC2`, frequency `BP` 000–063 |
+| Auto beat cancel (`BEATCANCEL`, console only) | – (its auto notch, above) | `BC1` |
 | High cut `SH` (SSB, FM) | 1000–5000 Hz, 14 steps | 1400–5000 Hz, 12 steps |
 | Low cut `SL`, AM cuts | | as the TS-480 |
 | NR | off, NR1, NR2 | as the TS-480 (`RadioModel::Ts2000`) |
@@ -51,6 +53,12 @@ Tone squelch (Bank 6, `TONE`, `TONEDIR`, `CTCSS`, `DCS`, `RPT`), new for Kenwood
 | DCS code | `QCnnn;`, nnn = 000..103, the 104 standard codes in order (000 = 023, 103 = 754) |
 | repeater shift | `OS0` simplex, `OS1` plus, `OS2` minus; `OS3` (the radio's "=" shift) is not read. The manual wants split off for `OS` |
 
+The manual notch (`NOTCH`, `NOTCHFREQ`, Bank 2 `3` double press) and the auto beat cancel are one
+setting on the radio: switching one on switches the other off. HamTRC leaves the auto beat cancel
+alone when it is asked to switch off a manual notch that is off already, and the other way round.
+Kenwood gives `BP` no Hz: HamTRC counts 200 Hz and 50 Hz a step as flrig does (200–3350 Hz), the
+instruction manual says approx. 300–3000 Hz.
+
 Also as the TS-480: frequency (`FA`), mode (`MD`, 1 LSB … 9 FSK-R, no DIGI), RF power `PC`
 5–100 W, NB, preamp `PA` and attenuator `RA` on/off, CW speed `KS` 10–60 WPM, break-in delay
 `SD`, `PR`/`PL` processor, mic gain `MG`, VOX `VX`/`VG`/`VD`, and:
@@ -69,7 +77,7 @@ Also as the TS-480: frequency (`FA`), mode (`MD`, 1 LSB … 9 FSK-R, no DIGI), R
 - **Sub receiver** (VFO C, `FC`, `SM1` 0–15) and the satellite mode.
 - **The frequency key and `FREQ` with VFO B selected**: they read and set VFO A. Use the VFO B keys
   on Bank 3.
-- **Mode of VFO A or B** on its own (`MD` is the mode in use), **XIT** and the beat cancel (`BC`).
+- **Mode of VFO A or B** on its own (`MD` is the mode in use) and **XIT**.
 - **ALC meter** (`RM3`): the manual's scale goes to 30, Hamlib's to 20.
 - **Menus** (`EX`): see the discussion of templates instead of a menu browser.
 
@@ -103,3 +111,7 @@ Also as the TS-480: frequency (`FA`), mode (`MD`, 1 LSB … 9 FSK-R, no DIGI), R
 19. AGC off, fast, mid and slow; compare with the radio's own setting. In FM it should say error.
 20. Auto notch on/off in SSB.
 21. Does HamTRC disturb the VS-3 (both speak at once)?
+22. Manual notch: on a steady tone in CW and SSB, `NOTCH ON`, then move it with `B` and `C` until the
+    tone is gone. Does `NOTCHFREQ?` give about the tone's pitch? Is `NOTCHFREQ` accepted with the
+    notch off? Does the radio's MANUAL BC knob take it over?
+23. `BEATCANCEL ON` in SSB: is the manual notch off then? What does it answer in CW?

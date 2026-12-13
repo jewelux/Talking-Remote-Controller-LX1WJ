@@ -439,7 +439,7 @@ static constexpr ProtocolOps kYaesuFtdxOps = [] {
   return ops;
 }();
 
-// Kenwood: its own VFO and split commands, status line, tuner, RIT and TX monitor.
+// Kenwood: its own VFO and split commands, status line, tuner, RIT, TX monitor and manual notch.
 static constexpr ProtocolOps kKenwoodOps = [] {
   ProtocolOps ops = kAsciiOps;
   ops.selectVfoA = kenwoodSelectVfoA;
@@ -456,6 +456,8 @@ static constexpr ProtocolOps kKenwoodOps = [] {
   ops.setRitOffsetHz = kenwoodSetRitOffsetHz;
   ops.queryMonitorEnabled = kenwoodQueryMonitorEnabled;
   ops.setMonitorEnabled = kenwoodSetMonitorEnabled;
+  ops.queryNotch = kenwoodQueryNotch;
+  ops.setNotch = kenwoodSetNotch;
   return ops;
 }();
 

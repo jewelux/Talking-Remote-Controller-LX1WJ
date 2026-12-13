@@ -306,7 +306,14 @@ bool rxFilterScaleNext(const RxFilterScale& scale, uint16_t value, int delta, ui
   return true;
 }
 
+// The TS-2000's BP000..BP063 in Hz (flrig TS2000).
+static constexpr RxFilterSpan kTs2000NotchSpan = {200, 3350, 50};
+
 bool rxFilterSpanFor(RxFilterEncoding encoding, RxFilterLevel level, RxFilterSpan& out) {
+  if (encoding == RxFilterEncoding::KenwoodTs2000 && level == RxFilterLevel::NotchFreq) {
+    out = kTs2000NotchSpan;
+    return true;
+  }
   if (!rxFilterEncodingIsYaesu(encoding)) return false;
   switch (level) {
     case RxFilterLevel::IfShift: out = {-1200, 1200, 20}; return true;
@@ -473,6 +480,19 @@ bool kenwoodCutEncode(RxFilterLevel level, uint8_t code, char* out, size_t size)
   if (level == RxFilterLevel::LowCut) return fits(snprintf(out, size, "SL%02u;", (unsigned)code), size);
   if (level == RxFilterLevel::HighCut) return fits(snprintf(out, size, "SH%02u;", (unsigned)code), size);
   return false;
+}
+
+bool kenwoodNotchFreqDecode(const char* digits, int16_t& hzOut) {
+  uint16_t value = 0;
+  if (!digits || !asciiDigitsDecode(digits, 3, value) || value > 63) return false;
+  hzOut = (int16_t)(kTs2000NotchSpan.min + value * kTs2000NotchSpan.step);
+  return true;
+}
+
+bool kenwoodNotchFreqEncode(int16_t hz, char* out, size_t size) {
+  const RxFilterSpan& span = kTs2000NotchSpan;
+  if (hz < span.min || hz > span.max || (hz - span.min) % span.step) return false;
+  return fits(snprintf(out, size, "BP%03d;", (hz - span.min) / span.step), size);
 }
 
 bool civWidthCodeDecode(uint8_t raw, uint8_t& codeOut) {
