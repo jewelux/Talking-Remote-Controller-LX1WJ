@@ -277,6 +277,9 @@
   IC-7760 (0–100 %), FTDX10, FTDX101D/MP and FT-891 (0–100, their monitor level), TS-480 and TS-2000
   (0 off, 1–9) and KX2 (0–60, in CW only). On the keypad Bank 7 `3`: a short press says it, a long
   press opens the entry, `B`/`C` step it. Not yet tested on these radios
+- IC-7300, IC-705, IC-7760, IC-7100 and IC-7110: the receive audio low and high cut of the current
+  mode, `HPF` (100–2000 Hz) and `LPF` (500–2400 Hz), in 100 Hz steps, `OFF` too; on the IC-7100 in
+  SSB, AM and FM only. Console only: Bank 2 `4` and `6` stay PBT. Not yet tested on these radios
 - TS-480 and TS-2000: the filter width in CW (50–2000 Hz) and FSK (250–1500 Hz), `WIDTH`, on the keypad
   Bank 2 `5`. Not yet tested on a radio
 - TS-2000: the manual notch, on the radio the manual beat cancel: `NOTCH` and `NOTCHFREQ`

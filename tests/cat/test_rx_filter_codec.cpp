@@ -484,3 +484,58 @@ TEST(icom_width_bcd) {
   CHECK_EQ(civWidthCodeEncode(28), 0x28);
   CHECK_EQ(civWidthCodeEncode(49), 0x49);
 }
+
+// Icom 1A 05 RX HPF/LPF: the low cut 00 through, 01..20 = 100..2000 Hz; the high cut 05..24 =
+// 500..2400 Hz, 25 through. Both scales have their off as code 0.
+TEST(icom_cut_scales) {
+  const FilterModeGroup groups[] = {FilterModeGroup::Ssb, FilterModeGroup::Cw, FilterModeGroup::Rtty,
+                                    FilterModeGroup::Am, FilterModeGroup::Fm};
+  for (FilterModeGroup g : groups) {
+    const RxFilterScale low = scaleOf(RxFilterEncoding::Icom, RxFilterLevel::LowCut, g);
+    CHECK(low.zero == RxFilterZero::Below);
+    CHECK_EQ(low.last, 20);
+    CHECK_EQ(low.valueOf(1), 100);
+    CHECK_EQ(low.valueOf(20), 2000);
+    const RxFilterScale high = scaleOf(RxFilterEncoding::Icom, RxFilterLevel::HighCut, g);
+    CHECK(high.zero == RxFilterZero::Above);
+    CHECK_EQ(high.last, 20);
+    CHECK_EQ(high.valueOf(1), 500);
+    CHECK_EQ(high.valueOf(20), 2400);
+  }
+  CHECK(!hasScale(RxFilterEncoding::Icom, RxFilterLevel::LowCut, FilterModeGroup::Data));
+  CHECK(!hasScale(RxFilterEncoding::Icom, RxFilterLevel::LowCut, FilterModeGroup::Unknown));
+  CHECK(!hasScale(RxFilterEncoding::Icom, RxFilterLevel::LowCutSlope, FilterModeGroup::Ssb));
+  CHECK(!hasScale(RxFilterEncoding::Icom, RxFilterLevel::HighCutSlope, FilterModeGroup::Ssb));
+  // A high cut steps down from off to 2400 Hz.
+  const RxFilterScale high = scaleOf(RxFilterEncoding::Icom, RxFilterLevel::HighCut, FilterModeGroup::Ssb);
+  CHECK_EQ(stepOf(high, 0, -1), 20);
+  CHECK_EQ(rxFilterScaleCodeOf(high, 2440), 20);
+}
+
+TEST(icom_cut_bytes) {
+  uint8_t code = 0;
+  uint8_t raw = 0;
+  // Low cut: the BCD byte is the code.
+  CHECK(civCutDecode(RxFilterLevel::LowCut, 0x00, code) && code == 0);
+  CHECK(civCutDecode(RxFilterLevel::LowCut, 0x20, code) && code == 20);
+  CHECK(!civCutDecode(RxFilterLevel::LowCut, 0x21, code));
+  CHECK(!civCutDecode(RxFilterLevel::LowCut, 0x1A, code));
+  CHECK(civCutEncode(RxFilterLevel::LowCut, 15, raw) && raw == 0x15);
+  CHECK(!civCutEncode(RxFilterLevel::LowCut, 21, raw));
+  // High cut: 25 (through) is code 0, 05..24 codes 1..20.
+  CHECK(civCutDecode(RxFilterLevel::HighCut, 0x25, code) && code == 0);
+  CHECK(civCutDecode(RxFilterLevel::HighCut, 0x05, code) && code == 1);
+  CHECK(civCutDecode(RxFilterLevel::HighCut, 0x24, code) && code == 20);
+  CHECK(!civCutDecode(RxFilterLevel::HighCut, 0x04, code));
+  CHECK(!civCutDecode(RxFilterLevel::HighCut, 0x26, code));
+  CHECK(civCutEncode(RxFilterLevel::HighCut, 0, raw) && raw == 0x25);
+  CHECK(civCutEncode(RxFilterLevel::HighCut, 1, raw) && raw == 0x05);
+  CHECK(civCutEncode(RxFilterLevel::HighCut, 20, raw) && raw == 0x24);
+  CHECK(!civCutEncode(RxFilterLevel::HighCut, 21, raw));
+  // Round trip over each scale: decoded value = scale value.
+  const RxFilterScale high = scaleOf(RxFilterEncoding::Icom, RxFilterLevel::HighCut, FilterModeGroup::Cw);
+  CHECK(civCutDecode(RxFilterLevel::HighCut, 0x18, code) && high.valueOf(code) == 1800);
+  // Only the cuts have bytes here.
+  CHECK(!civCutDecode(RxFilterLevel::Width, 0x05, code));
+  CHECK(!civCutEncode(RxFilterLevel::LowCutSlope, 0, raw));
+}

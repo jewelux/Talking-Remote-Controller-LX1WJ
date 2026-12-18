@@ -105,6 +105,15 @@ bool civSetFilterShape(const RadioProfile& sp, bool soft);
 bool civQueryFilterModeGroup(const RadioProfile& sp, FilterModeGroup& out, uint32_t timeoutMs);
 RxFilterRead civQueryRxWidth(const RadioProfile& sp, FilterModeGroup group, uint16_t& hzOut, uint32_t timeoutMs);
 bool civSetRxWidth(const RadioProfile& sp, FilterModeGroup group, uint16_t hz);
+// The receive audio low and high cut (caps.getRxCut, 1A 05, the RX HPF/LPF menu of each mode) in
+// Hz, 0 for off, on the scale rxFilterScaleFor gives for the Icom encoding. Available in the mode
+// groups the model's manual gives an item for. The set takes a value the scale has, keeps the
+// other cut as it is, refuses a low cut at or above the high cut, and is read back. The read is
+// Unknown when the radio answers with a code the scale does not have.
+bool civRxCutAvailable(const RadioProfile& sp, FilterModeGroup group);
+RxFilterRead civQueryRxCut(const RadioProfile& sp, RxFilterLevel level, FilterModeGroup group, uint16_t& hzOut,
+                           uint32_t timeoutMs);
+bool civSetRxCut(const RadioProfile& sp, RxFilterLevel level, FilterModeGroup group, uint16_t hz);
 bool civQueryMonitorEnabled(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs);
 bool civSetMonitorEnabled(const RadioProfile& sp, bool on);
 bool civQueryMonitorLevel(const RadioProfile& sp, uint16_t& valueOut, uint32_t timeoutMs);

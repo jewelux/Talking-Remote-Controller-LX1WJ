@@ -76,6 +76,16 @@ constexpr std::array<uint16_t, 41> icomNarrowWidths() {
 constexpr auto kIcomWidths = icomNarrowWidths();
 constexpr auto kIcomAmWidths = arithmetic<50>(200, 200, false);
 
+// --- Icom 1A 05 RX HPF/LPF (the IC-7300 and IC-7100 manuals, the IC-705, IC-7110 and IC-7760 CI-V
+// guides) ---
+// The audio low cut: 00 through (off), 01..20 = 100..2000 Hz; the high cut: 05..24 = 500..2400 Hz,
+// 25 through (off), 100 Hz steps. The high cut's scale has its off first, as the others: code 0 is
+// the radio's 25, code n its n + 4 (civCutDecode, civCutEncode).
+constexpr auto kIcomLowCuts = arithmetic<21>(100, 100, true);
+constexpr auto kIcomHighCuts = arithmetic<21>(500, 100, true);
+constexpr uint8_t kIcomHighCutThrough = 25;
+constexpr uint8_t kIcomHighCutOffset = 4;
+
 template <size_t N>
 bool scaleOf(const uint16_t (&values)[N], RxFilterZero zero, RxFilterScale& out) {
   out.first = 0;
@@ -247,6 +257,13 @@ bool rxFilterScaleFor(RxFilterEncoding encoding, RxFilterLevel level, FilterMode
       case RxFilterLevel::HighCut: return scaleOf(kYaesuHighCuts, RxFilterZero::Above, out);
       default: return scaleOf(kYaesuCutSlopes, RxFilterZero::None, out);
     }
+  }
+  if (encoding == RxFilterEncoding::Icom) {
+    // The same scales in every mode group that has a mode on the radio; no slopes.
+    if (group == FilterModeGroup::Data) return false;
+    if (level == RxFilterLevel::LowCut) return scaleOf(kIcomLowCuts, RxFilterZero::Below, out);
+    if (level == RxFilterLevel::HighCut) return scaleOf(kIcomHighCuts, RxFilterZero::Above, out);
+    return false;
   }
   if (rxFilterEncodingIsKenwood(encoding)) {
     const bool am = group == FilterModeGroup::Am;
@@ -521,4 +538,33 @@ bool civWidthCodeDecode(uint8_t raw, uint8_t& codeOut) {
 
 uint8_t civWidthCodeEncode(uint8_t code) {
   return bcdByteEncode(code);
+}
+
+bool civCutDecode(RxFilterLevel level, uint8_t raw, uint8_t& codeOut) {
+  if (!bcdByteValid(raw)) return false;
+  const uint8_t value = bcdByteDecode(raw);
+  if (level == RxFilterLevel::LowCut) {
+    if (value >= kIcomLowCuts.size()) return false;
+    codeOut = value;
+    return true;
+  }
+  if (level != RxFilterLevel::HighCut) return false;
+  if (value == kIcomHighCutThrough) {
+    codeOut = 0;
+    return true;
+  }
+  if (value <= kIcomHighCutOffset || value >= kIcomHighCutThrough) return false;
+  codeOut = (uint8_t)(value - kIcomHighCutOffset);
+  return true;
+}
+
+bool civCutEncode(RxFilterLevel level, uint8_t code, uint8_t& rawOut) {
+  if (level == RxFilterLevel::LowCut) {
+    if (code >= kIcomLowCuts.size()) return false;
+    rawOut = bcdByteEncode(code);
+    return true;
+  }
+  if (level != RxFilterLevel::HighCut || code >= kIcomHighCuts.size()) return false;
+  rawOut = bcdByteEncode(code == 0 ? kIcomHighCutThrough : (uint8_t)(code + kIcomHighCutOffset));
+  return true;
 }

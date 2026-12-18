@@ -1,7 +1,8 @@
 // The receive filter settings (radio_features.h rxFilterLevel*, rxFilterSwitch*): the IF shift,
 // width, narrow, the manual notch frequency, contour, APF and the low and high cut. CI-V has the
-// width (1A 03), the ASCII radios what settings.rxFilter says, the FT-857/897 its DSP cut menus and
-// NAR from the EEPROM. The values each takes are in rx_filter_codec.h.
+// width (1A 03) and the audio cuts (1A 05), the ASCII radios what settings.rxFilter says, the
+// FT-857/897 its DSP cut menus and NAR from the EEPROM. The values each takes are in
+// rx_filter_codec.h.
 
 #include "radio_features.h"
 #include "radio_features_internal.h"
@@ -47,6 +48,7 @@ FeatureStatus currentScale(RxFilterLevel level, FilterModeGroup& group, RxFilter
   const bool read = isCiv() ? civQueryFilterModeGroup(sp, group, kCatReplyTimeoutMs)
                             : asciiQueryFilterModeGroup(sp, group, kCatReplyTimeoutMs);
   if (!read) return failure(FeatureStatus::NoReply);
+  if (isCiv() && level != RxFilterLevel::Width && !civRxCutAvailable(sp, group)) return FeatureStatus::Unsupported;
   return rxFilterScaleFor(encoding(), level, group, scale) ? FeatureStatus::Ok : FeatureStatus::Unsupported;
 }
 
@@ -56,7 +58,8 @@ FeatureStatus queryIn(RxFilterLevel level, FilterModeGroup group, int16_t& value
   RxFilterRead read = RxFilterRead::NoReply;
   if (isCiv()) {
     uint16_t hz = 0;
-    read = civQueryRxWidth(sp, group, hz, kCatReplyTimeoutMs);
+    read = level == RxFilterLevel::Width ? civQueryRxWidth(sp, group, hz, kCatReplyTimeoutMs)
+                                         : civQueryRxCut(sp, level, group, hz, kCatReplyTimeoutMs);
     if (read == RxFilterRead::Ok) valueOut = (int16_t)hz;
   } else {
     read = asciiQueryRxFilterLevel(sp, level, group, valueOut, kCatReplyTimeoutMs);
@@ -70,7 +73,10 @@ FeatureStatus queryIn(RxFilterLevel level, FilterModeGroup group, int16_t& value
 
 FeatureStatus setIn(RxFilterLevel level, FilterModeGroup group, int16_t value, int16_t& valueOut) {
   const RadioProfile& sp = currentProfile();
-  const bool ok = isCiv() ? civSetRxWidth(sp, group, (uint16_t)value) : asciiSetRxFilterLevel(sp, level, group, value);
+  bool ok = false;
+  if (!isCiv()) ok = asciiSetRxFilterLevel(sp, level, group, value);
+  else if (level == RxFilterLevel::Width) ok = civSetRxWidth(sp, group, (uint16_t)value);
+  else ok = civSetRxCut(sp, level, group, (uint16_t)value);
   if (!ok) return failure(FeatureStatus::Failed);
   valueOut = value;
   return FeatureStatus::Ok;
@@ -101,7 +107,8 @@ bool rxFilterLevelSupported(RxFilterLevel level) {
   }
   const RadioProfile& sp = currentProfile();
   if (!rxFilterLevelCap(sp.caps, level, false) || encoding() == RxFilterEncoding::None) return false;
-  if (isCiv()) return level == RxFilterLevel::Width && encoding() == RxFilterEncoding::Icom;
+  // CI-V: the width and the cuts, which are the levels with a scale on the Icom encoding.
+  if (isCiv()) return encoding() == RxFilterEncoding::Icom && hasAnyScale(level);
   if (!isAsciiRadio()) return false;
   if (rxFilterLevelByMode(level)) return hasAnyScale(level);
   RxFilterSpan span;

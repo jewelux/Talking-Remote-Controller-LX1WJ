@@ -101,6 +101,10 @@ New features and new radios come with a new firmware.
 - `FILWIDTH?`, `FILWIDTH <1..3>`, `FILWIDTH NEXT`, `FILWIDTH PREV`
 - `WIDTH?`, `WIDTH <Hz>`, `WIDTH STEP <+-n>`: the width of the current filter (`1A 03`), SSB and
   CW 50–3600 Hz, RTTY to 2700 Hz, AM 200–10000 Hz, to the nearest width; not in FM
+- `HPF?`, `HPF <100..2000>`, `HPF OFF`, `HPF STEP <+-n>` and `LPF?`, `LPF <500..2400>`, `LPF OFF`,
+  `LPF STEP <+-n>`: the receive audio low and high cut of the current mode (Tone Control, `1A 05`
+  0001 SSB, 0004 AM, 0007 FM, 0010 CW, 0011 RTTY), 100 Hz steps; the low cut stays below the high
+  cut. Console only: Bank 2 `4` and `6` are PBT
 
 ### Transmit
 

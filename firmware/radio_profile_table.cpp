@@ -61,13 +61,15 @@ constexpr RadioCapabilities kIc7300Caps = {
     .getCwSpeed = true, .setCwSpeed = true, .getCwPitch = true, .setCwPitch = true,
     .getProc = true, .setProc = true, .getMicGain = true, .setMicGain = true,
     .getVox = true, .setVox = true, .getRxWidth = true, .setRxWidth = true,
+    .getRxCut = true, .setRxCut = true,
 };
 
 // 16 02 00..02 and 11 00/20 (the IC-7300 and IC-705 CI-V guides; Hamlib: P.AMP1, P.AMP2 and
 // 20 dB). On 144 and 430 MHz the IC-705 has only one preamp, and its attenuator works on HF and
 // 50 MHz only: a set the radio refuses reads back as an error. 1A 03 the filter width (the CI-V
 // guides; Hamlib gives all three radios x1ax03_supported). 14 02 the RF gain, 0000..0255 (the
-// IC-7300, IC-705 and IC-7760 CI-V guides; Hamlib and flrig scale it so).
+// IC-7300, IC-705 and IC-7760 CI-V guides; Hamlib and flrig scale it so). 1A 05 the audio low and
+// high cut of each mode (the CI-V guides and manuals; Hamlib has none), protocol_ops_civ.cpp.
 constexpr SettingEncodings kIc7300Settings = {.preampLevels = 2, .attLevels = 1, .attDb = {20},
                                               .rfGain = RfGainEncoding::Civ,
                                               .rxFilter = RxFilterEncoding::Icom};

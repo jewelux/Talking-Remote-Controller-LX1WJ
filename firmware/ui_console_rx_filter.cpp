@@ -137,6 +137,7 @@ bool handleConsoleRxFilter(const String& line, const String& upper) {
 void printRxFilterHelp() {
   const bool yaesu = rxFilterEncodingIsYaesu(currentProfile().settings.rxFilter);
   const bool kenwood = rxFilterEncodingIsKenwood(currentProfile().settings.rxFilter);
+  const bool icom = currentProfile().settings.rxFilter == RxFilterEncoding::Icom;
   if (rxFilterLevelSupported(RxFilterLevel::Width)) {
     helpLine(yaesu ? "WIDTH? | WIDTH <Hz> | NORMAL | STEP <+-n>  (filter width of the mode, to its nearest width; not AM, FM)"
              : kenwood ? "WIDTH? | WIDTH <Hz> | STEP <+-n>  (filter width in CW and FSK, to its nearest width)"
@@ -167,6 +168,9 @@ void printRxFilterHelp() {
     } else if (yaesu) {
       helpLine("HPF? | HPF <100..1000> | OFF | STEP <+-n>  (low cut of the mode, a menu setting, 50 Hz steps)");
       helpLine("LPF? | LPF <700..4000> | OFF | STEP <+-n>  (high cut of the mode, a menu setting, 50 Hz steps)");
+    } else if (icom) {
+      helpLine("HPF? | HPF <100..2000> | OFF | STEP <+-n>  (audio low cut of the mode, below the high cut, 100 Hz steps)");
+      helpLine("LPF? | LPF <500..2400> | OFF | STEP <+-n>  (audio high cut of the mode, above the low cut, 100 Hz steps)");
     } else {
       helpLine("HPF? | HPF <Hz> | OFF | STEP <+-n>  (slope tune low cut in SSB, FM and AM, to its nearest step)");
       helpLine("LPF? | LPF <Hz> | STEP <+-n>  (slope tune high cut in SSB, FM and AM, to its nearest step)");

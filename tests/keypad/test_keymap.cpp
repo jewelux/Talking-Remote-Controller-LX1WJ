@@ -49,8 +49,9 @@ KeypadTraits traitsFor(uint16_t family) {
     for (Setting s : settings) t.settings.add(s);
   };
   if (family == IC7300) {
+    // The audio cuts too, which leave Bank 2 '4' and '6' to PBT.
     add({S::NrLevel, S::NbLevel, S::Notch, S::AutoNotch, S::PbtInner, S::PbtOuter, S::FilterSlot, S::RxWidth, S::Agc,
-         S::Preamp, S::Att});
+         S::Preamp, S::Att, S::RxLowCut, S::RxHighCut});
   }
   if (family == TS480) add({S::NrLevel, S::NbLevel, S::AutoNotch, S::Agc, S::Preamp, S::Att, S::RxLowCut, S::RxHighCut});
   // RF gain over CAT: the Icoms but the IC-706 and G106, the TS-480 (and KX2), the Yaesu newcat radios.

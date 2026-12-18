@@ -272,10 +272,12 @@ KeyBinding bank2(const KeypadTraits& t, char key) {
     case '1': return switchWithLevel<Setting::NrLevel>(t, queryBank2Nr, toggleBank2Nr, "NR");
     case '2': return switchWithLevel<Setting::NbLevel>(t, queryBank2Nb, toggleBank2Nb, "NB");
     case '3': return notchKey(t);
-    // The low and high cut where the radio has them (and the FT-8x7 menus), else Icom PBT.
+    // The low and high cut where the radio has them (and the FT-8x7 menus), else Icom PBT. An Icom
+    // keeps PBT here: its audio cuts are on the console only.
     case '4':
-      return ft8x7 || t.settings.has(Setting::RxLowCut) ? settingKey<Setting::RxLowCut>(t)
-                                                         : settingKey<Setting::PbtInner>(t);
+      return ft8x7 || (t.settings.has(Setting::RxLowCut) && !t.settings.has(Setting::PbtInner))
+                 ? settingKey<Setting::RxLowCut>(t)
+                 : settingKey<Setting::PbtInner>(t);
     case '5':
       // FT-857/897: DBF, its bandpass width second. Icom: the filter, its shape second. Yaesu:
       // the width, narrow second.
@@ -310,8 +312,9 @@ KeyBinding bank2(const KeypadTraits& t, char key) {
           .helpDouble("FILSHAPE", V::Say)
           .helpDoubleHold("FILSHAPE", V::Toggle);
     case '6':
-      return ft8x7 || t.settings.has(Setting::RxHighCut) ? settingKey<Setting::RxHighCut>(t)
-                                                          : settingKey<Setting::PbtOuter>(t);
+      return ft8x7 || (t.settings.has(Setting::RxHighCut) && !t.settings.has(Setting::PbtOuter))
+                 ? settingKey<Setting::RxHighCut>(t)
+                 : settingKey<Setting::PbtOuter>(t);
     // Every radio: what agcQuery reads, and the select of the speeds it can be set to; the RF gain
     // on the double gestures where the radio has it.
     case '7':

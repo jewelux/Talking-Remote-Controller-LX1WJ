@@ -146,16 +146,16 @@ profile yet, keeps it at `1A 05 0218`.
 ### Receive filter
 
 Console commands; most are on Bank 2 and Bank 7 `6` too (see `docs/keypad-map.md`), but not
-the IF shift, the slopes and the Icom width. Each takes `?`, a value, and `STEP <+-n>`; a value goes to the
+the IF shift, the slopes and the Icom width and cuts. Each takes `?`, a value, and `STEP <+-n>`; a value goes to the
 radio's nearest step, and each set is read back. The width and the cuts depend on the mode: they
 are read and set for the current mode, and say "not available" in a mode without them. `STEP`
-moves a low cut up from `OFF` to its lowest value and a Yaesu high cut down from `OFF` to its
+moves a low cut up from `OFF` to its lowest value and a Yaesu or Icom high cut down from `OFF` to its
 highest; back to `OFF` only by setting it. `WIDTH NORMAL` has no place among the widths, so
 `WIDTH STEP` needs a width set first. The slopes take only 6 or 18.
 
 | Radio | `WIDTH` | `NAR` | `IFSHIFT` | `NOTCHFREQ` | `CONTOUR`, `CONTOURFREQ` | `APF`, `APFFREQ` | `HPF`, `LPF`, slopes | Sources |
 |---|---|---|---|---|---|---|---|---|
-| IC-7300, IC-705, IC-7760, IC-7100, IC-7110 | `1A 03`: SSB, CW 50–3600 Hz, RTTY to 2700, AM 200–10000; not FM | – | – | – | – | – | – | CI-V guides, Hamlib |
+| IC-7300, IC-705, IC-7760, IC-7100, IC-7110 | `1A 03`: SSB, CW 50–3600 Hz, RTTY to 2700, AM 200–10000; not FM | – | – | – | – | – | `1A 05` RX HPF/LPF of the mode: 100–2000 and 500–2400 Hz, 100 Hz steps, `OFF`; IC-7100 SSB, AM and FM only | CI-V guides, Hamlib; cuts CI-V guides and manuals |
 | FTDX10 | `SH0`: SSB 300–4000 Hz, CW, RTTY, DATA 50–3000, `NORMAL`; not AM, FM | `NA0` | `IS0` ±1200 Hz, 20 Hz steps | `BP01` 10–3200 Hz | `CO00`, `CO01` 10–3200 Hz | `CO02`, `CO03` ±250 Hz | EX menu of the mode: 100–1000 and 700–4000 Hz, `OFF`, 6 or 18 dB/oct | CAT manual, Hamlib, flrig; cuts CAT manual |
 | FTDX101D/MP | as FTDX10, SSB 300–3200 Hz | `NA0` | as FTDX10 | as FTDX10 | as FTDX10 | as FTDX10 | as FTDX10, its own menu numbers | CAT manuals, Hamlib, flrig; cuts CAT manuals |
 | FT-891 | – | `NA0` | `IS0`, on digit | `BP01` | as FTDX10 | as FTDX10 | its EX menus, no FM | CAT manual, Hamlib, flrig; cuts CAT manual |
@@ -172,9 +172,15 @@ TS-480 cuts are as with menu 45 (the data filter) off, which HamTRC cannot read.
 Left out: the FT-891 width (which widths it takes depends on `NA`, and its two manual editions
 differ); the KX2 width and shift (its quantization is not documented, Hamlib has neither); the
 TS-480 IF shift (no unit in the reference, not in Hamlib); the Icom manual notch position `14 0D`
-(no Hz scale from Icom); the IC-7760 APF (`16 32` sets on and width at once); the Icom RX
-low and high cut (`1A 05`, byte layout not confirmed); the IC-706 and G106 (no such commands);
-contour level and width and APF width (menu settings). None of this is tested on a radio yet.
+(no Hz scale from Icom); the IC-7760 APF (`16 32` sets on and width at once); the IC-706 and G106
+(no such commands); contour level and width and APF width (menu settings). None of this is tested
+on a radio yet.
+
+The Icom cuts are the receive audio high-pass and low-pass filter of each mode (Tone Control in the
+radio's menu), one menu item holding both: a set reads the other cut and sends it back as it was,
+and a low cut at or above the high cut says "error". On the IC-7300, setting them puts the RX Bass
+and Treble of that mode to 0, as its manual says. The IC-7100's command table gives its CW and
+RTTY items the data of a tone level, so HamTRC leaves those two out there.
 
 `TONE`, `TONEDIR` and `CTCSS` read and set the tone squelch over CAT, CTCSS only, on the
 TS-2000 also DCS: both ways (Icom TSQL, `16 43`; Yaesu `CT0` 1) or encode only (Icom TONE, `16 42`; Yaesu `CT0` 2), and the tone

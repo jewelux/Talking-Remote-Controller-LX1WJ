@@ -157,7 +157,8 @@ and FT-891 NR 1-15, NB 0-10; FT-857/897 NR 1-16, NB 0-100). The RF gain is in pe
 radio's range on every radio, `B` and `C` 5 %; on the FT-891 and KX2, which have fewer steps, it
 reads back as the radio's nearest step. `A`, `B` and `C` follow the last press of `7`: AGC after a
 short press or a hold, the RF gain after a double press or a short press then hold. PBT is in
-the radio's steps, -128 to 127, with 0 the centre. The FT-857/897 CW filter width (DSP bandpass
+the radio's steps, -128 to 127, with 0 the centre. The Icom audio low and high cut are on the
+console only (`HPF`, `LPF`): `4` and `6` stay PBT. The FT-857/897 CW filter width (DSP bandpass
 width) is 60, 120 or 240 Hz.
 
 `3` is every radio's notch key: the auto notch on a short press and a hold, the notch you set

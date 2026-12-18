@@ -36,6 +36,7 @@ As the IC-7300 (see `icom-ic-7300.md`), with these differences:
 | `VOXDELAY` | menu item `1A 05 0165`, 0.0 to 2.0 s | CI-V table, Hamlib |
 | `PANELLOCK` | the lock (`16 50`) with menu item `1A 05 0025` on PANEL | CI-V table |
 | `KNOB` | menu item `1A 05 0007`: auto, squelch, RF gain and squelch | CI-V table |
+| `HPF`, `LPF` | the receive audio cuts, menu items `1A 05 0056` SSB, `0059` AM, `0062` FM; not in CW and RTTY, whose items 0070 and 0071 the table gives the data of a tone level | CI-V table |
 | Tuner | `1C 01` drives an external tuner (AH-4) | CI-V table |
 | `RIT` | not available: the table has no `21` | CI-V table |
 | `VFOA?`, `VFOB?`, `VFO A`, `VFO B`, `VFOA MODE` | not available: HamTRC reads the VFOs with `25` and `26`, which the IC-7100 lacks | CI-V table |
@@ -60,3 +61,5 @@ With `PROFILE 25`, then `PROFILE?`:
 4. `ATT`, `PREAMP` on HF and on 2 m, `AGC`, `NR`, `NB`, `NOTCH`, `FILWIDTH`, `WIDTH`
 5. `TRANSCEIVE?`, `VOXDELAY?` (menu items 0095 and 0165)
 6. `SPLIT ON`/`OFF`, `LOCK`, `PANELLOCK`, `KNOB`, `MONITOR`, `PROC`, `MICGAIN`, `VOX`
+7. in USB: `HPF 500` and `LPF 1500`, the receive audio should get narrower, `HPF?` and `LPF?` say
+   the same; `HPF OFF`, `LPF OFF`; then `HPF?` in AM and FM, and "not available" in CW

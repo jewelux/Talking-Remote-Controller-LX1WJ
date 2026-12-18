@@ -764,10 +764,12 @@ TEST(rx_filter_caps_and_encodings) {
     bool ifShift, width, narrow, notchFreq, contour, apf, cut;
   };
   const Expect expect[] = {
-      {1, RxFilterEncoding::Icom, false, true, false, false, false, false, false},
-      {3, RxFilterEncoding::Icom, false, true, false, false, false, false, false},
-      {17, RxFilterEncoding::Icom, false, true, false, false, false, false, false},
-      {18, RxFilterEncoding::Icom, false, true, false, false, false, false, false},
+      {1, RxFilterEncoding::Icom, false, true, false, false, false, false, true},
+      {3, RxFilterEncoding::Icom, false, true, false, false, false, false, true},
+      {17, RxFilterEncoding::Icom, false, true, false, false, false, false, true},
+      {18, RxFilterEncoding::Icom, false, true, false, false, false, false, true},
+      {25, RxFilterEncoding::Icom, false, true, false, false, false, false, true},
+      {27, RxFilterEncoding::Icom, false, true, false, false, false, false, true},
       {7, RxFilterEncoding::KenwoodTs480, false, true, false, false, false, false, true},
       {19, RxFilterEncoding::KenwoodTs2000, false, true, false, true, false, false, true},
       {11, RxFilterEncoding::YaesuFtdx10, true, true, true, true, true, true, true},

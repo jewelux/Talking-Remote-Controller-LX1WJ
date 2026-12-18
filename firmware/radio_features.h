@@ -83,11 +83,11 @@ FeatureStatus civSidetoneSet(uint16_t percent, uint16_t& percentOut);
 FeatureStatus civSidetoneStep(int delta, uint16_t& percentOut);
 
 // The receive filter (radio_features_filter.cpp): levels in Hz (the cut slopes in dB/oct) and
-// switches. Icom 1A 03 (the width), the Yaesu newcat radios and the TS-480 as settings.rxFilter
-// says, the FT-857/897 low and high cut (its DSP menus, written experimentally) and NAR (read
-// only). The width and the cuts depend on the mode: each operation reads it first, and is
-// Unsupported in a mode without the setting (the Yaesu width in AM and FM, the TS-480 cuts in CW and
-// its width outside CW and FSK).
+// switches. Icom 1A 03 (the width) and 1A 05 (the audio cuts), the Yaesu newcat radios and the
+// TS-480 as settings.rxFilter says, the FT-857/897 low and high cut (its DSP menus, written
+// experimentally) and NAR (read only). The width and the cuts depend on the mode: each operation
+// reads it first, and is Unsupported in a mode without the setting (the Yaesu width in AM and FM,
+// the TS-480 cuts in CW and its width outside CW and FSK, the IC-7100 cuts in CW and RTTY).
 
 // The values a level takes in the current mode: min..max, in the radio's steps, and 0 too with
 // zero (the width's default, NORMAL, or a cut OFF).
@@ -111,11 +111,11 @@ FeatureStatus rxFilterLevelWriteAccess(RxFilterLevel level);
 FeatureStatus rxFilterLevelQuery(RxFilterLevel level, int16_t& valueOut);
 // Sets the radio's value nearest value, which the radio confirms on a read-back, into valueOut.
 // Invalid outside the range, and for a slope other than 6 or 18; Unsupported for the width NORMAL (0)
-// on a radio without one (Icom, Kenwood).
+// on a radio without one (Icom, Kenwood). Failed for an Icom low cut at or above its high cut.
 FeatureStatus rxFilterLevelSet(RxFilterLevel level, int16_t value, int16_t& valueOut);
 // delta of the radio's steps (a width or cut of its table, 20 Hz of IF shift, 10 Hz of the notch,
 // contour and APF) from the value read, kept within the range. A low cut steps up from OFF to its
-// lowest value, a Yaesu high cut down from OFF to its highest; back to OFF only by setting 0.
+// lowest value, a Yaesu or Icom high cut down from OFF to its highest; back to OFF only by setting 0.
 // Invalid from the width NORMAL, which has no place among the widths.
 FeatureStatus rxFilterLevelStep(RxFilterLevel level, int delta, int16_t& valueOut);
 bool rxFilterSwitchSupported(RxFilterSwitch sw);
