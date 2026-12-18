@@ -79,6 +79,7 @@ enum class Setting : uint8_t {
   CwDelay,
   Apf,
   ApfFreq,
+  ApfWidth,  // the IC-7760's APF: off, wide, mid, narrow
   // Bank 8
   Baud,
   Ft8x7Menu,

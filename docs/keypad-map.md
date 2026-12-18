@@ -42,7 +42,7 @@ back to its starting focus.
 | 4 | `1` processor level, `2` VOX gain, `3` monitor level (Icom, Kenwood, FTDX10, FTDX101, FT-891), `5` TX equalizer, `7` mic gain, `8` RF power, `9` VOX delay | none |
 | 5 | `1`-`5` RIT offset | RIT offset |
 | 6 | `3` CTCSS tone, `4` DCS code (FT-8x7) | none |
-| 7 | `1` keyer speed, `2` QSK time (FT-857/897) or break-in (Icom), `3` sidetone level, `5` pitch, `6` weight or APF offset, `8` RF power, `9` break-in delay | none |
+| 7 | `1` keyer speed, `2` QSK time (FT-857/897) or break-in (Icom), `3` sidetone level, `5` pitch, `6` weight or APF, `8` RF power, `9` break-in delay | none |
 | 8 | `2` baud rate, `7` row and `8` menu item (FT-817/818, FT-857/897) | baud rate |
 | 9 | `7` volume, `8` speech speed | profile |
 
@@ -352,8 +352,8 @@ keyer type, pitch, weight. Bottom row: paddle reverse, RF power, break-in delay.
 | `4` long | free | free | free | free | keyer type ELEKEY/MICKEY (experimental) |
 | `5` short | CW pitch (IC-706: not available) | CW pitch | CW pitch (FTDX101, FT-891, TS-480) | CW pitch | CW pitch |
 | `5` long | CW pitch entry | CW pitch entry | CW pitch entry | CW pitch entry (experimental) | CW pitch entry (experimental) |
-| `6` short | not available | APF | APF (FTDX101, FT-891); Kenwood and Elecraft: not available | CW weight | CW weight |
-| `6` long | free | APF on/off | APF on/off (FTDX101, FT-891) | CW weight entry (experimental) | CW weight entry (experimental) |
+| `6` short | APF (IC-7760); others not available | APF | APF (FTDX101, FT-891); Kenwood and Elecraft: not available | CW weight | CW weight |
+| `6` long | next: off, wide, mid, narrow (IC-7760); others free | APF on/off | APF on/off (FTDX101, FT-891) | CW weight entry (experimental) | CW weight entry (experimental) |
 | `7` short | not available | not available | not available | paddle reverse | paddle reverse |
 | `7` long | free | free | free | paddle reverse on/off (experimental) | paddle reverse on/off (experimental) |
 | `8` short | RF power setting (IC-706: free) | RF power setting | RF power setting (FTDX101MP: free) | RF power setting | RF power setting |

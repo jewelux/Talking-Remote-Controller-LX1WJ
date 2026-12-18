@@ -63,6 +63,9 @@ bool civSetBreakIn(const RadioProfile& sp, BreakInMode mode);
 // 14 0C, the CW keyer speed in WPM, 6..48 (caps.getCwSpeed, setCwSpeed); the set is read back.
 bool civQueryCwSpeedWpm(const RadioProfile& sp, uint16_t& wpmOut, uint32_t timeoutMs);
 bool civSetCwSpeedWpm(const RadioProfile& sp, uint16_t wpm);
+// 16 32, the IC-7760's APF off or its width (caps.getApfWidth, setApfWidth); the set is read back.
+bool civQueryApfWidth(const RadioProfile& sp, ApfWidth& out, uint32_t timeoutMs);
+bool civSetApfWidth(const RadioProfile& sp, ApfWidth width);
 // 14 0F, the break-in delay in tenths of a dot, 20..130 (caps.getCwDelay, setCwDelay); the set is
 // read back.
 bool civQueryCwDelayTenths(const RadioProfile& sp, uint16_t& tenthsOut, uint32_t timeoutMs);

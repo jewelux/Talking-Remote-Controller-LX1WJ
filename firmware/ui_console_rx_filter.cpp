@@ -122,12 +122,41 @@ bool handleSwitch(RxFilterSwitch sw, const String& upper) {
   return true;
 }
 
+// The IC-7760's APF: APF? | APF OFF | WIDE | MID | NARROW | TOGGLE (the next one).
+bool handleApfWidth(const String& upper) {
+  if (!apfWidthSupported() || (upper != "APF?" && !upper.startsWith("APF "))) return false;
+  ApfWidth width = ApfWidth::Off;
+  FeatureStatus status = FeatureStatus::Unsupported;
+  if (upper == "APF?") {
+    status = apfWidthQuery(width);
+  } else if (upper == "APF TOGGLE") {
+    status = apfWidthNext(width);
+  } else {
+    bool known = false;
+    for (ApfWidth want : {ApfWidth::Off, ApfWidth::Wide, ApfWidth::Mid, ApfWidth::Narrow}) {
+      if (upper != String("APF ") + apfWidthName(want)) continue;
+      known = true;
+      width = want;
+      status = apfWidthSet(want);
+    }
+    if (!known) {
+      Serial.println("APF -> use OFF, WIDE, MID, NARROW or TOGGLE");
+      return true;
+    }
+  }
+  if (reportFeatureFailure(status, upper == "APF?" ? "APF?" : "APF")) return true;
+  Serial.println(apfWidthText(width));
+  speakApfWidth(width);
+  return true;
+}
+
 }  // namespace
 
 bool handleConsoleRxFilter(const String& line, const String& upper) {
   for (RxFilterLevel level : kLevels) {
     if (handleLevel(level, line, upper)) return true;
   }
+  if (handleApfWidth(upper)) return true;
   for (RxFilterSwitch sw : kSwitches) {
     if (handleSwitch(sw, upper)) return true;
   }
@@ -158,6 +187,7 @@ void printRxFilterHelp() {
     helpLine("CONTOURFREQ? | CONTOURFREQ <10..3200> | STEP <+-n>  (Hz, 10 Hz steps)");
   }
   if (rxFilterSwitchSupported(RxFilterSwitch::Apf)) helpLine("APF? | APF OFF | ON | TOGGLE  (audio peak filter, CW)");
+  if (apfWidthSupported()) helpLine("APF? | APF OFF | WIDE | MID | NARROW | TOGGLE  (audio peak filter, CW; TOGGLE the next)");
   if (rxFilterLevelSupported(RxFilterLevel::ApfFreq)) {
     helpLine("APFFREQ? | APFFREQ <-250..250> | CENTER | STEP <+-n>  (Hz from the pitch, 10 Hz steps)");
   }

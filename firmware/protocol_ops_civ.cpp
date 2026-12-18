@@ -618,6 +618,19 @@ bool civSetCwSpeedWpm(const RadioProfile& sp, uint16_t wpm) {
   return civSettleAndVerify(sp, civQueryCwSpeedWpm, wpm);
 }
 
+// 16 32, the IC-7760's APF (its CI-V reference guide).
+bool civQueryApfWidth(const RadioProfile& sp, ApfWidth& out, uint32_t timeoutMs) {
+  if (sp.protocol != PROTO_CIV || !sp.caps.getApfWidth) return false;
+  uint8_t raw = 0;
+  return civQuerySubByte(0x16, 0x32, raw, timeoutMs) && civApfWidthDecode(raw, out);
+}
+
+bool civSetApfWidth(const RadioProfile& sp, ApfWidth width) {
+  if (sp.protocol != PROTO_CIV || !sp.caps.setApfWidth) return false;
+  if (!civSetSubByte(0x16, 0x32, (uint8_t)width)) return false;
+  return civSettleAndVerify(sp, civQueryApfWidth, width);
+}
+
 // 14 0F: 0000 = 2.0 dots, 0255 = 13.0 dots (the IC-7300, IC-705, IC-7760, IC-7100 and IC-7110 CI-V
 // guides; Hamlib).
 bool civQueryCwDelayTenths(const RadioProfile& sp, uint16_t& tenthsOut, uint32_t timeoutMs) {

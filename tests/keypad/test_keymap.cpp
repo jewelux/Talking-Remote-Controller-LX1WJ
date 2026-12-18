@@ -373,6 +373,16 @@ TEST(keymap_ts2000_panel_lock) {
   CHECK_EQ(outcome(b.doubleHoldAction, 1, '3', "DOUBLE HOLD", "-"), "settingNext(PANELLOCK)");
 }
 
+// The IC-7760's APF on Bank 7 '6': says it, a hold the next of off, wide, mid and narrow.
+TEST(keymap_ic7760_apf) {
+  KeypadTraits t = traitsFor(IC7300);
+  CHECK_EQ(outcome(keymapLookup(t, 7, '6').shortAction, 7, '6', "SHORT", "-"), "settingSay(CWWEIGHT)");
+  t.settings.add(Setting::ApfWidth);
+  const KeyBinding b = keymapLookup(t, 7, '6');
+  CHECK_EQ(outcome(b.shortAction, 7, '6', "SHORT", "-"), "settingSay(APF)");
+  CHECK_EQ(outcome(b.holdAction, 7, '6', "LONG", "-"), "settingNext(APF)");
+}
+
 TEST(keymap_dcs_over_cat) {
   KeypadTraits t = traitsFor(TS480);
   CHECK(!keymapLookup(t, 6, '2').doubleHoldAction);

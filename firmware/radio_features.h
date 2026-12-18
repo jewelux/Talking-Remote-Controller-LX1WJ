@@ -125,6 +125,12 @@ FeatureStatus rxFilterSwitchWriteAccess(RxFilterSwitch sw);
 FeatureStatus rxFilterSwitchSet(RxFilterSwitch sw, bool on, bool& out);
 // Off -> on -> off, from the state read.
 FeatureStatus rxFilterSwitchToggle(RxFilterSwitch sw, bool& out);
+// The IC-7760's APF, off or its width (caps.getApfWidth); each set is read back.
+bool apfWidthSupported();
+FeatureStatus apfWidthQuery(ApfWidth& out);
+FeatureStatus apfWidthSet(ApfWidth width);
+// Off -> wide -> mid -> narrow -> off, from the setting read.
+FeatureStatus apfWidthNext(ApfWidth& out);
 
 // Auto notch (caps.getAutoNotch): Icom 16 41, Yaesu BC0, TS-480 BC, TS-2000 NT. Not the manual notch above.
 // level is 1 or 2 on the TS-480, which has two (beat cancel 1 and 2), and 0 elsewhere (or when off).

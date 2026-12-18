@@ -116,6 +116,8 @@ bool asciiRfPowerDecode(const char* digits, uint16_t& tenthsOut);
 // "PCnnn;" for watts (0..999), into out.
 bool asciiRfPowerEncode(uint16_t watts, char* out, size_t size);
 
+// IC-7760 16 32, the APF: 00 off, 01 wide, 02 mid, 03 narrow; the code is the ApfWidth's value.
+bool civApfWidthDecode(uint8_t raw, ApfWidth& out);
 // Icom 16 47: 00 off, 01 semi, 02 full break-in. Encode takes OFF, SEMI and FULL.
 bool civBreakInDecode(uint8_t raw, BreakInMode& out);
 bool civBreakInEncode(BreakInMode mode, uint8_t& rawOut);

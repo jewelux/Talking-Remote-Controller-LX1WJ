@@ -34,6 +34,9 @@ enum class RfSqlKnob : uint8_t { RfGain, Squelch, Auto, Both };
 // The receive filter switches: narrow, contour and APF (audio peak filter).
 enum class RxFilterSwitch : uint8_t { Narrow, Contour, Apf };
 
+// The IC-7760's APF, off or on with its width, in the order of its 16 32 codes 00..03.
+enum class ApfWidth : uint8_t { Off, Wide, Mid, Narrow };
+
 // How a radio sends the receive filter settings its caps name (rx_filter_codec.h).
 enum class RxFilterEncoding : uint8_t {
   None,

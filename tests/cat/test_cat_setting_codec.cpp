@@ -570,6 +570,16 @@ TEST(yaesu_kp_pitch) {
   CHECK_EQ(cmd, "KP75;");
 }
 
+// IC-7760 16 32: 00 off, 01 wide, 02 mid, 03 narrow.
+TEST(civ_apf_width) {
+  ApfWidth w = ApfWidth::Mid;
+  CHECK(civApfWidthDecode(0x00, w) && w == ApfWidth::Off);
+  CHECK(civApfWidthDecode(0x01, w) && w == ApfWidth::Wide);
+  CHECK(civApfWidthDecode(0x02, w) && w == ApfWidth::Mid);
+  CHECK(civApfWidthDecode(0x03, w) && w == ApfWidth::Narrow);
+  CHECK(!civApfWidthDecode(0x04, w));
+}
+
 // Icom 14 0F: 0..255 = 2.0..13.0 dots; every tenth reads back as itself.
 TEST(civ_break_in_delay) {
   CHECK_EQ(civBreakInDelayRawToTenths(0), 20);

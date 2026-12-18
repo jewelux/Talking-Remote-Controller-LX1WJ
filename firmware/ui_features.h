@@ -58,6 +58,11 @@ const char* rxFilterSwitchName(RxFilterSwitch sw);
 // "NAR ON"; "narrow on", "contour on", "a p f on".
 String rxFilterSwitchText(RxFilterSwitch sw, bool on);
 void speakRxFilterSwitch(RxFilterSwitch sw, bool on);
+// "OFF", "WIDE", "MID", "NARROW": the console word; "APF MID"; said as "a p f 2" (1 narrow, 2 mid,
+// 3 wide, as the Icom notch).
+const char* apfWidthName(ApfWidth width);
+String apfWidthText(ApfWidth width);
+void speakApfWidth(ApfWidth width);
 
 // "ANOTCH ON", "ANOTCH OFF"; "ANOTCH 1", "ANOTCH 2" on the TS-480; "auto notch on", "auto notch 1".
 String autoNotchText(const AutoNotchState& state);

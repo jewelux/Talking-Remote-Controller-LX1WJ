@@ -763,6 +763,17 @@ TEST(newcat_notch_read) {
 }
 
 // The receive filter: each radio's caps and how it sends them (rx_filter_codec.h).
+// The APF of three widths is the IC-7760's alone; the Yaesus have the on/off APF.
+TEST(apf_width_only_on_the_ic7760) {
+  for (size_t i = 0; i < profileCount(); ++i) {
+    const RadioProfile& p = profileAt(i);
+    const bool ic7760 = p.slot == 18;
+    CHECK_EQ(p.caps.getApfWidth, ic7760);
+    CHECK_EQ(p.caps.setApfWidth, ic7760);
+    if (ic7760) CHECK(!p.caps.getApf);
+  }
+}
+
 TEST(rx_filter_caps_and_encodings) {
   struct Expect {
     uint8_t slot;

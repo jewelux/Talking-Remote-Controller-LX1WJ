@@ -69,6 +69,7 @@ constexpr SettingInfo kSettings[] = {
     {S::CwDelay,       K::Number, false, "CWDELAY"},
     {S::Apf,           K::Switch, false, "APF"},
     {S::ApfFreq,       K::Number, true,  "APFFREQ"},
+    {S::ApfWidth,      K::List,   false, "APF"},
     {S::Baud,          K::List,   false, "BAUD"},
     {S::Ft8x7Menu,     K::Number, false, "MENU"},
     {S::Ft8x7Row,      K::Number, false, "ROW"},

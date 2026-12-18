@@ -159,6 +159,9 @@ struct RadioCapabilities {
   bool setContour = false;
   bool getApf = false;
   bool setApf = false;
+  // The IC-7760's APF, off or one of three widths in one setting (ApfWidth), not getApf's on/off.
+  bool getApfWidth = false;
+  bool setApfWidth = false;
   bool getRxCut = false;
   bool setRxCut = false;
   // FT-8x7: the settings written to the EEPROM: the menu item and soft key row, AGC, the mic

@@ -88,11 +88,14 @@ constexpr RadioCapabilities kIc705Caps = [] {
 }();
 
 // The IC-7760: as the IC-7300 (its CI-V reference guide), but no transceive: Hamlib has no
-// address for it. Main and sub go through 29.
+// address for it. Main and sub go through 29. It has the APF, 16 32 00 off, 01 wide, 02 mid,
+// 03 narrow (its CI-V reference guide).
 constexpr RadioCapabilities kIc7760Caps = [] {
   RadioCapabilities caps = kIc7300Caps;
   caps.getTransceive = false;
   caps.setTransceive = false;
+  caps.getApfWidth = true;
+  caps.setApfWidth = true;
   return caps;
 }();
 

@@ -155,7 +155,7 @@ highest; back to `OFF` only by setting it. `WIDTH NORMAL` has no place among the
 
 | Radio | `WIDTH` | `NAR` | `IFSHIFT` | `NOTCHFREQ` | `CONTOUR`, `CONTOURFREQ` | `APF`, `APFFREQ` | `HPF`, `LPF`, slopes | Sources |
 |---|---|---|---|---|---|---|---|---|
-| IC-7300, IC-705, IC-7760, IC-7100, IC-7110 | `1A 03`: SSB, CW 50–3600 Hz, RTTY to 2700, AM 200–10000; not FM | – | – | – | – | – | `1A 05` RX HPF/LPF of the mode: 100–2000 and 500–2400 Hz, 100 Hz steps, `OFF`; IC-7100 SSB, AM and FM only | CI-V guides, Hamlib; cuts CI-V guides and manuals |
+| IC-7300, IC-705, IC-7760, IC-7100, IC-7110 | `1A 03`: SSB, CW 50–3600 Hz, RTTY to 2700, AM 200–10000; not FM | – | – | – | – | IC-7760 `16 32`: `APF OFF`, `WIDE`, `MID`, `NARROW`; no `APFFREQ` | `1A 05` RX HPF/LPF of the mode: 100–2000 and 500–2400 Hz, 100 Hz steps, `OFF`; IC-7100 SSB, AM and FM only | CI-V guides, Hamlib; cuts CI-V guides and manuals |
 | FTDX10 | `SH0`: SSB 300–4000 Hz, CW, RTTY, DATA 50–3000, `NORMAL`; not AM, FM | `NA0` | `IS0` ±1200 Hz, 20 Hz steps | `BP01` 10–3200 Hz | `CO00`, `CO01` 10–3200 Hz | `CO02`, `CO03` ±250 Hz | EX menu of the mode: 100–1000 and 700–4000 Hz, `OFF`, 6 or 18 dB/oct | CAT manual, Hamlib, flrig; cuts CAT manual |
 | FTDX101D/MP | as FTDX10, SSB 300–3200 Hz | `NA0` | as FTDX10 | as FTDX10 | as FTDX10 | as FTDX10 | as FTDX10, its own menu numbers | CAT manuals, Hamlib, flrig; cuts CAT manuals |
 | FT-891 | – | `NA0` | `IS0`, on digit | `BP01` | as FTDX10 | as FTDX10 | its EX menus, no FM | CAT manual, Hamlib, flrig; cuts CAT manual |
@@ -172,9 +172,12 @@ TS-480 cuts are as with menu 45 (the data filter) off, which HamTRC cannot read.
 Left out: the FT-891 width (which widths it takes depends on `NA`, and its two manual editions
 differ); the KX2 width and shift (`BW` and `IS`: the steps the radio takes are not documented,
 Hamlib sets the width with `BW` and has no shift); the TS-480 IF shift (no unit in the reference,
-not in Hamlib); the Icom manual notch position `14 0D` (no Hz scale from Icom); the IC-7760 APF
-(`16 32` sets on and width at once); the IC-706 and G106 (no such commands); contour level and
-width and APF width (menu settings). None of this is tested on a radio yet.
+not in Hamlib); the Icom manual notch position `14 0D` (no Hz scale from Icom); the IC-706 and
+G106 (no such commands); contour level and width and the Yaesu APF width (menu settings). None of
+this is tested on a radio yet.
+
+The IC-7760 APF is one setting, off or on with its width (its CI-V guide): `APF TOGGLE` goes to
+the next of off, wide, mid and narrow, and so does Bank 7 `6` held.
 
 The Icom cuts are the receive audio high-pass and low-pass filter of each mode (Tone Control in the
 radio's menu), one menu item holding both: a set reads the other cut and sends it back as it was,

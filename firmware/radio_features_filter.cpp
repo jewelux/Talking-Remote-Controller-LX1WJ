@@ -265,3 +265,28 @@ FeatureStatus rxFilterSwitchToggle(RxFilterSwitch sw, bool& out) {
   if (status != FeatureStatus::Ok) return status;
   return rxFilterSwitchSet(sw, !on, out);
 }
+
+bool apfWidthSupported() { return isCiv() && currentProfile().caps.getApfWidth; }
+
+FeatureStatus apfWidthQuery(ApfWidth& out) {
+  if (!apfWidthSupported()) return FeatureStatus::Unsupported;
+  return civQueryApfWidth(currentProfile(), out, kCatReplyTimeoutMs) ? FeatureStatus::Ok
+                                                                      : failure(FeatureStatus::NoReply);
+}
+
+FeatureStatus apfWidthSet(ApfWidth width) {
+  if (!apfWidthSupported()) return FeatureStatus::Unsupported;
+  const FeatureStatus access = capWriteAccess(&RadioCapabilities::setApfWidth);
+  if (access != FeatureStatus::Ok) return access;
+  return civSetApfWidth(currentProfile(), width) ? FeatureStatus::Ok : failure(FeatureStatus::Failed);
+}
+
+FeatureStatus apfWidthNext(ApfWidth& out) {
+  ApfWidth width = ApfWidth::Off;
+  FeatureStatus status = apfWidthQuery(width);
+  if (status != FeatureStatus::Ok) return status;
+  const ApfWidth next = width == ApfWidth::Narrow ? ApfWidth::Off : (ApfWidth)((uint8_t)width + 1);
+  status = apfWidthSet(next);
+  if (status == FeatureStatus::Ok) out = next;
+  return status;
+}

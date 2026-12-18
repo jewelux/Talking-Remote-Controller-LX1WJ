@@ -140,6 +140,7 @@ void printActiveProfileDetails() {
       {"beatc", &RadioCapabilities::getAutoBeatCancel, &RadioCapabilities::setAutoBeatCancel},
       {"contour", &RadioCapabilities::getContour, &RadioCapabilities::setContour},
       {"apf", &RadioCapabilities::getApf, &RadioCapabilities::setApf},
+      {"apfw", &RadioCapabilities::getApfWidth, &RadioCapabilities::setApfWidth},
       {"cut", &RadioCapabilities::getRxCut, &RadioCapabilities::setRxCut},
       {"rfgain", &RadioCapabilities::getRfGain, &RadioCapabilities::setRfGain},
       {"knob", &RadioCapabilities::getRfSqlKnob, &RadioCapabilities::setRfSqlKnob},

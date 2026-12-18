@@ -267,6 +267,12 @@ After `3`, `B`/`C` walk the CTCSS tones and set each at once. The repeater offse
 break-in delay touched: `B`/`C` step the speed by 1 WPM, walk the break-in, step the sidetone by
 5 %, the pitch by 10 Hz and the delay by 0.1 dot. The weight and key reverse say "not available".
 
+The IC-7760 also has the APF (audio peak filter) on Bank 7 `6`: a short press says it, a hold
+goes to the next of off, wide, mid and narrow; the console has `APF?`, `APF OFF`, `WIDE`, `MID`,
+`NARROW` and `APF TOGGLE` for the next. The widths are said as digits, as the notch: 1 narrow,
+2 mid, 3 wide. It is `16 32`, 00 off, 01 wide, 02 mid, 03 narrow, from its CI-V guide. Not yet
+tested on a radio.
+
 The break-in delay is `14 0F`, in dots from 2.0 to 13.0. It is said as the number alone, "4.5",
 and typed with `*` as the point, `4*5`. Not yet tested on a radio.
 

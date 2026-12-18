@@ -246,6 +246,9 @@
   (300–1050 Hz) and the TS-480 (400–1000 Hz in 50 Hz steps); the delay on the FTDX10 and FT-891
   (30–3000 ms) and TS-480 (0–1000 ms, `CWDELAY FULL` or 0 for full break-in). Each set is read
   back. Not yet tested on these radios
+- IC-7760: the APF (audio peak filter), `APF` with `?`, `OFF`, `WIDE`, `MID`, `NARROW` or `TOGGLE`
+  (the next); on the keypad Bank 7 `6`, a hold goes to the next. Said as digits, as the notch: 1
+  narrow, 2 mid, 3 wide. Not yet tested on a radio
 - IC-7300, IC-705, IC-7760, IC-7100 and IC-7110: the CW break-in delay in dots, as the radio's
   menu has it, 2.0–13.0: `CWDELAY 4.5`, on the keypad Bank 7 `9` (`4*5`), `B` and `C` step it by
   0.1. Not yet tested on a radio

@@ -412,6 +412,12 @@ bool rfGainEncode(RfGainEncoding encoding, uint16_t raw, char* out, size_t size)
   return n > 0 && (size_t)n < size;
 }
 
+bool civApfWidthDecode(uint8_t raw, ApfWidth& out) {
+  if (raw > (uint8_t)ApfWidth::Narrow) return false;
+  out = (ApfWidth)raw;
+  return true;
+}
+
 bool civBreakInDecode(uint8_t raw, BreakInMode& out) {
   switch (raw) {
     case 0x00: out = BreakInMode::Off; return true;

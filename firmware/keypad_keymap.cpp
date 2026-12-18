@@ -614,9 +614,11 @@ KeyBinding bank7(const KeypadTraits& t, char key) {
     // FT-857/897: the paddle as the keyer (ELEKEY) or the mic keys (MICKEY).
     case '4': return shortListOrNotAvailable<Setting::Paddle>(t);
     case '5': return settingOrNotAvailable<Setting::CwPitch>(t);
-    // The APF where the radio has one (FTDX10, FTDX101, FT-891), next to the pitch it is set from.
+    // The APF where the radio has one, next to the pitch it peaks at: on/off with its offset
+    // (FTDX10, FTDX101, FT-891), or off and its three widths (IC-7760).
     case '6':
       if (t.settings.has(Setting::Apf)) return switchWithFocus<Setting::Apf, Setting::ApfFreq>(t);
+      if (t.settings.has(Setting::ApfWidth)) return shortListOrNotAvailable<Setting::ApfWidth>(t);
       return settingOrNotAvailable<Setting::CwWeight>(t);
     case '7': return settingOrNotAvailable<Setting::KeyReverse>(t);
     case '8': return rfPowerKey(t);

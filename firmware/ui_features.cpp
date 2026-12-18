@@ -199,6 +199,32 @@ void speakRxFilterSwitch(RxFilterSwitch sw, bool on) {
   }
 }
 
+const char* apfWidthName(ApfWidth width) {
+  switch (width) {
+    case ApfWidth::Wide: return "WIDE";
+    case ApfWidth::Mid: return "MID";
+    case ApfWidth::Narrow: return "NARROW";
+    case ApfWidth::Off: break;
+  }
+  return "OFF";
+}
+
+String apfWidthText(ApfWidth width) {
+  return String("APF ") + apfWidthName(width);
+}
+
+// The widths as digits, as the Icom notch says them: 1 narrow, 2 mid, 3 wide.
+void speakApfWidth(ApfWidth width) {
+  if (!g_speechEnabled) return;
+  speakLabel("a p f");
+  switch (width) {
+    case ApfWidth::Narrow: playDigit(1); break;
+    case ApfWidth::Mid: playDigit(2); break;
+    case ApfWidth::Wide: playDigit(3); break;
+    case ApfWidth::Off: speakToken("off"); break;
+  }
+}
+
 String tenthsText(uint16_t tenths) {
   return String((int)(tenths / 10)) + "." + String((int)(tenths % 10));
 }
