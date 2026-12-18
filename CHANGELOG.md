@@ -202,10 +202,9 @@
   and on the FT-817 also packet. In CW, and in packet on the FT-857/897, it says "not
   available". On the FT-817/818 and FT-857/897, experimental mode can also change it (see below)
 - `VOX?` says whether VOX is on ("vox on"), `VOXGAIN?` says its gain ("vox gain 50") and
-  `VOXDELAY?` its delay ("vox delay 500 m s"), on the IC-7300 and IC-705, the FTDX10,
+  `VOXDELAY?` its delay ("vox delay 500 m s"), on the IC-7300, IC-705 and IC-7760, the FTDX10,
   FTDX101D/MP and FT-891, the TS-480, the FT-817/818 (menus 51 and 50) and the FT-857/897 (menus
-  88 and 87). The IC-7760 has VOX and its gain, but no delay. On the other radios these commands
-  say "not available"
+  88 and 87). On the other radios these commands say "not available"
 - FT-817/818/857/897: the console reads the CW menu settings: speed, pitch, delay, weight, side
   tone and key reverse, on the FT-857/897 also QSK, auto mode, paddle and BFO (`CWSPEED?`,
   `CWPITCH?` …, see `HELP CW`). Not yet tested on the FT-817/818
@@ -351,9 +350,9 @@
   back as if they worked. If you used them, check these four settings in the radio's menu
 - IC-705 and IC-7760: `TRANSCEIVE` sent the IC-7300's menu address, which is a different item on
   these radios. The IC-705 now uses its own (0131); on the IC-7760 it says "not available"
-- IC-7760: `VOXDELAY` says "not available". It wrote menu item 0182, which the IC-7760 CI-V guide
-  lists as the Internet access line setting; the guide puts the VOX delay elsewhere than Hamlib
-  does. If you used `VOXDELAY` on an IC-7760, check that setting in the radio's menu
+- IC-7760: `VOXDELAY` wrote menu item 0182, which the IC-7760 CI-V guide lists as the Internet
+  access line setting. It now uses the guide's VOX delay item (0365). If you used `VOXDELAY` on an
+  IC-7760, check the Internet access line in the radio's menu. Not yet tested on a radio
 - each Icom gets only the commands its CI-V guide and Hamlib agree on, and a command the radio
   lacks says "not available" at once instead of waiting for a timeout. The IC-705 now has
   everything the IC-7300 has: RF power (up to 10 W), NR and NB levels, the manual notch and its

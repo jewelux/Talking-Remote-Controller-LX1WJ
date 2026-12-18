@@ -120,8 +120,8 @@ Each set is read back. The sets are not yet tested on a radio.
 
 The IC-705 and IC-7760 profiles answer these too. The VOX delay sits at a different menu
 address on each model: IC-7300 `1A 05 0191`, IC-705 `0359`, as each CI-V guide and Hamlib give
-them. The IC-7760 has no `VOXDELAY`: Hamlib reads `0182`, which its CI-V guide lists as the
-Internet access line, and the guide puts the VOX delay at `0365`.
+them, and IC-7760 `0365`, from its CI-V guide alone: Hamlib reads `0182`, which the guide lists as
+the Internet access line.
 
 ### VFO / Split / Bandstack
 

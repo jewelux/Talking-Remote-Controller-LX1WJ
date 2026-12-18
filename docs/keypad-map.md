@@ -263,7 +263,7 @@ equalizer, high side. Bottom row: mic gain, RF power, VOX delay.
 | `7` long | mic gain entry | mic gain entry | mic gain entry | mic gain entry (experimental) | mic gain entry (experimental) |
 | `8` short | RF power setting (IC-706: free) | RF power setting | RF power setting (FTDX101MP: free) | RF power setting | RF power setting |
 | `8` long | RF power entry | RF power entry | RF power entry | RF power level select (experimental) | RF power entry (experimental) |
-| `9` short | VOX delay (IC-7300, IC-705, IC-7100, IC-7110) | VOX delay | VOX delay (FT-891, TS-480, TS-2000) | VOX delay | VOX delay |
+| `9` short | VOX delay (IC-7300, IC-705, IC-7100, IC-7110, IC-7760) | VOX delay | VOX delay (FT-891, TS-480, TS-2000) | VOX delay | VOX delay |
 | `9` long | VOX delay entry | VOX delay entry | VOX delay entry | VOX delay entry (experimental) | VOX delay entry (experimental) |
 | `A` `B` `C` | focus | focus | focus | focus | focus |
 

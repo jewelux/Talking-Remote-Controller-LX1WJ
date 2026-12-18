@@ -8,7 +8,7 @@ It is meant as a short engineering overview, not as a promise list.
 | ICOM IC-7300 | CI-V | implemented | implemented | implemented | implemented | implemented | implemented | tested on hardware | See `docs/radios/icom-ic-7300.md` for the extended command map. |
 | ICOM IC-7300 RS-232 | RS-232 | implemented | implemented | implemented | implemented | implemented | implemented | not recently verified | Intended to mirror the CI-V path. |
 | ICOM IC-705 | CI-V | implemented | implemented | implemented | implemented | implemented | implemented | not tested | Everything the IC-7300 has, checked against the IC-705 CI-V reference guide; the tuner command drives an AH-705. |
-| ICOM IC-7760 | CI-V | implemented | implemented | implemented | implemented | implemented | implemented | not tested | As the IC-7300 (its CI-V reference guide) but no transceive and no VOX delay; main and sub through command 29. |
+| ICOM IC-7760 | CI-V | implemented | implemented | implemented | implemented | implemented | implemented | not tested | As the IC-7300 (its CI-V reference guide) but no transceive; main and sub through command 29. |
 | ICOM IC-7100 | CI-V | implemented | implemented | implemented | implemented | implemented | implemented | not tested | Slot 25. As the IC-7300 (CI-V table of its Advanced Instructions), but no RIT, no VFO reads (no `25`/`26`), no `TXFREQ`, no band stack yet; ATT 12 dB. See `docs/radios/icom-ic-7100.md`. |
 | ICOM IC-7110 | CI-V | implemented | implemented | implemented | implemented | implemented | implemented | not tested | Slot 27. As the IC-705 (IC-7110 CI-V Reference Guide, Dec. 2026), no band stack yet; ATT 20 dB on HF/50/70 MHz. See `docs/radios/icom-ic-7110.md`. |
 | ICOM IC-706 CI-V | CI-V | implemented | implemented | n/a | implemented | n/a | implemented | not recently verified | Frequency, mode and S-meter, on the scale Hamlib has for the IC-706MkIIG (S9 = 133, S9+60 dB = 204). No IC-706 variant has the PO or SWR meter command. |
@@ -39,7 +39,7 @@ them in its EEPROM: see the FT-8x7 pages.
 | IC-7300, IC-705 | fast, mid, slow | off, 1, 2 | 20 dB | `14 02` 0–255 | 0–100 W, IC-705 0–10 W | COMP, 0–100 | 0–100 | 0–100 | 0–2000 ms | CI-V guide, Hamlib |
 | IC-7100 | fast, mid, slow | off, 1, 2 | 12 dB | `14 02` 0–255 | 0–100 W | COMP, 0–100 | 0–100 | 0–100 | 0–2000 ms | CI-V table (Advanced Instructions), Hamlib |
 | IC-7110 | fast, mid, slow | off, 1, 2 | 20 dB | `14 02` 0–255 | 0–100 W (100 W assumed) | COMP, 0–100 | 0–100 | 0–100 | 0–2000 ms | CI-V Reference Guide (Dec. 2026) |
-| IC-7760 | fast, mid, slow | off, 1, 2 | 6, 12, 18 dB | `14 02` 0–255 | 0–200 W | COMP, 0–100 | 0–100 | 0–100 | – | CI-V guide, Hamlib |
+| IC-7760 | fast, mid, slow | off, 1, 2 | 6, 12, 18 dB | `14 02` 0–255 | 0–200 W | COMP, 0–100 | 0–100 | 0–100 | 0–2000 ms (`1A 05 0365`) | CI-V guide, Hamlib; delay CI-V guide |
 | FTDX10 | off, fast, mid, slow, auto | IPO, AMP1, AMP2 | 6, 12, 18 dB | `RG0` 0–255 | 5–100 W | `PR0`, `PL` 0–100 | 0–100 | 0–100 | 30–3000 ms (VD step) | CAT manual, Hamlib |
 | FTDX101D/MP | off, fast, mid, slow, auto | IPO, AMP1, AMP2 | 6, 12, 18 dB | `RG0` 0–255 | D: 5–100 W, MP: – | – | 0–100 | 0–100 | 30–3000 ms (VD step) | CAT manual, Hamlib, flrig |
 | FT-891 | off, fast, mid, slow, auto | IPO, AMP | on | `RG0` 0–30 | 5–100 W | `PR0`, `PL` 0–100 | 0–100 | 0–100 | 30–3000 ms | CAT manual, Hamlib, flrig |

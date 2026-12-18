@@ -378,15 +378,16 @@ bool civQueryVoxGain(const RadioProfile& sp, uint16_t& valueOut, uint32_t timeou
 }
 
 // The 1A 05 menu address of the VOX delay, where Hamlib's VOXDELAY and the model's CI-V guide
-// agree (on the IC-7100, 0165 in both; the IC-7110 at 0425, from its guide alone). Other models
-// keep it elsewhere (the IC-7300 MK2 at 0267, the IC-9700 at 0330). The IC-7760 has none here:
-// Hamlib says 0182, its guide 0365, and 0182 is its Internet access line.
+// agree (on the IC-7100, 0165 in both), else from the guide alone: the IC-7110 at 0425, the IC-7760
+// at 0365 (Function > VOX; Hamlib's 0182 is its Internet access line). Other models keep it
+// elsewhere (the IC-7300 MK2 at 0267, the IC-9700 at 0330).
 bool civVoxDelayAddr(RadioModel model, uint16_t& addrOut) {
   switch (model) {
     case RadioModel::Ic7300: addrOut = 0x0191; return true;
     case RadioModel::Ic705: addrOut = 0x0359; return true;
     case RadioModel::Ic7100: addrOut = 0x0165; return true;
     case RadioModel::Ic7110: addrOut = 0x0425; return true;
+    case RadioModel::Ic7760: addrOut = 0x0365; return true;
     default: return false;
   }
 }
