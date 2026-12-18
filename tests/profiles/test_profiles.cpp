@@ -415,7 +415,7 @@ TEST(cw_level_caps_and_ranges) {
   const uint8_t icom[] = {1, 3, 17, 18, 25, 27};
   for (uint8_t s : icom) {
     const RadioCapabilities& c = slot(s).caps;
-    CHECK(c.getCwSpeed && c.setCwSpeed && c.getCwPitch && c.setCwPitch && !c.getCwDelay);
+    CHECK(c.getCwSpeed && c.setCwSpeed && c.getCwPitch && c.setCwPitch && c.getCwDelay && c.setCwDelay);
   }
   const uint8_t all[] = {11, 15};
   for (uint8_t s : all) {
@@ -448,12 +448,11 @@ TEST(cw_level_caps_and_ranges) {
   }
 }
 
-// An ASCII radio's CW caps come with their encodings, and CI-V has no delay.
+// An ASCII radio's CW caps come with their encodings.
 TEST(every_cw_level_cap_has_an_encoding) {
   for (size_t i = 0; i < profileCount(); ++i) {
     const RadioProfile& p = profileAt(i);
     const SettingEncodings& s = p.settings;
-    if (p.protocol == PROTO_CIV) CHECK(!p.caps.getCwDelay);
     if (!isAsciiProtocol(p.protocol)) continue;
     if (p.caps.getCwSpeed) CHECK(s.cwSpeedMaxWpm > s.cwSpeedMinWpm);
     if (p.caps.getCwPitch) {

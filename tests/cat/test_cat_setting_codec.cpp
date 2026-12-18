@@ -570,6 +570,20 @@ TEST(yaesu_kp_pitch) {
   CHECK_EQ(cmd, "KP75;");
 }
 
+// Icom 14 0F: 0..255 = 2.0..13.0 dots; every tenth reads back as itself.
+TEST(civ_break_in_delay) {
+  CHECK_EQ(civBreakInDelayRawToTenths(0), 20);
+  CHECK_EQ(civBreakInDelayRawToTenths(255), 130);
+  CHECK_EQ(civBreakInDelayRawToTenths(999), 130);
+  CHECK_EQ(civBreakInDelayTenthsToRaw(20), 0);
+  CHECK_EQ(civBreakInDelayTenthsToRaw(130), 255);
+  CHECK_EQ(civBreakInDelayTenthsToRaw(0), 0);
+  CHECK_EQ(civBreakInDelayTenthsToRaw(200), 255);
+  for (uint16_t t = kCivBreakInDelayMinTenths; t <= kCivBreakInDelayMaxTenths; ++t) {
+    CHECK_EQ(civBreakInDelayRawToTenths(civBreakInDelayTenthsToRaw(t)), t);
+  }
+}
+
 // TS-480 menu 34: 00..12 = 400..1000 Hz; one or two digits read, the set as the radio answered.
 TEST(ts480_cw_pitch_menu) {
   uint16_t hz = 0;

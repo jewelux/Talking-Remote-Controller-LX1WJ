@@ -358,12 +358,12 @@ keyer type, pitch, weight. Bottom row: paddle reverse, RF power, break-in delay.
 | `7` long | free | free | free | paddle reverse on/off (experimental) | paddle reverse on/off (experimental) |
 | `8` short | RF power setting (IC-706: free) | RF power setting | RF power setting (FTDX101MP: free) | RF power setting | RF power setting |
 | `8` long | RF power entry | RF power entry | RF power entry | RF power level select (experimental) | RF power entry (experimental) |
-| `9` short | not available | break-in delay | break-in delay (FT-891, TS-480, TS-2000) | break-in delay | break-in delay |
-| `9` long | free | break-in delay entry | break-in delay entry | break-in delay entry (experimental) | break-in delay entry (experimental) |
+| `9` short | break-in delay (IC-706: not available) | break-in delay | break-in delay (FT-891, TS-480, TS-2000) | break-in delay | break-in delay |
+| `9` long | break-in delay entry | break-in delay entry | break-in delay entry | break-in delay entry (experimental) | break-in delay entry (experimental) |
 | `A` `B` `C` | focus | focus | focus | focus | focus |
 
 `B`/`C` step the keyer speed by 1 WPM and the pitch by 10 Hz (TS-480: 50; FT-8x7: its menu step), the
-break-in delay by the radio's own step, the sidetone by 5 (TS-480, TS-2000: 1), the weight by 0.1
+break-in delay by the radio's own step (Icom: 0.1 dot, typed as `4*5`), the sidetone by 5 (TS-480, TS-2000: 1), the weight by 0.1
 and the QSK time by the radio's step. The sidetone level is the CW sidetone volume: Icom 0-100 %;
 on the FTDX10, FTDX101 and FT-891 it is their monitor level, 0-100, the same as Bank 4 `3` double;
 TS-480 and TS-2000 0 off and 1-9; KX2 0-60, in CW only, as the radio keeps a level for each mode.

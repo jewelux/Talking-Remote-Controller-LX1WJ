@@ -63,6 +63,10 @@ bool civSetBreakIn(const RadioProfile& sp, BreakInMode mode);
 // 14 0C, the CW keyer speed in WPM, 6..48 (caps.getCwSpeed, setCwSpeed); the set is read back.
 bool civQueryCwSpeedWpm(const RadioProfile& sp, uint16_t& wpmOut, uint32_t timeoutMs);
 bool civSetCwSpeedWpm(const RadioProfile& sp, uint16_t wpm);
+// 14 0F, the break-in delay in tenths of a dot, 20..130 (caps.getCwDelay, setCwDelay); the set is
+// read back.
+bool civQueryCwDelayTenths(const RadioProfile& sp, uint16_t& tenthsOut, uint32_t timeoutMs);
+bool civSetCwDelayTenths(const RadioProfile& sp, uint16_t tenths);
 // 14 09, the CW pitch in Hz, 300..900 (caps.getCwPitch, setCwPitch); the set is read back to
 // within the radio's 5 Hz step.
 bool civQueryCwPitchHz(const RadioProfile& sp, uint16_t& hzOut, uint32_t timeoutMs);

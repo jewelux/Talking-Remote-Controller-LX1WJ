@@ -199,19 +199,18 @@ void speakRxFilterSwitch(RxFilterSwitch sw, bool on) {
   }
 }
 
-// 885 -> "88.5".
-static String toneTenthsLabel(uint16_t tenths) {
+String tenthsText(uint16_t tenths) {
   return String((int)(tenths / 10)) + "." + String((int)(tenths % 10));
 }
 
 String ctcssText(uint16_t tenths) {
-  return String("CTCSS ") + toneTenthsLabel(tenths) + " Hz";
+  return String("CTCSS ") + tenthsText(tenths) + " Hz";
 }
 
 void speakCtcss(uint16_t tenths) {
   if (!g_speechEnabled) return;
   speakLabel("ctcss");
-  speakDigitsAndPoint(toneTenthsLabel(tenths));
+  speakDigitsAndPoint(tenthsText(tenths));
 }
 
 // 23 -> "023".
@@ -408,6 +407,7 @@ String cwLevelText(CwLevel level, uint16_t value) {
   String text = String(cwLevelName(level)) + " ";
   if (level == CwLevel::Speed) return text + String(value) + " WPM";
   if (level == CwLevel::Pitch) return text + String(value) + " Hz";
+  if (cwDelayInDots()) return text + tenthsText(value) + " dots";
   return text + (value == 0 ? String("FULL") : String(value) + " ms");
 }
 
@@ -419,6 +419,11 @@ void speakCwLevel(CwLevel level, uint16_t value) {
     return;
   }
   speakLabel(level == CwLevel::Pitch ? "cw pitch" : "cw delay");
+  // The Icom delay in dots, said without a unit.
+  if (level == CwLevel::Delay && cwDelayInDots()) {
+    speakDigitsAndPoint(tenthsText(value));
+    return;
+  }
   if (level == CwLevel::Delay && value == 0) {
     speakToken("full");
     return;
@@ -617,10 +622,6 @@ const char* ft857CwBfoName(Ft857CwBfo bfo) {
   }
 }
 
-String cwWeightText(uint16_t tenths) {
-  return String((int)(tenths / 10)) + "." + String((int)(tenths % 10));
-}
-
 const char* ft8x7MicEqName(YaesuFt857MicEq eq) {
   switch (eq) {
     case YaesuFt857MicEq::Lpf: return "LPF";
@@ -681,7 +682,7 @@ String ft8x7SettingText(const Ft8x7SettingState& state) {
     case Ft8x7Setting::CwSpeed: return text + String(state.value) + " WPM";
     case Ft8x7Setting::CwPitch: return text + String(state.value) + " Hz";
     case Ft8x7Setting::CwDelay: return text + (state.value == 0 ? String("FULL") : String(state.value) + " ms");
-    case Ft8x7Setting::CwWeight: return text + "1:" + cwWeightText(state.value);
+    case Ft8x7Setting::CwWeight: return text + "1:" + tenthsText(state.value);
     case Ft8x7Setting::Sidetone: return text + String(state.value);
     case Ft8x7Setting::Qsk: return text + String(state.value) + " ms";
     case Ft8x7Setting::Paddle: return text + (state.on ? "MICKEY" : "ELEKEY");
@@ -718,7 +719,7 @@ static bool speakFt8x7CwSetting(const Ft8x7SettingState& state) {
       return true;
     case Ft8x7Setting::CwWeight:
       speakLabel("cw weight");
-      speakDigitsAndPoint(cwWeightText(state.value));
+      speakDigitsAndPoint(tenthsText(state.value));
       return true;
     case Ft8x7Setting::Sidetone:
       speakLabel("sidetone");

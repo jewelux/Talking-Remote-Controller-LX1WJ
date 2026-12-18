@@ -206,7 +206,7 @@ their manuals and Hamlib give it different full scales, so it is left out.
 
 | Radio | `BK` | `KYR` | `CWSPEED` | `CWPITCH` | `CWDELAY` | Sources |
 |---|---|---|---|---|---|---|
-| IC-7300, IC-705, IC-7760, IC-7100, IC-7110 | off, semi, full | – | 6–48 WPM | 300–900 Hz | – | CI-V guide, Hamlib |
+| IC-7300, IC-705, IC-7760, IC-7100, IC-7110 | off, semi, full | – | 6–48 WPM | 300–900 Hz | 2.0–13.0 dots | CI-V guide, Hamlib |
 | FTDX10 | on/off | on/off | 4–60 WPM | 300–1050 Hz | 30–3000 ms (SD step) | CAT manual, Hamlib |
 | FTDX101D/MP | on/off | on/off | 4–60 WPM | 300–1050 Hz | – | CAT manual, Hamlib, flrig |
 | FT-891 | on/off | on/off | 4–60 WPM | 300–1050 Hz | 30–3000 ms | CAT manual, Hamlib |
@@ -214,11 +214,13 @@ their manuals and Hamlib give it different full scales, so it is left out.
 | TS-2000 | – | – | 10–60 WPM | – | 0–1000 ms, 50 ms steps | Hamlib |
 | KX2 | – | – | 8–50 WPM | – | – | programmer's reference, Hamlib |
 
-Left out where the sources disagree or only one gives it: the Icom delay, the FTDX101 delay (its
-manual sends ms, Hamlib steps), the TS-2000 pitch (Hamlib's menu 31 alone), the KX2 pitch (`CW`,
+Left out where the sources disagree or only one gives it: the FTDX101 delay (its manual sends ms,
+Hamlib steps), the TS-2000 pitch (Hamlib's menu 31 alone), the KX2 pitch (`CW`,
 read only). The TS-480 pitch is menu 34; its reference says the menu answers one digit, Hamlib
 sends two, so HamTRC reads either and sends back as many as the radio answered with. The Icom
-pitch is set to its nearest 5 Hz step. The Icom speed
+pitch is set to its nearest 5 Hz step. The Icom delay is `14 0F`, 0–255 for 2.0–13.0 dots in
+every guide (Hamlib sends the raw value), taken as linear between them, in tenths of a dot; it is
+said as the number alone, with no unit. The Icom speed
 is `14 0C`, 0–255 for 6–48 WPM, linear as Icom's manuals and flrig have it; the value sent for each
 speed lies in that speed's range in Hamlib's table too. These are not tested on a radio yet either.
 

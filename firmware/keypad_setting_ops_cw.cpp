@@ -131,8 +131,8 @@ bool cwAvailable() {
   return cwLevelSupported(L);
 }
 
-// Speed 1 WPM, pitch 10 Hz, the delay the radio's step; on the FT-8x7 its menu step, the delay
-// 100 ms and from FULL (0) up on the FT-857/897.
+// Speed 1 WPM, pitch cwPitchStepHz, the delay the radio's step (Icom a tenth of a dot); on the
+// FT-8x7 its menu step, the delay 100 ms and from FULL (0) up on the FT-857/897.
 template <CwLevel L>
 FeatureStatus cwLimits(ValueSpec& spec) {
   uint16_t min = 0;
@@ -147,6 +147,12 @@ FeatureStatus cwLimits(ValueSpec& spec) {
     if (L == CwLevel::Delay && ft8x7CwDelayHasFull(currentFt8x7Model())) spec.min = 0;
   } else if (L == CwLevel::Pitch) {
     spec.step = cwPitchStepHz();
+  } else if (L == CwLevel::Delay && cwDelayInDots()) {
+    // Icom: 2.0..13.0 dots in tenths, typed with '*' as its point, B/C a tenth.
+    spec.maxDigits = 3;
+    spec.scale = 1;
+    spec.pointDigits = 1;
+    spec.unit = " dots";
   } else if (L == CwLevel::Delay) {
     spec.stepFn = stepAsciiCwDelay;
   }

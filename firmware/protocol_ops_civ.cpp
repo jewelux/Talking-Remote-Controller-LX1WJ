@@ -618,6 +618,23 @@ bool civSetCwSpeedWpm(const RadioProfile& sp, uint16_t wpm) {
   return civSettleAndVerify(sp, civQueryCwSpeedWpm, wpm);
 }
 
+// 14 0F: 0000 = 2.0 dots, 0255 = 13.0 dots (the IC-7300, IC-705, IC-7760, IC-7100 and IC-7110 CI-V
+// guides; Hamlib).
+bool civQueryCwDelayTenths(const RadioProfile& sp, uint16_t& tenthsOut, uint32_t timeoutMs) {
+  if (sp.protocol != PROTO_CIV || !sp.caps.getCwDelay) return false;
+  uint16_t raw = 0;
+  if (!civQuery14Value(0x0F, raw, timeoutMs) || raw > 255) return false;
+  tenthsOut = civBreakInDelayRawToTenths(raw);
+  return true;
+}
+
+bool civSetCwDelayTenths(const RadioProfile& sp, uint16_t tenths) {
+  if (sp.protocol != PROTO_CIV || !sp.caps.setCwDelay) return false;
+  if (tenths < kCivBreakInDelayMinTenths || tenths > kCivBreakInDelayMaxTenths) return false;
+  if (!civSet14Value(0x0F, civBreakInDelayTenthsToRaw(tenths))) return false;
+  return civSettleAndVerify(sp, civQueryCwDelayTenths, tenths);
+}
+
 // A 16 function that is only off (00) or on (01); any other byte is not a valid reply.
 static bool civQuery16OnOff(uint8_t subcmd, bool& onOut, uint32_t timeoutMs) {
   uint8_t raw = 0;

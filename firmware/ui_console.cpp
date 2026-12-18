@@ -294,13 +294,17 @@ static bool replyFeature(FeatureStatus status, const char* label, const T& value
 }
 
 // "<name> -> invalid (use min..max)".
-static void printInvalidRange(const String& name, unsigned min, unsigned max) {
+static void printInvalidRange(const String& name, const String& min, const String& max) {
   Serial.print(name);
   Serial.print(" -> invalid (use ");
   Serial.print(min);
   Serial.print("..");
   Serial.print(max);
   Serial.println(")");
+}
+
+static void printInvalidRange(const String& name, unsigned min, unsigned max) {
+  printInvalidRange(name, String(min), String(max));
 }
 
 static void printNrState(const NrState& state) {
@@ -936,7 +940,10 @@ static void printCwLevelHelp() {
     char line[96];
     uint16_t min = 0;
     uint16_t max = 0;
-    if (cwLevelRange(l.level, min, max)) {
+    if (l.level == CwLevel::Delay && cwDelayInDots() && cwLevelRange(l.level, min, max)) {
+      snprintf(line, sizeof(line), "%s? | %s <%s..%s> | %s STEP <+-n>  (dots, STEP in tenths)", name, name,
+               tenthsText(min).c_str(), tenthsText(max).c_str(), name);
+    } else if (cwLevelRange(l.level, min, max)) {
       snprintf(line, sizeof(line), "%s? | %s <%u..%u> | %s STEP <+-n>  (%s%s)", name, name, (unsigned)min,
                (unsigned)max, name, l.unit, l.level == CwLevel::Delay && min == 0 ? ", 0 or FULL is full break-in" : "");
     } else {
@@ -1909,9 +1916,9 @@ static bool handleConsoleFt8x7LevelSet(const String& line, const String& upper) 
         Serial.print(c.name);
         Serial.print(" -> use ");
         if (c.setting == Ft8x7Setting::CwDelay && ft8x7CwDelayHasFull(currentFt8x7Model())) Serial.print("FULL or ");
-        Serial.print(weight ? cwWeightText(lo) : String(lo));
+        Serial.print(weight ? tenthsText(lo) : String(lo));
         Serial.print("..");
-        Serial.print(weight ? cwWeightText(hi) : String(hi));
+        Serial.print(weight ? tenthsText(hi) : String(hi));
         Serial.print(", e.g. ");
         Serial.print(c.name);
         Serial.print(' ');
@@ -2184,10 +2191,13 @@ static bool handleConsoleCwLevels(const String& line, const String& upper) {
     } else if (upper.startsWith(name + " ")) {
       String arg = upper.substring(name.length() + 1);
       arg.trim();
+      // The Icom delay in dots, with one decimal; FULL refused where the radio has none.
+      const bool dots = level == CwLevel::Delay && cwDelayInDots();
       long want = 0;
       if (level == CwLevel::Delay && arg == "FULL") {
         want = 0;
-      } else if (!parseRangedIntArg(upper, (name + " ").c_str(), 0, 9999, want)) {
+      } else if (dots ? !parseRangedTenthsArg(upper, (name + " ").c_str(), 0, 9999, want)
+                      : !parseRangedIntArg(upper, (name + " ").c_str(), 0, 9999, want)) {
         return false;
       }
       status = cwLevelSet(level, (uint16_t)want, value);
@@ -2195,7 +2205,8 @@ static bool handleConsoleCwLevels(const String& line, const String& upper) {
         uint16_t min = 0;
         uint16_t max = 0;
         (void)cwLevelRange(level, min, max);
-        printInvalidRange(name, min, max);
+        if (dots) printInvalidRange(name, tenthsText(min), tenthsText(max));
+        else printInvalidRange(name, min, max);
         return true;
       }
       if (reportFeatureFailure(status, name.c_str())) return true;

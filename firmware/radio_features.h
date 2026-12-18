@@ -264,9 +264,9 @@ FeatureStatus keyerWriteAccess();
 FeatureStatus alcQuery(uint8_t& percentOut);
 
 // The CW keyer speed (WPM), pitch (Hz) and break-in delay (ms, 0 = full break-in on the TS-480 and
-// FT-857/897): caps.getCwSpeed, getCwPitch, getCwDelay. Icom 14 0C and 14 09 (no delay), the ASCII
-// radios' KS, the pitch as settings.cwPitch says (Yaesu KP, TS-480 menu 34) and SD, the FT-8x7 from
-// its EEPROM menus.
+// FT-857/897; on Icom in tenths of a dot, cwDelayInDots): caps.getCwSpeed, getCwPitch, getCwDelay.
+// Icom 14 0C, 14 09 and 14 0F, the ASCII radios' KS, the pitch as settings.cwPitch says (Yaesu KP,
+// TS-480 menu 34) and SD, the FT-8x7 from its EEPROM menus.
 FeatureStatus cwLevelQuery(CwLevel level, uint16_t& valueOut);
 // Whether cwLevelQuery reads level, by the caps (no radio traffic).
 bool cwLevelSupported(CwLevel level);
@@ -277,8 +277,11 @@ FeatureStatus cwLevelWriteAccess(CwLevel level);
 // valueOut. Invalid outside the range.
 FeatureStatus cwLevelSet(CwLevel level, uint16_t value, uint16_t& valueOut);
 // delta steps from the value read, kept within the range: 1 WPM, cwPitchStepHz (FT-8x7: its menu
-// step), one delay step of the radio (at least 100 ms on the FT-891 and TS-480).
+// step), one delay step of the radio (at least 100 ms on the FT-891 and TS-480, a tenth of a dot on
+// Icom).
 FeatureStatus cwLevelStep(CwLevel level, int delta, uint16_t& valueOut);
+// Whether the break-in delay is in tenths of a dot (Icom) rather than ms.
+bool cwDelayInDots();
 // The pitch step of a CAT radio's STEP and keypad B/C: 50 Hz on the TS-480, else 10 Hz.
 uint16_t cwPitchStepHz();
 

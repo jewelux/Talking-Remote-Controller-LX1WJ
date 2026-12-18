@@ -74,7 +74,7 @@ KeypadTraits traitsFor(uint16_t family) {
   if (family != IC706 && family != FT8X7_OTHER) add({S::Vox, S::VoxGain, S::MicGain, S::VoxDelay});
   if (family == FT857) add({S::TxEq, S::TxLowCut, S::TxHighCut});
   // Bank 7.
-  if (family == IC7300) add({S::CwSpeed, S::BreakIn, S::Sidetone, S::CwPitch});
+  if (family == IC7300) add({S::CwSpeed, S::BreakIn, S::Sidetone, S::CwPitch, S::CwDelay});
   if (family == TS480) add({S::CwSpeed, S::Sidetone, S::CwPitch, S::CwDelay});
   if (family == FTDX10 || family == FT891) add({S::Keyer, S::CwSpeed, S::BreakIn, S::Sidetone, S::CwPitch, S::CwDelay});
   if (family == FT817 || family == FT857) {

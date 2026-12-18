@@ -133,6 +133,13 @@ inline constexpr uint16_t kCivCwSpeedMinWpm = 6;
 inline constexpr uint16_t kCivCwSpeedMaxWpm = 48;
 uint16_t civCwSpeedRawToWpm(uint16_t raw);
 uint16_t civCwSpeedWpmToRaw(uint16_t wpm);
+// Icom 14 0F, the break-in delay: 0..255 = 2.0..13.0 dots (every Icom CI-V guide), linear between
+// them as Icom's other 0..255 levels; Hamlib sends the raw value. In tenths of a dot, each of which
+// has a raw value of its own, so a tenth set reads back as itself. Encode keeps it within the range.
+inline constexpr uint16_t kCivBreakInDelayMinTenths = 20;
+inline constexpr uint16_t kCivBreakInDelayMaxTenths = 130;
+uint16_t civBreakInDelayRawToTenths(uint16_t raw);
+uint16_t civBreakInDelayTenthsToRaw(uint16_t tenths);
 // Yaesu KP: 00..75 = 300..1050 Hz in 10 Hz steps. Decode takes the two digits after "KP"; encode
 // the nearest step, kept within the range.
 bool yaesuKpDecode(const char* digits, uint16_t& hzOut);

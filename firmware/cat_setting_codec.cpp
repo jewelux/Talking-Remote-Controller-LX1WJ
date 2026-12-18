@@ -477,6 +477,19 @@ bool yaesuKpEncode(uint16_t hz, char* out, size_t size) {
   return snprintf(out, size, "KP%02u;", step) == 5;
 }
 
+uint16_t civBreakInDelayRawToTenths(uint16_t raw) {
+  constexpr uint32_t kSpan = kCivBreakInDelayMaxTenths - kCivBreakInDelayMinTenths;
+  if (raw > 255) raw = 255;
+  return (uint16_t)(kCivBreakInDelayMinTenths + (raw * kSpan + 127U) / 255U);
+}
+
+uint16_t civBreakInDelayTenthsToRaw(uint16_t tenths) {
+  constexpr uint32_t kSpan = kCivBreakInDelayMaxTenths - kCivBreakInDelayMinTenths;
+  if (tenths < kCivBreakInDelayMinTenths) tenths = kCivBreakInDelayMinTenths;
+  if (tenths > kCivBreakInDelayMaxTenths) tenths = kCivBreakInDelayMaxTenths;
+  return (uint16_t)(((tenths - kCivBreakInDelayMinTenths) * 255U + kSpan / 2) / kSpan);
+}
+
 bool ts480CwPitchDecode(const char* digits, uint16_t& hzOut, uint8_t& digitsOut) {
   int value = 0;
   if (exactDigits(digits, 2, value)) digitsOut = 2;

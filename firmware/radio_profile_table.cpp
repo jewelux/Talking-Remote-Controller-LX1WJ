@@ -59,6 +59,7 @@ constexpr RadioCapabilities kIc7300Caps = {
     .getRfSqlKnob = true, .setRfSqlKnob = true,
     .getBreakIn = true, .setBreakIn = true,
     .getCwSpeed = true, .setCwSpeed = true, .getCwPitch = true, .setCwPitch = true,
+    .getCwDelay = true, .setCwDelay = true,
     .getProc = true, .setProc = true, .getMicGain = true, .setMicGain = true,
     .getVox = true, .setVox = true, .getRxWidth = true, .setRxWidth = true,
     .getRxCut = true, .setRxCut = true,
