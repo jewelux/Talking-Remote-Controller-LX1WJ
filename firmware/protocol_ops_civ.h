@@ -109,6 +109,11 @@ bool civQueryMonitorEnabled(const RadioProfile& sp, bool& onOut, uint32_t timeou
 bool civSetMonitorEnabled(const RadioProfile& sp, bool on);
 bool civQueryMonitorLevel(const RadioProfile& sp, uint16_t& valueOut, uint32_t timeoutMs);
 bool civSetMonitorLevel(const RadioProfile& sp, uint16_t value);
+// The CW sidetone level (caps.getSidetone), 1A 05 at the model's menu address (civSidetoneAddr),
+// 0000..0255; the set is read back. False on a model without an address (IC-706, G106).
+bool civSidetoneAddr(RadioModel model, uint16_t& addrOut);
+bool civQuerySidetone(const RadioProfile& sp, uint16_t& valueOut, uint32_t timeoutMs);
+bool civSetSidetone(const RadioProfile& sp, uint16_t value);
 bool civQueryTransceiveEnabled(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs);
 bool civSetTransceiveEnabled(const RadioProfile& sp, bool on);
 bool civQueryBandStackEntry(const RadioProfile& sp, uint8_t bandCode, uint8_t registerCode, BandStackEntry& entryOut, uint32_t timeoutMs);

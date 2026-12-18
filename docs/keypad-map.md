@@ -42,7 +42,7 @@ back to its starting focus.
 | 4 | `1` processor level, `2` VOX gain, `3` monitor level (Icom, Kenwood, FTDX10, FTDX101, FT-891), `5` TX equalizer, `7` mic gain, `8` RF power, `9` VOX delay | none |
 | 5 | `1`-`5` RIT offset | RIT offset |
 | 6 | `3` CTCSS tone, `4` DCS code (FT-8x7) | none |
-| 7 | `1` keyer speed, `2` QSK time (FT-857/897) or break-in (Icom), `3` sidetone, `5` pitch, `6` weight or APF offset, `8` RF power, `9` break-in delay | none |
+| 7 | `1` keyer speed, `2` QSK time (FT-857/897) or break-in (Icom), `3` sidetone level, `5` pitch, `6` weight or APF offset, `8` RF power, `9` break-in delay | none |
 | 8 | `2` baud rate, `7` row and `8` menu item (FT-817/818, FT-857/897) | baud rate |
 | 9 | `7` volume, `8` speech speed | profile |
 
@@ -345,8 +345,8 @@ keyer type, pitch, weight. Bottom row: paddle reverse, RF power, break-in delay.
 | `2` long | next: off, semi, full | break-in on/off | break-in on/off | break-in on/off (experimental) | break-in on/off (experimental) |
 | `2` double | free | free | free | free | QSK time |
 | `2` short, then hold | free | free | free | free | QSK time entry (experimental) |
-| `3` short | not available | not available | not available | sidetone level | sidetone level |
-| `3` long | free | free | free | sidetone entry (experimental) | sidetone entry (experimental) |
+| `3` short | sidetone level (IC-706, G106: not available) | sidetone level | sidetone level (KX2: in CW only) | sidetone level | sidetone level |
+| `3` long | sidetone entry | sidetone entry | sidetone entry | sidetone entry (experimental) | sidetone entry (experimental) |
 | `4` short | not available | not available | not available | not available | keyer type: paddle (ELEKEY) or mic keys (MICKEY) |
 | `4` long | free | free | free | free | keyer type ELEKEY/MICKEY (experimental) |
 | `5` short | CW pitch (IC-706: not available) | CW pitch | CW pitch (FTDX101, FT-891) | CW pitch | CW pitch |
@@ -362,9 +362,12 @@ keyer type, pitch, weight. Bottom row: paddle reverse, RF power, break-in delay.
 | `A` `B` `C` | focus | focus | focus | focus | focus |
 
 `B`/`C` step the keyer speed by 1 WPM and the pitch by 10 Hz (FT-8x7: its menu step), the
-break-in delay by the radio's own step, the sidetone by 5, the weight by 0.1 and the QSK time by
-the radio's step. Icom break-in is off, semi or full: `2` long goes to the next and from full back
-to off, and `B`/`C` walk it. A delay of 0 is full break-in (TS-480, FT-857/897); on the FT-857/897
+break-in delay by the radio's own step, the sidetone by 5 (TS-480, TS-2000: 1), the weight by 0.1
+and the QSK time by the radio's step. The sidetone level is the CW sidetone volume: Icom 0-100 %;
+on the FTDX10, FTDX101 and FT-891 it is their monitor level, 0-100, the same as Bank 4 `3` double;
+TS-480 and TS-2000 0 off and 1-9; KX2 0-60, in CW only, as the radio keeps a level for each mode.
+Icom break-in is off, semi or full: `2` long goes to the next and from full back to off, and
+`B`/`C` walk it. A delay of 0 is full break-in (TS-480, FT-857/897); on the FT-857/897
 the step below the shortest delay is FULL. The weight is typed with `*` as its point: `3*5` is
 1:3.5.
 

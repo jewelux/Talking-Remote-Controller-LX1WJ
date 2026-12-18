@@ -1,6 +1,6 @@
 // The Bank 7 CW settings the keypad says, switches, steps and enters, one SettingOps each: the
-// keyer and its speed, break-in and the FT-857/897 QSK time, the sidetone, the FT-857/897 keyer
-// type, the pitch, weight, key reverse and break-in delay. A switch is 0 off, 1 on.
+// keyer and its speed, break-in and the FT-857/897 QSK time, the sidetone level, the FT-857/897
+// keyer type, the pitch, weight, key reverse and break-in delay. A switch is 0 off, 1 on.
 #include "keypad_setting_ops.h"
 
 #include "cat_setting_codec.h"
@@ -257,6 +257,54 @@ FeatureStatus ft8x7FlagWrite(int32_t value, int32_t& readBack) {
 }
 
 
+// ---- The sidetone level: the FT-8x7 menu, Icom percent, the others in their own steps ----
+
+bool sidetoneAvailable() {
+  if (isFt8x7()) return ft8x7Available<Ft8x7Setting::Sidetone>();
+  if (isCiv()) return civSidetoneSupported();
+  uint16_t min = 0;
+  uint16_t max = 0;
+  return steppedLevelRange(RxLevel::Sidetone, min, max);
+}
+
+// The FT-8x7 and Icom 0..100 in steps of 5; the KX2's 0..60 in 5 too, the Kenwoods' 0..9 in 1.
+FeatureStatus sidetoneLimits(ValueSpec& spec) {
+  if (isFt8x7()) return ft8x7LevelLimits<Ft8x7Setting::Sidetone>(spec);
+  if (!sidetoneAvailable()) return FeatureStatus::Unsupported;
+  if (isCiv()) {
+    if (!currentProfile().caps.setSidetone) return FeatureStatus::Unsupported;
+    return levelSettingLimits(spec, 0, 100, " %");
+  }
+  const FeatureStatus status = steppedLevelLimits(spec, RxLevel::Sidetone);
+  if (status == FeatureStatus::Ok && spec.max > 9) spec.step = 5;
+  return status;
+}
+
+FeatureStatus sidetoneRead(int32_t& value) {
+  if (isFt8x7()) return ft8x7Read<Ft8x7Setting::Sidetone>(value);
+  uint16_t level = 0;
+  const FeatureStatus status = isCiv() ? civSidetoneQuery(level) : steppedLevelQuery(RxLevel::Sidetone, level);
+  value = level;
+  return status;
+}
+
+FeatureStatus sidetoneWrite(int32_t value, int32_t& readBack) {
+  if (isFt8x7()) return ft8x7LevelWrite<Ft8x7Setting::Sidetone>(value, readBack);
+  uint16_t level = 0;
+  const FeatureStatus status = isCiv() ? civSidetoneSet((uint16_t)value, level)
+                                       : steppedLevelSet(RxLevel::Sidetone, (uint16_t)value, level);
+  readBack = level;
+  return status;
+}
+
+String sidetoneText(int32_t value) { return "SIDETONE " + String(value) + (isCiv() ? "%" : ""); }
+
+void speakSidetone(int32_t value) {
+  if (!g_speechEnabled) return;
+  speakLabel("sidetone");
+  speakDigitsAndPoint(String(value));
+}
+
 constexpr SettingOps kCwOps[] = {
     {Setting::Keyer, keyerSupported, keyerLimits, keyerRead, keyerWrite, keyerTextOf, speakKeyerOf},
     {Setting::CwSpeed, cwAvailable<CwLevel::Speed>, cwLimits<CwLevel::Speed>, cwRead<CwLevel::Speed>,
@@ -266,10 +314,8 @@ constexpr SettingOps kCwOps[] = {
     {Setting::Qsk, ft8x7Available<Ft8x7Setting::Qsk>, ft8x7LevelLimits<Ft8x7Setting::Qsk>,
      ft8x7Read<Ft8x7Setting::Qsk>, ft8x7LevelWrite<Ft8x7Setting::Qsk>, ft8x7Text<Ft8x7Setting::Qsk>,
      ft8x7Speak<Ft8x7Setting::Qsk>, always},
-    {Setting::Sidetone, ft8x7Available<Ft8x7Setting::Sidetone>,
-     ft8x7LevelLimits<Ft8x7Setting::Sidetone>, ft8x7Read<Ft8x7Setting::Sidetone>,
-     ft8x7LevelWrite<Ft8x7Setting::Sidetone>, ft8x7Text<Ft8x7Setting::Sidetone>, ft8x7Speak<Ft8x7Setting::Sidetone>,
-     always},
+    {Setting::Sidetone, sidetoneAvailable, sidetoneLimits, sidetoneRead, sidetoneWrite, sidetoneText,
+     speakSidetone, isFt8x7},
     {Setting::Paddle, ft8x7Available<Ft8x7Setting::Paddle>,
      ft8x7FlagLimits<Ft8x7Setting::Paddle>, ft8x7Read<Ft8x7Setting::Paddle>,
      ft8x7FlagWrite<Ft8x7Setting::Paddle>, ft8x7Text<Ft8x7Setting::Paddle>, ft8x7Speak<Ft8x7Setting::Paddle>},

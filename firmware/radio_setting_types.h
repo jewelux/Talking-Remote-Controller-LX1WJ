@@ -16,9 +16,9 @@ enum class BreakInMode : uint8_t { Off, On, Semi, Full };
 // in ms (0 is full break-in where the radio has it).
 enum class CwLevel : uint8_t { Speed, Pitch, Delay };
 
-// The receive DSP levels, noise reduction and noise blanker, and the TX monitor's, which the ASCII
-// radios set the same way.
-enum class RxLevel : uint8_t { Nr, Nb, Monitor };
+// The receive DSP levels, noise reduction and noise blanker, the TX monitor's and the CW sidetone's,
+// which the ASCII radios set the same way.
+enum class RxLevel : uint8_t { Nr, Nb, Monitor, Sidetone };
 
 // The receive filter values (rx_filter_codec.h, radio_features.h rxFilterLevel*): the IF shift,
 // the width, the manual notch, contour and APF frequencies and the low and high cut in Hz, the

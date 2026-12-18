@@ -68,6 +68,9 @@ Implemented and documented for the current field-test phase:
   each also `?` and `STEP <+-n>`; Bank 7 `1` double, `5`, `9`): `KS` in WPM, `KP` 00..75 for 300..1050
   Hz, `SD` a step of the VOX delay table (the FTDX10 manual and Hamlib), read back. The FTDX101
   has no `CWDELAY`: its manual sends `SD` in ms, Hamlib as steps.
+- CW sidetone level (`SIDETONE <0..100>`, also `?` and `STEP <+-n>`; Bank 7 `3`): the monitor level,
+  `ML1`, which these radios use for the sidetone volume (their operating manuals). It is the same
+  value as `MONLEVEL`.
 - RF power (`RFPOWER? | RFPOWER <5..100 W>`, Bank 1 `6`): `PC` in watts, as the CAT manuals,
   Hamlib and flrig have it, read back. Not on the FTDX101MP: its manual says 005-100 and Hamlib
   scales `PC` to 200 W.

@@ -62,9 +62,10 @@ FeatureStatus notchSetWidth(NotchWidth width);
 // On CI-V off -> NAR -> MID -> WIDE -> off; elsewhere on, off.
 FeatureStatus notchToggle(NotchState& out);
 
-// The ASCII radios' NR and NB levels and the TX monitor level (caps.getNrLevel, getNbLevel,
-// getMonitorLevel) in the radio's steps (asciiRxLevelRange). CI-V keeps its own level path in
-// percent (queryNrLevel), the FT-857/897 its menus.
+// The ASCII radios' NR and NB levels, the TX monitor level and the CW sidetone level
+// (caps.getNrLevel, getNbLevel, getMonitorLevel, getSidetone) in the radio's steps
+// (asciiRxLevelRange). CI-V keeps its own level path in percent (queryNrLevel, civSidetoneQuery),
+// the FT-8x7 its menus. The KX2 sidetone is Unsupported outside CW.
 bool steppedLevelRange(RxLevel level, uint16_t& minOut, uint16_t& maxOut);
 // The same, where the level can be set.
 bool steppedLevelSetRange(RxLevel level, uint16_t& minOut, uint16_t& maxOut);
@@ -73,6 +74,13 @@ FeatureStatus steppedLevelQuery(RxLevel level, uint16_t& valueOut);
 FeatureStatus steppedLevelSet(RxLevel level, uint16_t value, uint16_t& valueOut);
 // delta steps from the level read, kept within the range.
 FeatureStatus steppedLevelStep(RxLevel level, int delta, uint16_t& valueOut);
+
+// The Icom CW sidetone level (caps.getSidetone, civSidetoneAddr) in percent, 0..100. The set reads
+// it back; Invalid above 100. The step is delta percent from the level read, kept within 0..100.
+bool civSidetoneSupported();
+FeatureStatus civSidetoneQuery(uint16_t& percentOut);
+FeatureStatus civSidetoneSet(uint16_t percent, uint16_t& percentOut);
+FeatureStatus civSidetoneStep(int delta, uint16_t& percentOut);
 
 // The receive filter (radio_features_filter.cpp): levels in Hz (the cut slopes in dB/oct) and
 // switches. Icom 1A 03 (the width), the Yaesu newcat radios and the TS-480 as settings.rxFilter

@@ -273,6 +273,10 @@
   `SQL`, `RFSQL`) and on the FTDX10, FTDX101D/MP and FT-891 (`RFGAIN`, `SQL`). On the keypad Bank 2 `9`:
   a double press says it, a short press then hold goes to the next choice. Not yet tested on these
   radios. On the FT-817/818 and FT-857/897 it moved from Bank 2 `7` to `9` too
+- `SIDETONE`, the CW sidetone volume, now also works on the IC-7300, IC-705, IC-7100, IC-7110,
+  IC-7760 (0–100 %), FTDX10, FTDX101D/MP and FT-891 (0–100, their monitor level), TS-480 and TS-2000
+  (0 off, 1–9) and KX2 (0–60, in CW only). On the keypad Bank 7 `3`: a short press says it, a long
+  press opens the entry, `B`/`C` step it. Not yet tested on these radios
 - TS-480 and TS-2000: the filter width in CW (50–2000 Hz) and FSK (250–1500 Hz), `WIDTH`, on the keypad
   Bank 2 `5`. Not yet tested on a radio
 - TS-2000: the manual notch, on the radio the manual beat cancel: `NOTCH` and `NOTCHFREQ`

@@ -944,6 +944,17 @@ static void printCwLevelHelp() {
     }
     helpLine(line);
   }
+  uint16_t min = 0;
+  uint16_t max = 0;
+  if (civSidetoneSupported()) {
+    helpLine("SIDETONE? | SIDETONE <0..100> | SIDETONE STEP <+-n>  (CW sidetone level, %)");
+  } else if (steppedLevelRange(RxLevel::Sidetone, min, max)) {
+    char line[112];
+    snprintf(line, sizeof(line), "SIDETONE? | SIDETONE <%u..%u> | SIDETONE STEP <+-n>  (CW sidetone level%s)",
+             (unsigned)min, (unsigned)max,
+             currentProtocolType() == PROTO_ELECRAFT_ASCII ? ", in CW only" : max == 9 ? ", 0 off" : "");
+    helpLine(line);
+  }
 }
 
 // RF power over CAT, with the radio's range.
@@ -2051,10 +2062,10 @@ static bool handleConsoleCwSwitches(const String& upper) {
   return false;
 }
 
-// NRLEVEL, NBLEVEL and MONLEVEL on the ASCII radios, in their steps: ? | <n> | STEP <+-n>. CI-V
-// has its own in percent (the commands of the same name), the FT-857/897 its menus.
+// NRLEVEL, NBLEVEL, MONLEVEL and SIDETONE on the ASCII radios, in their steps: ? | <n> | STEP <+-n>.
+// CI-V has its own in percent (the commands of the same name), the FT-8x7 its menus.
 static bool handleConsoleSteppedLevels(const String& line, const String& upper) {
-  for (const RxLevel level : {RxLevel::Nr, RxLevel::Nb, RxLevel::Monitor}) {
+  for (const RxLevel level : {RxLevel::Nr, RxLevel::Nb, RxLevel::Monitor, RxLevel::Sidetone}) {
     const String name = rxLevelName(level);
     uint16_t value = 0;
     if (upper == name + "?") {
@@ -2081,6 +2092,36 @@ static bool handleConsoleSteppedLevels(const String& line, const String& upper) 
     return true;
   }
   return false;
+}
+
+// SIDETONE? | SIDETONE <0..100> | SIDETONE STEP <+-n> on the Icoms, in percent. The ASCII radios
+// have it in handleConsoleSteppedLevels, the FT-8x7 in its menus.
+static String civSidetoneText(uint16_t percent) { return "SIDETONE " + String((int)percent) + "%"; }
+
+static void speakCivSidetone(uint16_t percent) {
+  if (!g_speechEnabled) return;
+  speakLabel("sidetone");
+  speakDigitsAndPoint(String((int)percent));
+}
+
+static bool handleConsoleCivSidetone(const String& line, const String& upper) {
+  if (currentProtocolType() != PROTO_CIV) return false;
+  uint16_t percent = 0;
+  if (upper == "SIDETONE?") {
+    return replyFeature(civSidetoneQuery(percent), "SIDETONE?", percent, civSidetoneText, speakCivSidetone);
+  }
+  if (upper.startsWith("SIDETONE STEP ")) {
+    int32_t delta = 0;
+    if (!parseStepArg(line, upper, "SIDETONE STEP ", delta)) return false;
+    return replyFeature(civSidetoneStep((int)delta, percent), "SIDETONE", percent, civSidetoneText, speakCivSidetone);
+  }
+  if (!upper.startsWith("SIDETONE ")) return false;
+  long want = 0;
+  if (!parseRangedIntArg(upper, "SIDETONE ", 0, 100, want)) {
+    printInvalidRange("SIDETONE", 0, 100);
+    return true;
+  }
+  return replyFeature(civSidetoneSet((uint16_t)want, percent), "SIDETONE", percent, civSidetoneText, speakCivSidetone);
 }
 
 // CTCSS? | CTCSS <Hz>, DCS? | DCS <code> and RPT? | RPT SIMPLEX | PLUS | MINUS on the CAT radios;

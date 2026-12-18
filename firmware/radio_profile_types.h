@@ -90,6 +90,9 @@ struct RadioCapabilities {
   bool setMonitor = false;
   bool getMonitorLevel = false;
   bool setMonitorLevel = false;
+  // The CW sidetone level over CAT. The FT-8x7 has its own, in its EEPROM.
+  bool getSidetone = false;
+  bool setSidetone = false;
   bool getTransceive = false;
   bool setTransceive = false;
   bool getTuner = false;

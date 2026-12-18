@@ -161,6 +161,9 @@ void printActiveProfileDetails() {
   Serial.print(" monlvl=");
   Serial.print(sp.caps.getMonitorLevel ? "R" : "-");
   Serial.print(sp.caps.setMonitorLevel ? "W" : "-");
+  Serial.print(" sidetone=");
+  Serial.print(sp.caps.getSidetone ? "R" : "-");
+  Serial.print(sp.caps.setSidetone ? "W" : "-");
   Serial.print(" xcv=");
   Serial.print(sp.caps.getTransceive ? "R" : "-");
   Serial.print(sp.caps.setTransceive ? "W" : "-");

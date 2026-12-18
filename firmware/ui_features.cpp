@@ -91,6 +91,7 @@ const char* rxLevelName(RxLevel level) {
     case RxLevel::Nr: return "NRLEVEL";
     case RxLevel::Nb: return "NBLEVEL";
     case RxLevel::Monitor: return "MONLEVEL";
+    case RxLevel::Sidetone: return "SIDETONE";
   }
   return "";
 }
@@ -100,6 +101,7 @@ static const char* rxLevelLabel(RxLevel level) {
     case RxLevel::Nr: return "noisereduction";
     case RxLevel::Nb: return "noiseblanker";
     case RxLevel::Monitor: return "monitor";
+    case RxLevel::Sidetone: return "sidetone";
   }
   return "";
 }

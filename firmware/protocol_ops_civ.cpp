@@ -80,6 +80,30 @@ static bool civSetMenuByte(uint8_t group, uint16_t item, uint8_t value) {
   return true;
 }
 
+// A menu level as two BCD bytes, 0000..0255: 1A group item -> 1A group item hi lo.
+static bool civQueryMenuLevel(uint8_t group, uint16_t item, uint16_t& valueOut, uint32_t timeoutMs) {
+  civFlushInput();
+  const uint8_t sub[] = {group, (uint8_t)((item >> 8) & 0xFF), (uint8_t)(item & 0xFF)};
+  civSend(0x1A, sub, 3);
+  const std::optional<CivFrame> d = waitReply(0x1A, timeoutMs);
+  if (!d || d->payloadLen < 5) return false;
+  if (d->payload[0] != group || d->payload[1] != ((item >> 8) & 0xFF) || d->payload[2] != (item & 0xFF)) return false;
+  if (!bcdBytesValid(d->payload.data() + 3, 2)) return false;
+  const uint64_t value = bcdDecodeMsbFirst(d->payload.data() + 3, 2);
+  if (value > 255) return false;
+  valueOut = (uint16_t)value;
+  return true;
+}
+
+static bool civSetMenuLevel(uint8_t group, uint16_t item, uint16_t value) {
+  if (value > 255) return false;
+  uint8_t pl[] = {group, (uint8_t)((item >> 8) & 0xFF), (uint8_t)(item & 0xFF), 0x00, 0x00};
+  bcdEncodeMsbFirst(value, pl + 3, 2);
+  civFlushInput();
+  civSend(0x1A, pl, 5);
+  return true;
+}
+
 // A level as two BCD bytes after the sub-command, 0000..0255: cmd sub -> cmd sub hi lo (14, 15).
 static bool civQuerySubLevel(uint8_t cmd, uint8_t subcmd, uint16_t& valueOut, uint32_t timeoutMs) {
   civFlushInput();
@@ -846,6 +870,34 @@ bool civSetMonitorLevel(const RadioProfile& sp, uint16_t value) {
   if (sp.protocol != PROTO_CIV || !sp.caps.setMonitorLevel) return false;
   if (!civSet14Value(0x15, value)) return false;
   return civSettleAndVerify(sp, civQueryMonitorLevel, value);
+}
+
+// The 1A 05 menu address of the CW Side Tone Level (KEYER > EDIT/SET > CW-KEY SET), 0000..0255 for
+// 0..100 %: the command tables of the IC-7300 Full Manual ("CW side tone gain") and the IC-7100
+// Full Manual, and the IC-705, IC-7110 and IC-7760 CI-V reference guides. Hamlib has none of them.
+// The IC-7300 MK2 keeps it at 0218.
+bool civSidetoneAddr(RadioModel model, uint16_t& addrOut) {
+  switch (model) {
+    case RadioModel::Ic7300: addrOut = 0x0158; return true;
+    case RadioModel::Ic705: addrOut = 0x0249; return true;
+    case RadioModel::Ic7100: addrOut = 0x0132; return true;
+    case RadioModel::Ic7110: addrOut = 0x0291; return true;
+    case RadioModel::Ic7760: addrOut = 0x0286; return true;
+    default: return false;
+  }
+}
+
+bool civQuerySidetone(const RadioProfile& sp, uint16_t& valueOut, uint32_t timeoutMs) {
+  uint16_t addr = 0;
+  if (sp.protocol != PROTO_CIV || !sp.caps.getSidetone || !civSidetoneAddr(sp.model, addr)) return false;
+  return civQueryMenuLevel(0x05, addr, valueOut, timeoutMs);
+}
+
+bool civSetSidetone(const RadioProfile& sp, uint16_t value) {
+  uint16_t addr = 0;
+  if (sp.protocol != PROTO_CIV || !sp.caps.setSidetone || !civSidetoneAddr(sp.model, addr)) return false;
+  if (!civSetMenuLevel(0x05, addr, value)) return false;
+  return civSettleAndVerify(sp, civQuerySidetone, value);
 }
 
 // The 1A 05 menu address of the CI-V transceive setting, as the model's CI-V guide and Hamlib

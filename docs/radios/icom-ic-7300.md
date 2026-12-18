@@ -254,12 +254,16 @@ After `3`, `B`/`C` walk the CTCSS tones and set each at once. The repeater offse
 | Tuner | `TUNER?`, `TUNER ON/OFF`, `TUNE` | Bank 7: `0` short / `0` long / `0` double click |
 | Keyer speed | `CWSPEED?`, `CWSPEED <6..48>` | Bank 7: `1` short / `1` long |
 | Break-in | `BK?`, `BK OFF / SEMI / FULL` | Bank 7: `2` short / `2` long (off, semi, full) |
+| Sidetone level | `SIDETONE?`, `SIDETONE <0..100>`, `SIDETONE STEP <+-n>` | Bank 7: `3` short / `3` long |
 | CW pitch | `CWPITCH?`, `CWPITCH <300..900>` | Bank 7: `5` short / `5` long |
 | RF power | `RFPOWER?`, `RFPOWER <W>` | Bank 7: `8` short / `8` long |
 
-`A`, `B` and `C` act on the last of keyer speed, break-in, pitch and RF power touched: `B`/`C` step
-the speed by 1 WPM, walk the break-in and step the pitch by 10 Hz. The sidetone, weight, key
-reverse and break-in delay say "not available".
+`A`, `B` and `C` act on the last of keyer speed, break-in, sidetone level, pitch and RF power
+touched: `B`/`C` step the speed by 1 WPM, walk the break-in, step the sidetone by 5 % and the
+pitch by 10 Hz. The weight, key reverse and break-in delay say "not available".
+
+The sidetone level is the Side Tone Level of the CW-KEY SET menu, `1A 05 0158` (0000..0255 for
+0..100 %, the CI-V table of the full manual). Not yet tested on a radio.
 
 ### Bank 8 - Transceive
 

@@ -122,6 +122,27 @@ These menu addresses are only in the makers' manuals, not in Hamlib or flrig. `P
 Icom puts the Lock Function back to MAIN DIAL; a lock of the dial alone stays on, as on the TS-2000.
 The FT-817/818 and FT-857/897 have `KNOB` in their EEPROM (`docs/radios/yaesu-ft8x7-status.md`).
 
+### CW sidetone level
+
+`SIDETONE? | SIDETONE <n> | SIDETONE STEP <+-n>`, the CW sidetone volume; each set is read back. Key:
+Bank 7 `3`, short says it, long opens the entry. Not yet tested on these radios.
+
+| Radio | Command | Values | Sources |
+|---|---|---|---|
+| IC-7300 | `1A 05 0158` | 0–100 % (0000–0255) | full manual, CI-V table ("CW side tone gain") |
+| IC-705 | `1A 05 0249` | as the IC-7300 | CI-V guide |
+| IC-7100 | `1A 05 0132` | as the IC-7300 | full manual, CI-V table |
+| IC-7110 | `1A 05 0291` | as the IC-7300 | CI-V guide |
+| IC-7760 | `1A 05 0286` | as the IC-7300 | CI-V guide |
+| FTDX10, FTDX101D/MP, FT-891 | `ML1`, the monitor level (`MONLEVEL`) | 0–100 | CAT manuals; the operating manuals set the CW sidetone with the monitor level |
+| TS-480, TS-2000 | `EX0130000`, menu 13 TX sidetone volume | 0 off, 1–9 | TS-480 PC command reference; Hamlib ts2000.c |
+| KX2 | `ML` | 0–60, in CW and CW-R only | K3S/K3/KX3/KX2 programmer's reference |
+
+The KX2 keeps `ML` for each mode, so in another mode `SIDETONE` says "not available" and leaves its
+voice monitor alone. The IC-706, G106 and FT-847 have no sidetone level over CAT; the FT-817/818 and
+FT-857/897 have it in their EEPROM (`docs/radios/yaesu-ft8x7-status.md`). The IC-7300 MK2, not a
+profile yet, keeps it at `1A 05 0218`.
+
 ### Receive filter
 
 Console commands; most are on Bank 2 and Bank 7 `6` too (see `docs/keypad-map.md`), but not

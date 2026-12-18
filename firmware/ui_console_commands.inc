@@ -139,6 +139,7 @@ CONSOLE_WORD(cmdFt8x7YeepromWriteArg, "YEEPROM! ", Prefix, Ft8x7)
 CONSOLE_WORD(cmdFt8x7Yscan1Arg, "YSCAN1 ", Prefix, Ft8x7)
 CONSOLE_FAMILY(handleConsoleCwLevels, NotFt8x7)
 CONSOLE_FAMILY(handleConsoleSteppedLevels, Ascii)
+CONSOLE_FAMILY(handleConsoleCivSidetone, NotFt8x7)
 CONSOLE_FAMILY(handleConsoleCatTone, NotFt8x7)
 CONSOLE_FAMILY(handleConsoleFt847Commands, Any)
 // After the FT-847 family, which has its own NAR.
