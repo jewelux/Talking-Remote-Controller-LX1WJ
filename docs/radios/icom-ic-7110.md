@@ -39,7 +39,8 @@ repeater shift (`0F 10..12`). The differences:
 | Preamp | off, P.AMP1, P.AMP2 (`16 02`); on 144 and 430 MHz only on/off |
 | `TRANSCEIVE` | menu item `1A 05 0136` |
 | `VOXDELAY` | menu item `1A 05 0425`, 0.0 to 2.0 s |
-| `PANELLOCK`, `KNOB` | not available yet: their menu items are still to be looked up in the guide |
+| `PANELLOCK` | `16 50` with the Lock Function `1A 05 0064` on PANEL |
+| `KNOB` | the RF/SQL Control, `1A 05 0036`: `AUTO`, `SQL`, `RFSQL` |
 | `BSTACK` | not available yet: `1A 01` exists, but with the IC-7110's own band codes (50 MHz is 10, then WFM, Air, 144, 430, general) |
 | Power | HamTRC says watts assuming 100 W at 100 % |
 
@@ -61,5 +62,6 @@ With `PROFILE 27`, then `PROFILE?`:
 4. `VFOA?`, `VFOB?`, `VFO A`, `VFO B`, `SPLIT ON`/`OFF`, `TXFREQ?`, `RIT`
 5. `ATT` on HF (20 dB), `PREAMP` on HF and 2 m, `AGC`, `NR`, `NB`, `NOTCH`, `FILWIDTH`, `WIDTH`
 6. `TRANSCEIVE?`, `VOXDELAY?` (menu items 0136 and 0425)
-7. `LOCK`, `MONITOR`, `PROC`, `MICGAIN`, `VOX`, `TUNER?`
+7. `LOCK`, `MONITOR`, `PROC`, `MICGAIN`, `VOX`, `TUNER?`, `PANELLOCK` (menu item 0064), `KNOB`
+   (menu item 0036, `AUTO`, `SQL`, `RFSQL`)
 8. with Dualwatch on: does `FREQ?` stay on the main band?

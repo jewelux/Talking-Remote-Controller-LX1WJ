@@ -112,7 +112,7 @@ the choices below set what its RF/SQL knob does. Each set is read back. Keys: Ba
 | IC-705 | the same, `1A 05 0063` | not in its guide | CI-V guide |
 | IC-7100 | the same, `1A 05 0025` | `1A 05 0007`, as the IC-7300 | manual, CI-V table |
 | IC-7760 | the same, `1A 05 0077` | `1A 05 0030`, as the IC-7300 | reference manual |
-| IC-7110 | menu address not known yet | menu address not known yet | – |
+| IC-7110 | the same, `1A 05 0064` | `1A 05 0036`, as the IC-7300 | CI-V guide |
 | FTDX10 | – (`LK` is the dial) | `EX030104`: `RFGAIN`, `SQL` | CAT manual |
 | FTDX101D/MP | – (`LK` is the dials) | `EX030107`, as the FTDX10 | CAT manuals |
 | FT-891 | – (`LK` is the dial) | `EX0505`, as the FTDX10 | CAT manual |

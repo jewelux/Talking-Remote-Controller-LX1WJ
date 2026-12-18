@@ -124,13 +124,13 @@ constexpr SettingEncodings kIc7100Settings = {.preampLevels = 2, .attLevels = 1,
 // The IC-7110: its CI-V reference guide (Dec. 2026) has every IC-7300 command, with 21 (RIT),
 // 25 and 26 for the main band, and 1C 03. 1C 01 drives its tuner. It has the repeater shift
 // (0F 10..12), as the IC-705. The band stacking register (1A 01) uses its own band codes (WFM, Air,
-// 144 and 430 too): off until checked on a radio. No panel lock or RF/SQL knob: their menu addresses
-// are not known yet.
+// 144 and 430 too): off until checked on a radio. Its guide has the RF/SQL Control menu, which the
+// IC-705's has not.
 constexpr RadioCapabilities kIc7110Caps = [] {
   RadioCapabilities caps = kIc705Caps;
   caps.getBandStack = false;
-  caps.getPanelLock = false;
-  caps.setPanelLock = false;
+  caps.getRfSqlKnob = true;
+  caps.setRfSqlKnob = true;
   return caps;
 }();
 

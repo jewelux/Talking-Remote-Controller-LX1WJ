@@ -725,14 +725,15 @@ bool civSetDialLock(const RadioProfile& sp, bool on) {
 }
 
 // The 1A 05 menu address of the Lock Function (00 MAIN DIAL, 01 PANEL), which says what 16 50 locks:
-// the command tables of the IC-7300 and IC-7100 manuals, the IC-705 CI-V guide and the IC-7760
-// reference manual. Hamlib has none of them. The IC-7110's is not known yet.
+// the command tables of the IC-7300 and IC-7100 manuals, the IC-705 and IC-7110 CI-V guides and the
+// IC-7760 reference manual. Hamlib has none of them.
 static bool civLockFunctionAddr(RadioModel model, uint16_t& addrOut) {
   switch (model) {
     case RadioModel::Ic7300: addrOut = 0x0045; return true;
     case RadioModel::Ic705: addrOut = 0x0063; return true;
     case RadioModel::Ic7100: addrOut = 0x0025; return true;
     case RadioModel::Ic7760: addrOut = 0x0077; return true;
+    case RadioModel::Ic7110: addrOut = 0x0064; return true;
     default: return false;
   }
 }
@@ -775,6 +776,7 @@ static bool civRfSqlKnobAddr(RadioModel model, uint16_t& addrOut) {
     case RadioModel::Ic7300: addrOut = 0x0025; return true;
     case RadioModel::Ic7100: addrOut = 0x0007; return true;
     case RadioModel::Ic7760: addrOut = 0x0030; return true;
+    case RadioModel::Ic7110: addrOut = 0x0036; return true;
     default: return false;
   }
 }

@@ -93,7 +93,7 @@ ends help mode.
 | `2` short | TX frequency | TX frequency | TX frequency; KX2, KX3: not available | the frequency (the radio gives no TX frequency) | the frequency when split is off, otherwise not available |
 | `3` short | lock | lock | lock | lock | lock |
 | `3` long | lock on/off | lock on/off | lock on/off | lock on/off | lock on/off |
-| `3` double | panel lock (IC-706, G106, IC-7110: free) | free | panel lock (TS-2000); others free | AM&FM dial: whether the main dial tunes in AM and FM (menu 04) | AM&FM dial: whether the main dial tunes in AM and FM (menu 04) |
+| `3` double | panel lock (IC-706, G106: free) | free | panel lock (TS-2000); others free | AM&FM dial: whether the main dial tunes in AM and FM (menu 04) | AM&FM dial: whether the main dial tunes in AM and FM (menu 04) |
 | `3` short, then hold | panel lock on/off | free | panel lock on/off (TS-2000) | AM&FM dial on/off (experimental) | AM&FM dial on/off (experimental) |
 | `4` short | output power | output power | output power | output power | output power |
 | `5` short | ALC while transmitting | ALC while transmitting | ALC (FTDX101, FT-891); Kenwood and Elecraft: not available | ALC while transmitting, 0–15 | ALC while transmitting, 0–15 |
@@ -148,7 +148,7 @@ row: AGC, preamp, attenuator.
 | `8` long | next preamp level | next preamp level | next preamp level | free | free |
 | `9` short | attenuator | attenuator | attenuator | not available | attenuator |
 | `9` long | next attenuator step | next attenuator step | next attenuator step | free | free |
-| `9` double | RF/SQL knob (IC-7300, IC-7100, IC-7760) | RF/SQL knob | RF/SQL knob (FTDX101, FT-891); others free | RF/SQL knob: squelch or RF gain (menu 45) | RF/SQL knob: squelch or RF gain (menu 80) |
+| `9` double | RF/SQL knob (IC-7300, IC-7100, IC-7760, IC-7110) | RF/SQL knob | RF/SQL knob (FTDX101, FT-891); others free | RF/SQL knob: squelch or RF gain (menu 45) | RF/SQL knob: squelch or RF gain (menu 80) |
 | `9` short, then hold | RF/SQL knob, next choice | RF/SQL knob squelch/RF gain | RF/SQL knob squelch/RF gain | RF/SQL knob squelch/RF gain (experimental) | RF/SQL knob squelch/RF gain (experimental) |
 | `A` `B` `C` | focus | focus | focus | focus: AGC | focus |
 

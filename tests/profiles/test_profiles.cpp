@@ -140,8 +140,8 @@ TEST(panel_lock_and_rf_sql_knob_per_radio) {
   for (uint8_t i = 1; i <= 27; ++i) {
     const RadioProfile* p = profileForSlot(i);
     if (!p) continue;
-    const bool panel = i == 1 || i == 3 || i == 17 || i == 18 || i == 19 || i == 25;
-    const bool knob = i == 1 || i == 3 || i == 18 || i == 25 || i == 11 || i == 12 || i == 13 || i == 15;
+    const bool panel = i == 1 || i == 3 || i == 17 || i == 18 || i == 19 || i == 25 || i == 27;
+    const bool knob = i == 1 || i == 3 || i == 18 || i == 25 || i == 27 || i == 11 || i == 12 || i == 13 || i == 15;
     CHECK_EQ(p->caps.getPanelLock, panel);
     CHECK_EQ(p->caps.setPanelLock, panel);
     CHECK_EQ(p->caps.getRfSqlKnob, knob);

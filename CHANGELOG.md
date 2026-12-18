@@ -267,12 +267,12 @@
 - TS-480: auto notch (`ANOTCH`, Bank 2 `3`), the radio's beat canceller: off, BC1 or BC2 (`ANOTCH 1`,
   `ANOTCH 2`). Not yet tested on a radio
 - new `PANELLOCK` (`?`, `OFF`, `ON`, `TOGGLE`): locks the radio's keys and controls too, not only the
-  dial, on the IC-7300, IC-705, IC-7760, IC-7100 and TS-2000. On the keypad Bank 1 `3`: a double press
-  says it, a short press then hold switches it. Not yet tested on a radio
-- `KNOB`, what the radio's RF/SQL knob does, also works on the IC-7300, IC-7760 and IC-7100 (`AUTO`,
-  `SQL`, `RFSQL`) and on the FTDX10, FTDX101D/MP and FT-891 (`RFGAIN`, `SQL`). On the keypad Bank 2 `9`:
-  a double press says it, a short press then hold goes to the next choice. Not yet tested on these
-  radios. On the FT-817/818 and FT-857/897 it moved from Bank 2 `7` to `9` too
+  dial, on the IC-7300, IC-705, IC-7760, IC-7100, IC-7110 and TS-2000. On the keypad Bank 1 `3`: a
+  double press says it, a short press then hold switches it. Not yet tested on a radio
+- `KNOB`, what the radio's RF/SQL knob does, also works on the IC-7300, IC-7760, IC-7100 and IC-7110
+  (`AUTO`, `SQL`, `RFSQL`) and on the FTDX10, FTDX101D/MP and FT-891 (`RFGAIN`, `SQL`). On the keypad
+  Bank 2 `9`: a double press says it, a short press then hold goes to the next choice. Not yet tested
+  on these radios. On the FT-817/818 and FT-857/897 it moved from Bank 2 `7` to `9` too
 - `SIDETONE`, the CW sidetone volume, now also works on the IC-7300, IC-705, IC-7100, IC-7110,
   IC-7760 (0–100 %), FTDX10, FTDX101D/MP and FT-891 (0–100, their monitor level), TS-480 and TS-2000
   (0 off, 1–9) and KX2 (0–60, in CW only). On the keypad Bank 7 `3`: a short press says it, a long
