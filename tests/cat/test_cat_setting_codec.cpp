@@ -570,6 +570,31 @@ TEST(yaesu_kp_pitch) {
   CHECK_EQ(cmd, "KP75;");
 }
 
+// TS-480 menu 34: 00..12 = 400..1000 Hz; one or two digits read, the set as the radio answered.
+TEST(ts480_cw_pitch_menu) {
+  uint16_t hz = 0;
+  uint8_t digits = 0;
+  CHECK(ts480CwPitchDecode("00;", hz, digits) && hz == 400 && digits == 2);
+  CHECK(ts480CwPitchDecode("12;", hz, digits) && hz == 1000 && digits == 2);
+  CHECK(ts480CwPitchDecode("4;", hz, digits) && hz == 600 && digits == 1);
+  CHECK(ts480CwPitchDecode("4", hz, digits) && hz == 600 && digits == 1);
+  CHECK(!ts480CwPitchDecode("13;", hz, digits));
+  CHECK(!ts480CwPitchDecode("123;", hz, digits));
+  CHECK(!ts480CwPitchDecode(";", hz, digits));
+  char cmd[16];
+  CHECK(ts480CwPitchEncode(600, 2, cmd, sizeof(cmd)));
+  CHECK_EQ(cmd, "EX034000004;");
+  CHECK(ts480CwPitchEncode(600, 1, cmd, sizeof(cmd)));
+  CHECK_EQ(cmd, "EX03400004;");
+  // One digit does not hold 10..12: two are sent.
+  CHECK(ts480CwPitchEncode(1000, 1, cmd, sizeof(cmd)));
+  CHECK_EQ(cmd, "EX034000012;");
+  CHECK(!ts480CwPitchEncode(625, 2, cmd, sizeof(cmd)));
+  CHECK(!ts480CwPitchEncode(350, 2, cmd, sizeof(cmd)));
+  CHECK(!ts480CwPitchEncode(1050, 2, cmd, sizeof(cmd)));
+  CHECK(!ts480CwPitchEncode(600, 2, cmd, 12));  // no room for the ';' and the end
+}
+
 TEST(ascii_digits) {
   uint16_t v = 0;
   CHECK(asciiDigitsDecode("020;", 3, v) && v == 20);

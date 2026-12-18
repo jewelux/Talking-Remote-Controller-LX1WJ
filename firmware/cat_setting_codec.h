@@ -137,6 +137,16 @@ uint16_t civCwSpeedWpmToRaw(uint16_t wpm);
 // the nearest step, kept within the range.
 bool yaesuKpDecode(const char* digits, uint16_t& hzOut);
 bool yaesuKpEncode(uint16_t hz, char* out, size_t size);
+// TS-480 menu 34, the CW pitch (RX pitch and TX sidetone): EX0340000 then 00..12 = 400..1000 Hz in
+// 50 Hz steps (the PC command reference's menu table, Hamlib ts480.c). The reference says the menu
+// sends one digit, Hamlib two, and thirteen values need two: decode takes one or two digits after
+// "EX0340000" and says how many in digitsOut; encode writes digits of them, or two where one does
+// not hold the value. False off the 50 Hz steps or outside the range.
+inline constexpr uint16_t kTs480CwPitchMinHz = 400;
+inline constexpr uint16_t kTs480CwPitchMaxHz = 1000;
+inline constexpr uint16_t kTs480CwPitchStepHz = 50;
+bool ts480CwPitchDecode(const char* digits, uint16_t& hzOut, uint8_t& digitsOut);
+bool ts480CwPitchEncode(uint16_t hz, uint8_t digits, char* out, size_t size);
 // The value of a reply of exactly n digits after its letters (the ';' may be left out).
 bool asciiDigitsDecode(const char* digits, size_t n, uint16_t& valueOut);
 

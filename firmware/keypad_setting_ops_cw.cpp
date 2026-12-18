@@ -146,7 +146,7 @@ FeatureStatus cwLimits(ValueSpec& spec) {
     spec.stepFn = L == CwLevel::Delay ? stepFt8x7CwDelay : stepFt8x7Cw<ft8x7CwLevelOf(L)>;
     if (L == CwLevel::Delay && ft8x7CwDelayHasFull(currentFt8x7Model())) spec.min = 0;
   } else if (L == CwLevel::Pitch) {
-    spec.step = 10;
+    spec.step = cwPitchStepHz();
   } else if (L == CwLevel::Delay) {
     spec.stepFn = stepAsciiCwDelay;
   }

@@ -242,9 +242,10 @@
   "not available" before. Not yet tested on these radios
 - `CWSPEED`, `CWPITCH` and `CWDELAY` (`?`, a value, or `STEP <+-n>`) also work on the CAT radios
   where the sources agree: the speed on the FTDX10, FTDX101D/MP, FT-891 (4–60 WPM), TS-480 (10–60)
-  and KX2 (8–50); the pitch on the IC-7300, IC-705, IC-7760 (300–900 Hz) and these Yaesus
-  (300–1050 Hz); the delay on the FTDX10 and FT-891 (30–3000 ms) and TS-480 (0–1000 ms,
-  `CWDELAY FULL` or 0 for full break-in). Each set is read back. Not yet tested on these radios
+  and KX2 (8–50); the pitch on the IC-7300, IC-705, IC-7760 (300–900 Hz), these Yaesus
+  (300–1050 Hz) and the TS-480 (400–1000 Hz in 50 Hz steps); the delay on the FTDX10 and FT-891
+  (30–3000 ms) and TS-480 (0–1000 ms, `CWDELAY FULL` or 0 for full break-in). Each set is read
+  back. Not yet tested on these radios
 - new receive filter commands, each with `?`, a value and `STEP <+-n>`, each set read back.
   `WIDTH` sets the filter width in Hz of the current mode, to the radio's nearest width: on the
   IC-7300, IC-705 and IC-7760 the width of the current filter, on the FTDX10 and FTDX101D/MP the

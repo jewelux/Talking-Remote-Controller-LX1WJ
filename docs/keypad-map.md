@@ -350,7 +350,7 @@ keyer type, pitch, weight. Bottom row: paddle reverse, RF power, break-in delay.
 | `3` long | sidetone entry | sidetone entry | sidetone entry | sidetone entry (experimental) | sidetone entry (experimental) |
 | `4` short | not available | not available | not available | not available | keyer type: paddle (ELEKEY) or mic keys (MICKEY) |
 | `4` long | free | free | free | free | keyer type ELEKEY/MICKEY (experimental) |
-| `5` short | CW pitch (IC-706: not available) | CW pitch | CW pitch (FTDX101, FT-891) | CW pitch | CW pitch |
+| `5` short | CW pitch (IC-706: not available) | CW pitch | CW pitch (FTDX101, FT-891, TS-480) | CW pitch | CW pitch |
 | `5` long | CW pitch entry | CW pitch entry | CW pitch entry | CW pitch entry (experimental) | CW pitch entry (experimental) |
 | `6` short | not available | APF | APF (FTDX101, FT-891); Kenwood and Elecraft: not available | CW weight | CW weight |
 | `6` long | free | APF on/off | APF on/off (FTDX101, FT-891) | CW weight entry (experimental) | CW weight entry (experimental) |
@@ -362,7 +362,7 @@ keyer type, pitch, weight. Bottom row: paddle reverse, RF power, break-in delay.
 | `9` long | free | break-in delay entry | break-in delay entry | break-in delay entry (experimental) | break-in delay entry (experimental) |
 | `A` `B` `C` | focus | focus | focus | focus | focus |
 
-`B`/`C` step the keyer speed by 1 WPM and the pitch by 10 Hz (FT-8x7: its menu step), the
+`B`/`C` step the keyer speed by 1 WPM and the pitch by 10 Hz (TS-480: 50; FT-8x7: its menu step), the
 break-in delay by the radio's own step, the sidetone by 5 (TS-480, TS-2000: 1), the weight by 0.1
 and the QSK time by the radio's step. The sidetone level is the CW sidetone volume: Icom 0-100 %;
 on the FTDX10, FTDX101 and FT-891 it is their monitor level, 0-100, the same as Bank 4 `3` double;

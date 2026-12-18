@@ -477,6 +477,27 @@ bool yaesuKpEncode(uint16_t hz, char* out, size_t size) {
   return snprintf(out, size, "KP%02u;", step) == 5;
 }
 
+bool ts480CwPitchDecode(const char* digits, uint16_t& hzOut, uint8_t& digitsOut) {
+  int value = 0;
+  if (exactDigits(digits, 2, value)) digitsOut = 2;
+  else if (exactDigits(digits, 1, value)) digitsOut = 1;
+  else return false;
+  const uint16_t hz = (uint16_t)(kTs480CwPitchMinHz + value * kTs480CwPitchStepHz);
+  if (hz > kTs480CwPitchMaxHz) return false;
+  hzOut = hz;
+  return true;
+}
+
+bool ts480CwPitchEncode(uint16_t hz, uint8_t digits, char* out, size_t size) {
+  if (hz < kTs480CwPitchMinHz || hz > kTs480CwPitchMaxHz || (hz - kTs480CwPitchMinHz) % kTs480CwPitchStepHz) {
+    return false;
+  }
+  const unsigned value = (unsigned)((hz - kTs480CwPitchMinHz) / kTs480CwPitchStepHz);
+  const int width = digits == 1 && value <= 9 ? 1 : 2;
+  const int n = snprintf(out, size, "EX0340000%0*u;", width, value);
+  return n > 0 && (size_t)n < size;
+}
+
 bool asciiDigitsDecode(const char* digits, size_t n, uint16_t& valueOut) {
   int value = 0;
   if (!exactDigits(digits, n, value)) return false;

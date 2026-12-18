@@ -525,19 +525,57 @@ bool asciiSetCwSpeed(const RadioProfile& sp, uint16_t wpm) {
   return asciiSendAndVerify(sp, cmd, asciiQueryCwSpeed, wpm);
 }
 
-// KP, 00..75 = 300..1050 Hz (the Yaesu CAT manuals, Hamlib newcat).
-bool asciiQueryCwPitch(const RadioProfile& sp, uint16_t& hzOut, uint32_t timeoutMs) {
-  if (sp.protocol != PROTO_YAESU_FTDX_ASCII || !sp.caps.getCwPitch || !sp.settings.cwPitchKp) return false;
+// The TS-480's menu 34 and the digits it answers with, which a set sends back the same way.
+static constexpr char kTs480CwPitchMenu[] = "EX0340000";
+
+static bool ts480QueryCwPitch(uint16_t& hzOut, uint8_t& digitsOut, uint32_t timeoutMs) {
   AsciiReply line;
-  if (!transactAsciiCommand("KP;", line, "KP", timeoutMs)) return false;
-  return yaesuKpDecode(line.c_str() + 2, hzOut);
+  if (!transactAsciiCommand("EX0340000;", line, kTs480CwPitchMenu, timeoutMs)) return false;
+  return ts480CwPitchDecode(line.c_str() + strlen(kTs480CwPitchMenu), hzOut, digitsOut);
+}
+
+// The Yaesu KP, 00..75 = 300..1050 Hz (the Yaesu CAT manuals, Hamlib newcat); the TS-480's menu 34
+// (cat_setting_codec.h).
+bool asciiQueryCwPitch(const RadioProfile& sp, uint16_t& hzOut, uint32_t timeoutMs) {
+  if (!sp.caps.getCwPitch) return false;
+  switch (sp.settings.cwPitch) {
+    case CwPitchEncoding::YaesuKp: {
+      if (sp.protocol != PROTO_YAESU_FTDX_ASCII) return false;
+      AsciiReply line;
+      if (!transactAsciiCommand("KP;", line, "KP", timeoutMs)) return false;
+      return yaesuKpDecode(line.c_str() + 2, hzOut);
+    }
+    case CwPitchEncoding::Ts480Menu34: {
+      uint8_t digits = 0;
+      return sp.protocol == PROTO_KENWOOD_ASCII && ts480QueryCwPitch(hzOut, digits, timeoutMs);
+    }
+    case CwPitchEncoding::None: break;
+  }
+  return false;
 }
 
 bool asciiSetCwPitch(const RadioProfile& sp, uint16_t hz) {
-  if (sp.protocol != PROTO_YAESU_FTDX_ASCII || !sp.caps.setCwPitch || !sp.settings.cwPitchKp) return false;
-  char cmd[8];
-  if (hz < 300 || hz > 1050 || hz % 10 || !yaesuKpEncode(hz, cmd, sizeof(cmd))) return false;
-  return asciiSendAndVerify(sp, cmd, asciiQueryCwPitch, hz);
+  if (!sp.caps.setCwPitch) return false;
+  char cmd[16];
+  switch (sp.settings.cwPitch) {
+    case CwPitchEncoding::YaesuKp:
+      if (sp.protocol != PROTO_YAESU_FTDX_ASCII || hz < 300 || hz > 1050 || hz % 10 ||
+          !yaesuKpEncode(hz, cmd, sizeof(cmd))) {
+        return false;
+      }
+      return asciiSendAndVerify(sp, cmd, asciiQueryCwPitch, hz);
+    case CwPitchEncoding::Ts480Menu34: {
+      uint16_t now = 0;
+      uint8_t digits = 0;
+      if (sp.protocol != PROTO_KENWOOD_ASCII || !ts480QueryCwPitch(now, digits, kCatReplyTimeoutMs) ||
+          !ts480CwPitchEncode(hz, digits, cmd, sizeof(cmd))) {
+        return false;
+      }
+      return asciiSendAndVerify(sp, cmd, asciiQueryCwPitch, hz);
+    }
+    case CwPitchEncoding::None: break;
+  }
+  return false;
 }
 
 // SD: on the FTDX10 a step of the VD table, on the FT-891 and TS-480 ms (their manuals, Hamlib).

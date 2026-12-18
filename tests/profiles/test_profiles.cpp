@@ -421,7 +421,7 @@ TEST(cw_level_caps_and_ranges) {
   for (uint8_t s : all) {
     const RadioCapabilities& c = slot(s).caps;
     CHECK(c.getCwSpeed && c.setCwSpeed && c.getCwPitch && c.setCwPitch && c.getCwDelay && c.setCwDelay);
-    CHECK(slot(s).settings.cwPitchKp);
+    CHECK(slot(s).settings.cwPitch == CwPitchEncoding::YaesuKp);
     CHECK_EQ(slot(s).settings.cwSpeedMinWpm, 4);
     CHECK_EQ(slot(s).settings.cwSpeedMaxWpm, 60);
   }
@@ -432,7 +432,11 @@ TEST(cw_level_caps_and_ranges) {
     const RadioCapabilities& c = slot(s).caps;
     CHECK(c.getCwSpeed && c.getCwPitch && !c.getCwDelay && !c.setCwDelay);
   }
-  CHECK(slot(7).caps.getCwSpeed && slot(7).caps.getCwDelay && !slot(7).caps.getCwPitch);
+  CHECK(slot(7).caps.getCwSpeed && slot(7).caps.getCwDelay && slot(7).caps.getCwPitch && slot(7).caps.setCwPitch);
+  CHECK(slot(7).settings.cwPitch == CwPitchEncoding::Ts480Menu34);
+  // The TS-2000's pitch menu is in Hamlib only.
+  CHECK(!slot(19).caps.getCwPitch && !slot(19).caps.setCwPitch);
+  CHECK(slot(19).settings.cwPitch == CwPitchEncoding::None);
   CHECK_EQ(slot(7).settings.cwDelayMaxMs, 1000);
   CHECK_EQ(slot(7).settings.cwDelayStepMs, 50);
   CHECK(slot(6).caps.getCwSpeed && !slot(6).caps.getCwPitch && !slot(6).caps.getCwDelay);
@@ -452,7 +456,10 @@ TEST(every_cw_level_cap_has_an_encoding) {
     if (p.protocol == PROTO_CIV) CHECK(!p.caps.getCwDelay);
     if (!isAsciiProtocol(p.protocol)) continue;
     if (p.caps.getCwSpeed) CHECK(s.cwSpeedMaxWpm > s.cwSpeedMinWpm);
-    if (p.caps.getCwPitch) CHECK(s.cwPitchKp && p.protocol == PROTO_YAESU_FTDX_ASCII);
+    if (p.caps.getCwPitch) {
+      CHECK((s.cwPitch == CwPitchEncoding::YaesuKp && p.protocol == PROTO_YAESU_FTDX_ASCII) ||
+            (s.cwPitch == CwPitchEncoding::Ts480Menu34 && p.protocol == PROTO_KENWOOD_ASCII));
+    }
     if (p.caps.getCwDelay) {
       CHECK(s.cwDelay != VoxDelayEncoding::None);
       CHECK(s.cwDelayMaxMs > s.cwDelayMinMs);

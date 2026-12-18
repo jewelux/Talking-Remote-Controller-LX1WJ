@@ -170,11 +170,11 @@ repeater offset items sit where those manuals put them. The FTDX101 is set for i
 TS-480 cuts are as with menu 45 (the data filter) off, which HamTRC cannot read.
 
 Left out: the FT-891 width (which widths it takes depends on `NA`, and its two manual editions
-differ); the KX2 width and shift (its quantization is not documented, Hamlib has neither); the
-TS-480 IF shift (no unit in the reference, not in Hamlib); the Icom manual notch position `14 0D`
-(no Hz scale from Icom); the IC-7760 APF (`16 32` sets on and width at once); the IC-706 and G106
-(no such commands); contour level and width and APF width (menu settings). None of this is tested
-on a radio yet.
+differ); the KX2 width and shift (`BW` and `IS`: the steps the radio takes are not documented,
+Hamlib sets the width with `BW` and has no shift); the TS-480 IF shift (no unit in the reference,
+not in Hamlib); the Icom manual notch position `14 0D` (no Hz scale from Icom); the IC-7760 APF
+(`16 32` sets on and width at once); the IC-706 and G106 (no such commands); contour level and
+width and APF width (menu settings). None of this is tested on a radio yet.
 
 The Icom cuts are the receive audio high-pass and low-pass filter of each mode (Tone Control in the
 radio's menu), one menu item holding both: a set reads the other cut and sends it back as it was,
@@ -210,12 +210,15 @@ their manuals and Hamlib give it different full scales, so it is left out.
 | FTDX10 | on/off | on/off | 4–60 WPM | 300–1050 Hz | 30–3000 ms (SD step) | CAT manual, Hamlib |
 | FTDX101D/MP | on/off | on/off | 4–60 WPM | 300–1050 Hz | – | CAT manual, Hamlib, flrig |
 | FT-891 | on/off | on/off | 4–60 WPM | 300–1050 Hz | 30–3000 ms | CAT manual, Hamlib |
-| TS-480 | – | – | 10–60 WPM | – | 0–1000 ms, 50 ms steps, 0 full break-in | PC command reference, Hamlib |
+| TS-480 | – | – | 10–60 WPM | 400–1000 Hz, 50 Hz steps (menu 34) | 0–1000 ms, 50 ms steps, 0 full break-in | PC command reference, Hamlib |
 | TS-2000 | – | – | 10–60 WPM | – | 0–1000 ms, 50 ms steps | Hamlib |
 | KX2 | – | – | 8–50 WPM | – | – | programmer's reference, Hamlib |
 
-Left out where the sources disagree: the Icom delay, the FTDX101 delay (its manual sends ms, Hamlib
-steps), the TS-480 and KX2 pitch. The Icom pitch is set to its nearest 5 Hz step. The Icom speed
+Left out where the sources disagree or only one gives it: the Icom delay, the FTDX101 delay (its
+manual sends ms, Hamlib steps), the TS-2000 pitch (Hamlib's menu 31 alone), the KX2 pitch (`CW`,
+read only). The TS-480 pitch is menu 34; its reference says the menu answers one digit, Hamlib
+sends two, so HamTRC reads either and sends back as many as the radio answered with. The Icom
+pitch is set to its nearest 5 Hz step. The Icom speed
 is `14 0C`, 0–255 for 6–48 WPM, linear as Icom's manuals and flrig have it; the value sent for each
 speed lies in that speed's range in Hamlib's table too. These are not tested on a radio yet either.
 

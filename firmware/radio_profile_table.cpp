@@ -235,7 +235,8 @@ constexpr RadioCapabilities kTs480Caps = {
     .getVfo = true, .setVfo = true, .getSplit = true, .setSplit = true, .getRit = true, .setRit = true,
     .getAgc = true, .setAgc = true,
     .getAtt = true, .setAtt = true, .getPreamp = true, .setPreamp = true, .getRfGain = true, .setRfGain = true,
-    .getCwSpeed = true, .setCwSpeed = true, .getCwDelay = true, .setCwDelay = true,
+    .getCwSpeed = true, .setCwSpeed = true, .getCwPitch = true, .setCwPitch = true,
+    .getCwDelay = true, .setCwDelay = true,
     .getProc = true, .setProc = true, .getMicGain = true, .setMicGain = true,
     .getVox = true, .setVox = true, .getRxWidth = true, .setRxWidth = true, .getRxCut = true, .setRxCut = true,
 };
@@ -244,7 +245,8 @@ constexpr RadioCapabilities kTs480Caps = {
 // RA00/RA01 (TS-480 PC command reference; Hamlib agrees, and has 12 dB for both, which the
 // reference does not give). PC in watts, 5..100 on the TS-480SAT (25 in AM; the HX goes to 200,
 // which is not offered); Hamlib and flrig agree. KS 10..60 WPM, SD 0..1000 ms in 50 ms steps, 0
-// full break-in (the reference; Hamlib agrees). No pitch: the sources disagree on its scale. SL and
+// full break-in (the reference; Hamlib agrees). The CW pitch is menu 34, 400..1000 Hz in 50 Hz
+// steps (the reference's menu table, Hamlib ts480.c; cat_setting_codec.h for its digits). SL and
 // SH the slope tune cuts in SSB, FM and AM (the reference and Hamlib; Hamlib has RTTY too, the
 // reference not), as they are with menu 45 (the data filter) off. FW the width in CW and FSK (the
 // reference, Hamlib and flrig). No IS: the reference gives no
@@ -255,7 +257,8 @@ constexpr SettingEncodings kTs480Settings = {
     .voxGainMax = 9, .agc = AgcEncoding::KenwoodGt, .frontEnd = FrontEndEncoding::Kenwood,
     .preampLevels = 1, .attLevels = 1, .rfGain = RfGainEncoding::KenwoodRg, .rfPower = RfPowerEncoding::PcWatts,
     .rfPowerMinWatts = 5,
-    .cwSpeedMinWpm = 10, .cwSpeedMaxWpm = 60, .cwDelay = VoxDelayEncoding::Ms4, .cwDelayMinMs = 0,
+    .cwSpeedMinWpm = 10, .cwSpeedMaxWpm = 60, .cwPitch = CwPitchEncoding::Ts480Menu34,
+    .cwDelay = VoxDelayEncoding::Ms4, .cwDelayMinMs = 0,
     .cwDelayMaxMs = 1000, .cwDelayStepMs = 50, .rxFilter = RxFilterEncoding::KenwoodTs480,
     .kenwoodTone = KenwoodToneTable::Ts480,
 };
@@ -325,6 +328,9 @@ constexpr RadioCapabilities kTs2000Caps = [] {
   // LK2, Lock All; LOCK is LK1, its frequency lock (the command table).
   caps.getPanelLock = true;
   caps.setPanelLock = true;
+  // No pitch: Hamlib has menu 31, which no second source confirms.
+  caps.getCwPitch = false;
+  caps.setCwPitch = false;
   return caps;
 }();
 
@@ -336,6 +342,7 @@ constexpr SettingEncodings kTs2000Settings = [] {
   settings.rfGain = RfGainEncoding::KenwoodRg255;
   settings.rxFilter = RxFilterEncoding::KenwoodTs2000;
   settings.kenwoodTone = KenwoodToneTable::Ts2000;
+  settings.cwPitch = CwPitchEncoding::None;
   return settings;
 }();
 
@@ -482,7 +489,7 @@ constexpr SettingEncodings kFtdx10Settings = {
     .agc = AgcEncoding::YaesuGt0, .frontEnd = FrontEndEncoding::Yaesu, .preampLevels = 2,
     .attLevels = 3, .attDb = {6, 12, 18}, .rfGain = RfGainEncoding::YaesuRg0, .rfPower = RfPowerEncoding::PcWatts,
     .rfPowerMinWatts = 5,
-    .cwSpeedMinWpm = 4, .cwSpeedMaxWpm = 60, .cwPitchKp = true, .cwDelay = VoxDelayEncoding::YaesuSteps,
+    .cwSpeedMinWpm = 4, .cwSpeedMaxWpm = 60, .cwPitch = CwPitchEncoding::YaesuKp, .cwDelay = VoxDelayEncoding::YaesuSteps,
     .cwDelayMinMs = 30, .cwDelayMaxMs = 3000, .rxFilter = RxFilterEncoding::YaesuFtdx10,
 };
 
@@ -528,7 +535,7 @@ constexpr SettingEncodings kFt891Settings = {
     .agc = AgcEncoding::YaesuGt0, .frontEnd = FrontEndEncoding::Yaesu, .preampLevels = 1, .attLevels = 1,
     .rfGain = RfGainEncoding::YaesuRg0Ft891, .rfPower = RfPowerEncoding::PcWatts, .rfPowerMinWatts = 5,
     .cwSpeedMinWpm = 4, .cwSpeedMaxWpm = 60,
-    .cwPitchKp = true, .cwDelay = VoxDelayEncoding::Ms4, .cwDelayMinMs = 30, .cwDelayMaxMs = 3000,
+    .cwPitch = CwPitchEncoding::YaesuKp, .cwDelay = VoxDelayEncoding::Ms4, .cwDelayMinMs = 30, .cwDelayMaxMs = 3000,
     .cwDelayStepMs = 10, .rxFilter = RxFilterEncoding::YaesuFt891,
 };
 
