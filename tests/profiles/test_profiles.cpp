@@ -140,6 +140,25 @@ TEST(icom_caps_per_model) {
   }
 }
 
+// Only the radios whose manuals give the command.
+TEST(panel_lock_and_rf_sql_knob_per_radio) {
+  for (uint8_t i = 1; i <= 27; ++i) {
+    const RadioProfile* p = profileForSlot(i);
+    if (!p) continue;
+    // The USB profiles keep the caps of their radio: 23 as the IC-705 (17), 24 as the IC-7300 (1).
+    const bool panel = i == 1 || i == 3 || i == 17 || i == 18 || i == 19 || i == 23 || i == 24 || i == 25 || i == 27;
+    const bool knob = i == 1 || i == 3 || i == 18 || i == 24 || i == 25 || i == 27 || i == 11 || i == 12 || i == 13 || i == 15;
+    CHECK_EQ(p->caps.getPanelLock, panel);
+    CHECK_EQ(p->caps.setPanelLock, panel);
+    CHECK_EQ(p->caps.getRfSqlKnob, knob);
+    CHECK_EQ(p->caps.setRfSqlKnob, knob);
+  }
+  CHECK_EQ(slot(11).commands->rfSqlKnobMenu, "EX030104");
+  CHECK_EQ(slot(12).commands->rfSqlKnobMenu, "EX030107");
+  CHECK_EQ(slot(13).commands->rfSqlKnobMenu, "EX030107");
+  CHECK_EQ(slot(15).commands->rfSqlKnobMenu, "EX0505");
+}
+
 TEST(profile_for_slot_finds_used_slots_only) {
   CHECK_EQ(slot(1).name, "Icom IC-7300");
   CHECK_EQ(slot(11).name, "Yaesu FTDX-10");
@@ -531,13 +550,13 @@ TEST(cw_level_caps_and_ranges) {
   const uint8_t icom[] = {1, 3, 17, 18, 23, 25, 27};
   for (uint8_t s : icom) {
     const RadioCapabilities& c = slot(s).caps;
-    CHECK(c.getCwSpeed && c.setCwSpeed && c.getCwPitch && c.setCwPitch && !c.getCwDelay);
+    CHECK(c.getCwSpeed && c.setCwSpeed && c.getCwPitch && c.setCwPitch && c.getCwDelay && c.setCwDelay);
   }
   const uint8_t all[] = {11, 15};
   for (uint8_t s : all) {
     const RadioCapabilities& c = slot(s).caps;
     CHECK(c.getCwSpeed && c.setCwSpeed && c.getCwPitch && c.setCwPitch && c.getCwDelay && c.setCwDelay);
-    CHECK(slot(s).settings.cwPitchKp);
+    CHECK(slot(s).settings.cwPitch == CwPitchEncoding::YaesuKp);
     CHECK_EQ(slot(s).settings.cwSpeedMinWpm, 4);
     CHECK_EQ(slot(s).settings.cwSpeedMaxWpm, 60);
   }
@@ -548,7 +567,11 @@ TEST(cw_level_caps_and_ranges) {
     const RadioCapabilities& c = slot(s).caps;
     CHECK(c.getCwSpeed && c.getCwPitch && !c.getCwDelay && !c.setCwDelay);
   }
-  CHECK(slot(7).caps.getCwSpeed && slot(7).caps.getCwDelay && !slot(7).caps.getCwPitch);
+  CHECK(slot(7).caps.getCwSpeed && slot(7).caps.getCwDelay && slot(7).caps.getCwPitch && slot(7).caps.setCwPitch);
+  CHECK(slot(7).settings.cwPitch == CwPitchEncoding::Ts480Menu34);
+  // The TS-2000's pitch menu is in Hamlib only.
+  CHECK(!slot(19).caps.getCwPitch && !slot(19).caps.setCwPitch);
+  CHECK(slot(19).settings.cwPitch == CwPitchEncoding::None);
   CHECK_EQ(slot(7).settings.cwDelayMaxMs, 1000);
   CHECK_EQ(slot(7).settings.cwDelayStepMs, 50);
   CHECK(slot(6).caps.getCwSpeed && !slot(6).caps.getCwPitch && !slot(6).caps.getCwDelay);
@@ -560,15 +583,17 @@ TEST(cw_level_caps_and_ranges) {
   }
 }
 
-// An ASCII radio's CW caps come with their encodings, and CI-V has no delay.
+// An ASCII radio's CW caps come with their encodings.
 TEST(every_cw_level_cap_has_an_encoding) {
   for (size_t i = 0; i < profileCount(); ++i) {
     const RadioProfile& p = profileAt(i);
     const SettingEncodings& s = p.settings;
-    if (p.protocol == PROTO_CIV) CHECK(!p.caps.getCwDelay);
     if (!isAsciiProtocol(p.protocol)) continue;
     if (p.caps.getCwSpeed) CHECK(s.cwSpeedMaxWpm > s.cwSpeedMinWpm);
-    if (p.caps.getCwPitch) CHECK(s.cwPitchKp && p.protocol == PROTO_YAESU_FTDX_ASCII);
+    if (p.caps.getCwPitch) {
+      CHECK((s.cwPitch == CwPitchEncoding::YaesuKp && p.protocol == PROTO_YAESU_FTDX_ASCII) ||
+            (s.cwPitch == CwPitchEncoding::Ts480Menu34 && p.protocol == PROTO_KENWOOD_ASCII));
+    }
     if (p.caps.getCwDelay) {
       CHECK(s.cwDelay != VoxDelayEncoding::None);
       CHECK(s.cwDelayMaxMs > s.cwDelayMinMs);
@@ -910,6 +935,17 @@ TEST(newcat_notch_read) {
 }
 
 // The receive filter: each radio's caps and how it sends them (rx_filter_codec.h).
+// The APF of three widths is the IC-7760's alone; the Yaesus have the on/off APF.
+TEST(apf_width_only_on_the_ic7760) {
+  for (size_t i = 0; i < profileCount(); ++i) {
+    const RadioProfile& p = profileAt(i);
+    const bool ic7760 = p.slot == 18;
+    CHECK_EQ(p.caps.getApfWidth, ic7760);
+    CHECK_EQ(p.caps.setApfWidth, ic7760);
+    if (ic7760) CHECK(!p.caps.getApf);
+  }
+}
+
 TEST(rx_filter_caps_and_encodings) {
   struct Expect {
     uint8_t slot;
@@ -917,10 +953,12 @@ TEST(rx_filter_caps_and_encodings) {
     bool ifShift, width, narrow, notchFreq, contour, apf, cut;
   };
   const Expect expect[] = {
-      {1, RxFilterEncoding::Icom, false, true, false, false, false, false, false},
-      {3, RxFilterEncoding::Icom, false, true, false, false, false, false, false},
-      {17, RxFilterEncoding::Icom, false, true, false, false, false, false, false},
-      {18, RxFilterEncoding::Icom, false, true, false, false, false, false, false},
+      {1, RxFilterEncoding::Icom, false, true, false, false, false, false, true},
+      {3, RxFilterEncoding::Icom, false, true, false, false, false, false, true},
+      {17, RxFilterEncoding::Icom, false, true, false, false, false, false, true},
+      {18, RxFilterEncoding::Icom, false, true, false, false, false, false, true},
+      {25, RxFilterEncoding::Icom, false, true, false, false, false, false, true},
+      {27, RxFilterEncoding::Icom, false, true, false, false, false, false, true},
       {7, RxFilterEncoding::KenwoodTs480, false, true, false, false, false, false, true},
       {19, RxFilterEncoding::KenwoodTs2000, false, true, false, true, false, false, true},
       {11, RxFilterEncoding::YaesuFtdx10, true, true, true, true, true, true, true},

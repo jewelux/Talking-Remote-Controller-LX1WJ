@@ -101,6 +101,10 @@ New features and new radios come with a new firmware.
 - `FILWIDTH?`, `FILWIDTH <1..3>`, `FILWIDTH NEXT`, `FILWIDTH PREV`
 - `WIDTH?`, `WIDTH <Hz>`, `WIDTH STEP <+-n>`: the width of the current filter (`1A 03`), SSB and
   CW 50–3600 Hz, RTTY to 2700 Hz, AM 200–10000 Hz, to the nearest width; not in FM
+- `HPF?`, `HPF <100..2000>`, `HPF OFF`, `HPF STEP <+-n>` and `LPF?`, `LPF <500..2400>`, `LPF OFF`,
+  `LPF STEP <+-n>`: the receive audio low and high cut of the current mode (Tone Control, `1A 05`
+  0001 SSB, 0004 AM, 0007 FM, 0010 CW, 0011 RTTY), 100 Hz steps; the low cut stays below the high
+  cut. Console only: Bank 2 `4` and `6` are PBT
 
 ### Transmit
 
@@ -116,8 +120,8 @@ Each set is read back. The sets are not yet tested on a radio.
 
 The IC-705 and IC-7760 profiles answer these too. The VOX delay sits at a different menu
 address on each model: IC-7300 `1A 05 0191`, IC-705 `0359`, as each CI-V guide and Hamlib give
-them. The IC-7760 has no `VOXDELAY`: Hamlib reads `0182`, which its CI-V guide lists as the
-Internet access line, and the guide puts the VOX delay at `0365`.
+them, and IC-7760 `0365`, from its CI-V guide alone: Hamlib reads `0182`, which the guide lists as
+the Internet access line.
 
 ### VFO / Split / Bandstack
 
@@ -138,6 +142,7 @@ Internet access line, and the guide puts the VOX delay at `0365`.
 - `MONLEVEL?`, `MONLEVEL <0..100>`, `MONLEVEL STEP <+-n>`
 - `TRANSCEIVE?`, `TRANSCEIVE ON`, `TRANSCEIVE OFF`, `TRANSCEIVE TOGGLE`
 - `LOCK?`, `LOCK ON`, `LOCK OFF`
+- `PANELLOCK?`, `PANELLOCK ON`, `PANELLOCK OFF`, `PANELLOCK TOGGLE`
 
 ### Fine Tuning
 
@@ -172,6 +177,7 @@ The current keypad concept uses radio-specific banks with:
 | Status | `RXTX?` | Bank 1: `1` short |
 | Status | `TXFREQ?` | Bank 1: `2` short |
 | Status | `LOCK?`, `LOCK ON/OFF` | Bank 1: `3` short / `3` long |
+| Status | `PANELLOCK?`, `PANELLOCK TOGGLE` | Bank 1: `3` double click / `3` short then hold |
 | Status | `PO?` | Bank 1: `4` short |
 | Status | `SM?` | Bank 1: `7` short |
 | Status | `SWR?` | Bank 1: `8` short |
@@ -193,6 +199,7 @@ The current keypad concept uses radio-specific banks with:
 | Receive / DSP | `AGC?`, `AGC <speed>` | Bank 2: `7` short / `7` long |
 | Receive / DSP | `RFGAIN?`, `RFGAIN STEP 5/-5` | Bank 2: `7` double click; `7` short then hold for the entry; then `B` / `C` |
 | Receive / DSP | `PREAMP?`, `ATT?` | Bank 2: `8` and `9` short / long for the next level |
+| Receive / DSP | `KNOB?`, `KNOB AUTO/SQL/RFSQL`, `KNOB TOGGLE` | Bank 2: `9` double click / `9` short then hold for the next choice |
 
 ### Bank 3 - VFO / Split / Bandstack
 
@@ -251,12 +258,26 @@ After `3`, `B`/`C` walk the CTCSS tones and set each at once. The repeater offse
 | Tuner | `TUNER?`, `TUNER ON/OFF`, `TUNE` | Bank 7: `0` short / `0` long / `0` double click |
 | Keyer speed | `CWSPEED?`, `CWSPEED <6..48>` | Bank 7: `1` short / `1` long |
 | Break-in | `BK?`, `BK OFF / SEMI / FULL` | Bank 7: `2` short / `2` long (off, semi, full) |
+| Sidetone level | `SIDETONE?`, `SIDETONE <0..100>`, `SIDETONE STEP <+-n>` | Bank 7: `3` short / `3` long |
 | CW pitch | `CWPITCH?`, `CWPITCH <300..900>` | Bank 7: `5` short / `5` long |
+| Break-in delay | `CWDELAY?`, `CWDELAY <2.0..13.0>` (dots) | Bank 7: `9` short / `9` long |
 | RF power | `RFPOWER?`, `RFPOWER <W>` | Bank 7: `8` short / `8` long |
 
-`A`, `B` and `C` act on the last of keyer speed, break-in, pitch and RF power touched: `B`/`C` step
-the speed by 1 WPM, walk the break-in and step the pitch by 10 Hz. The sidetone, weight, key
-reverse and break-in delay say "not available".
+`A`, `B` and `C` act on the last of keyer speed, break-in, sidetone level, pitch, RF power and
+break-in delay touched: `B`/`C` step the speed by 1 WPM, walk the break-in, step the sidetone by
+5 %, the pitch by 10 Hz and the delay by 0.1 dot. The weight and key reverse say "not available".
+
+The IC-7760 also has the APF (audio peak filter) on Bank 7 `6`: a short press says it, a hold
+goes to the next of off, wide, mid and narrow; the console has `APF?`, `APF OFF`, `WIDE`, `MID`,
+`NARROW` and `APF TOGGLE` for the next. The widths are said as digits, as the notch: 1 narrow,
+2 mid, 3 wide. It is `16 32`, 00 off, 01 wide, 02 mid, 03 narrow, from its CI-V guide. Not yet
+tested on a radio.
+
+The break-in delay is `14 0F`, in dots from 2.0 to 13.0. It is said as the number alone, "4.5",
+and typed with `*` as the point, `4*5`. Not yet tested on a radio.
+
+The sidetone level is the Side Tone Level of the CW-KEY SET menu, `1A 05 0158` (0000..0255 for
+0..100 %, the CI-V table of the full manual). Not yet tested on a radio.
 
 ### Bank 8 - Transceive
 

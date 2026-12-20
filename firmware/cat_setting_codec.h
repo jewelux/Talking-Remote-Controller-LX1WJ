@@ -116,6 +116,8 @@ bool asciiRfPowerDecode(const char* digits, uint16_t& tenthsOut);
 // "PCnnn;" for watts (0..999), into out.
 bool asciiRfPowerEncode(uint16_t watts, char* out, size_t size);
 
+// IC-7760 16 32, the APF: 00 off, 01 wide, 02 mid, 03 narrow; the code is the ApfWidth's value.
+bool civApfWidthDecode(uint8_t raw, ApfWidth& out);
 // Icom 16 47: 00 off, 01 semi, 02 full break-in. Encode takes OFF, SEMI and FULL.
 bool civBreakInDecode(uint8_t raw, BreakInMode& out);
 bool civBreakInEncode(BreakInMode mode, uint8_t& rawOut);
@@ -133,10 +135,27 @@ inline constexpr uint16_t kCivCwSpeedMinWpm = 6;
 inline constexpr uint16_t kCivCwSpeedMaxWpm = 48;
 uint16_t civCwSpeedRawToWpm(uint16_t raw);
 uint16_t civCwSpeedWpmToRaw(uint16_t wpm);
+// Icom 14 0F, the break-in delay: 0..255 = 2.0..13.0 dots (every Icom CI-V guide), linear between
+// them as Icom's other 0..255 levels; Hamlib sends the raw value. In tenths of a dot, each of which
+// has a raw value of its own, so a tenth set reads back as itself. Encode keeps it within the range.
+inline constexpr uint16_t kCivBreakInDelayMinTenths = 20;
+inline constexpr uint16_t kCivBreakInDelayMaxTenths = 130;
+uint16_t civBreakInDelayRawToTenths(uint16_t raw);
+uint16_t civBreakInDelayTenthsToRaw(uint16_t tenths);
 // Yaesu KP: 00..75 = 300..1050 Hz in 10 Hz steps. Decode takes the two digits after "KP"; encode
 // the nearest step, kept within the range.
 bool yaesuKpDecode(const char* digits, uint16_t& hzOut);
 bool yaesuKpEncode(uint16_t hz, char* out, size_t size);
+// TS-480 menu 34, the CW pitch (RX pitch and TX sidetone): EX0340000 then 00..12 = 400..1000 Hz in
+// 50 Hz steps (the PC command reference's menu table, Hamlib ts480.c). The reference says the menu
+// sends one digit, Hamlib two, and thirteen values need two: decode takes one or two digits after
+// "EX0340000" and says how many in digitsOut; encode writes digits of them, or two where one does
+// not hold the value. False off the 50 Hz steps or outside the range.
+inline constexpr uint16_t kTs480CwPitchMinHz = 400;
+inline constexpr uint16_t kTs480CwPitchMaxHz = 1000;
+inline constexpr uint16_t kTs480CwPitchStepHz = 50;
+bool ts480CwPitchDecode(const char* digits, uint16_t& hzOut, uint8_t& digitsOut);
+bool ts480CwPitchEncode(uint16_t hz, uint8_t digits, char* out, size_t size);
 // The value of a reply of exactly n digits after its letters (the ';' may be left out).
 bool asciiDigitsDecode(const char* digits, size_t n, uint16_t& valueOut);
 
@@ -164,6 +183,12 @@ bool civToneDecode(const uint8_t* bcd, uint16_t& tenthsOut);
 // on the FTDX101; the Kenwoods answer two digits for two locks). False on anything but digits (the
 // ';' may be left out).
 bool asciiLockDecode(const char* digits, const char* offDigits, bool& onOut);
+
+// What the RF/SQL knob can do, by the radio's own code: Icom 1A 05 00 Auto, 01 SQL, 02 RF+SQL; Yaesu
+// EX RF/SQL VR 0 RF, 1 SQL. rfSqlKnobAt and rfSqlKnobCode are false for what the radio does not have.
+uint8_t rfSqlKnobCount(bool icom);
+bool rfSqlKnobAt(bool icom, uint8_t code, RfSqlKnob& out);
+bool rfSqlKnobCode(bool icom, RfSqlKnob knob, uint8_t& codeOut);
 
 // Kenwood TN and CN: the tone number of tenths in table (radio_setting_types.h), and back. TN's
 // 1750 Hz burst (TS-2000 39, TS-480 42) is not a CTCSS tone and is left out. False for a tone the

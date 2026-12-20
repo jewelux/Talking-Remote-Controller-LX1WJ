@@ -34,6 +34,8 @@ The TS-2000 speaks the TS-480's commands. The profile is the TS-480 entry with t
 | Auto notch | the beat canceller, `BC`: off, BC1, BC2 | `NT`, on/off |
 | Manual notch | – | the manual beat cancel: `BC2`, frequency `BP` 000–063 |
 | Auto beat cancel (`BEATCANCEL`, console only) | – (its auto notch, above) | `BC1` |
+| Lock (`LOCK`, Bank 1 `3`) | `LK11`: frequency and tuning control lock | `LK11`: the frequency lock, and the lock of an RC-2000 |
+| Panel lock (`PANELLOCK`, Bank 1 `3` double press) | – | `LK21`: Lock All, every key and control |
 | High cut `SH` (SSB, FM) | 1000–5000 Hz, 14 steps | 1400–5000 Hz, 12 steps |
 | Low cut `SL`, AM cuts | | as the TS-480 |
 | Width `FW` in CW and FSK (`WIDTH`, Bank 2 `5`) | CW 50, 80, 100, 150, 200, 300, 400, 500, 600, 1000, 2000 Hz; FSK 250, 500, 1000, 1500 Hz | as the TS-480 |
@@ -68,7 +70,7 @@ Also as the TS-480: frequency (`FA`), mode (`MD`, 1 LSB … 9 FSK-R, no DIGI), R
   split on or off.
 - RIT on/off and its offset (`RT`, `RC`, `RU`, `RD`). `RC` clears the offset only with RIT or XIT on,
   so HamTRC switches RIT on for a moment to set it while RIT is off.
-- Antenna tuner on/off and tune (`AC`), lock (`LK`, both locks), TX monitor and its level (`ML`,
+- Antenna tuner on/off and tune (`AC`), TX monitor and its level (`ML`,
   0 off, 1–9), NR level (`RL` 0–9, with NR1 0 is automatic) and NB level (`NL` 1–10).
 - RX or TX, split and RIT are read from the status answer (`IF`).
 
@@ -107,7 +109,7 @@ Also as the TS-480: frequency (`FA`), mode (`MD`, 1 LSB … 9 FSK-R, no DIGI), R
 15. Split on and off with VFO A and with VFO B selected; TX frequency; the same on a memory channel
     (expected: error).
 16. RIT on/off, offset up and down, entry, clear; also with RIT off: is RIT still off afterwards?
-17. Tuner on/off and tune (HF, 6 m); lock on/off, and does it lock both the dial and the keys?
+17. Tuner on/off and tune (HF, 6 m); lock on/off: the dial and the keys that change the frequency.
 18. TX monitor on/off and level; NR level with NR off, NR1 and NR2; NB level.
 19. AGC off, fast, mid and slow; compare with the radio's own setting. In FM it should say error.
 20. Auto notch on/off in SSB.
@@ -119,3 +121,5 @@ Also as the TS-480: frequency (`FA`), mode (`MD`, 1 LSB … 9 FSK-R, no DIGI), R
 24. Filter width in CW and FSK: step it with `B` and `C` from the narrowest to the widest, by ear and
     against the radio's own filter setting. With the Packet filter (menu 50A) on the radio takes no
     width (expected: error). In SSB: "not available".
+25. Panel lock on: are all keys and controls locked? Does HamTRC still work, and does off unlock
+    everything? Do it also with the frequency lock on before.

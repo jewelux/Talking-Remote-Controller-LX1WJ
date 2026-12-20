@@ -58,6 +58,11 @@ const char* rxFilterSwitchName(RxFilterSwitch sw);
 // "NAR ON"; "narrow on", "contour on", "a p f on".
 String rxFilterSwitchText(RxFilterSwitch sw, bool on);
 void speakRxFilterSwitch(RxFilterSwitch sw, bool on);
+// "OFF", "WIDE", "MID", "NARROW": the console word; "APF MID"; said as "a p f 2" (1 narrow, 2 mid,
+// 3 wide, as the Icom notch).
+const char* apfWidthName(ApfWidth width);
+String apfWidthText(ApfWidth width);
+void speakApfWidth(ApfWidth width);
 
 // "ANOTCH ON", "ANOTCH OFF"; "ANOTCH 1", "ANOTCH 2" on the TS-480; "auto notch on", "auto notch 1".
 String autoNotchText(const AutoNotchState& state);
@@ -66,6 +71,16 @@ void speakAutoNotch(const AutoNotchState& state);
 // "BEATCANCEL ON"; "b c on", the letters on the TS-2000's key.
 String autoBeatCancelText(bool on);
 void speakAutoBeatCancel(bool on);
+
+// "PANELLOCK ON"; "front lock on".
+String panelLockText(bool on);
+void speakPanelLock(bool on);
+
+// "KNOB RFGAIN", "KNOB SQL", "KNOB AUTO", "KNOB RFSQL"; "r f gain", "squelch", "r f squelch auto",
+// "r f squelch both".
+const char* rfSqlKnobName(RfSqlKnob knob);
+String rfSqlKnobText(RfSqlKnob knob);
+void speakRfSqlKnob(RfSqlKnob knob);
 
 // "ATT OFF", "ATT ON", or with its dB: "ATT 12 DB"; "attenuator 12".
 String attText(const AttState& state);
@@ -148,8 +163,8 @@ const char* ft8x7AgcName(YaesuAgc agc);
 const char* ft8x7MicEqName(YaesuFt857MicEq eq);
 // "USB", "LSB", "AUTO": menu 23 as the radio shows it, and the console word.
 const char* ft857CwBfoName(Ft857CwBfo bfo);
-// 30 -> "3.0": the CW dash/dot ratio from tenths.
-String cwWeightText(uint16_t tenths);
+// 885 -> "88.5": a value in tenths (a CTCSS tone, the CW weight, the Icom break-in delay).
+String tenthsText(uint16_t tenths);
 // "HIGH", "L3", "L2", "L1": the console word.
 const char* ft817PowerLevelName(Ft817PowerLevel level);
 // The level alone: "l two", "high".

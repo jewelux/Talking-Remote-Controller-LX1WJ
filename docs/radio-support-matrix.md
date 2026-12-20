@@ -9,7 +9,7 @@ It is meant as a short engineering overview, not as a promise list.
 | ICOM IC-7300 RS-232 | RS-232 | implemented | implemented | implemented | implemented | implemented | implemented | not recently verified | Intended to mirror the CI-V path. |
 | ICOM IC-705 | CI-V | implemented | implemented | implemented | implemented | implemented | implemented | not tested | Everything the IC-7300 has, checked against the IC-705 CI-V reference guide; the tuner command drives an AH-705. |
 | ICOM IC-705 USB | CI-V over USB | implemented | implemented | implemented | implemented | implemented | implemented | not tested | Experimental. As the IC-705 on the CI-V jack, through the IC-705's own USB port (USB host on the native USB socket, DTR and RTS off). See `docs/radios/icom-ic-705-usb.md`. |
-| ICOM IC-7760 | CI-V | implemented | implemented | implemented | implemented | implemented | implemented | not tested | As the IC-7300 (its CI-V reference guide) but no transceive and no VOX delay; main and sub through command 29. |
+| ICOM IC-7760 | CI-V | implemented | implemented | implemented | implemented | implemented | implemented | not tested | As the IC-7300 (its CI-V reference guide) but no transceive; main and sub through command 29. |
 | ICOM IC-7100 | CI-V | implemented | implemented | implemented | implemented | implemented | implemented | not tested | Slot 25. As the IC-7300 (CI-V table of its Advanced Instructions), but no RIT, no VFO reads (no `25`/`26`), no `TXFREQ`, no band stack yet; ATT 12 dB. See `docs/radios/icom-ic-7100.md`. |
 | ICOM IC-7110 | CI-V | implemented | implemented | implemented | implemented | implemented | implemented | not tested | Slot 27. As the IC-705 (IC-7110 CI-V Reference Guide, Dec. 2026), no band stack yet; ATT 20 dB on HF/50/70 MHz. See `docs/radios/icom-ic-7110.md`. |
 | ICOM IC-706 CI-V | CI-V | implemented | implemented | n/a | implemented | n/a | implemented | not recently verified | Frequency, mode and S-meter, on the scale Hamlib has for the IC-706MkIIG (S9 = 133, S9+60 dB = 204). No IC-706 variant has the PO or SWR meter command. |
@@ -45,7 +45,7 @@ them in its EEPROM: see the FT-8x7 pages.
 | IC-7100 | fast, mid, slow | off, 1, 2 | 12 dB | `14 02` 0–255 | 0–100 W | COMP, 0–100 | 0–100 | 0–100 | 0–2000 ms | CI-V table (Advanced Instructions), Hamlib |
 | IC-7110 | fast, mid, slow | off, 1, 2 | 20 dB | `14 02` 0–255 | 0–100 W (100 W assumed) | COMP, 0–100 | 0–100 | 0–100 | 0–2000 ms | CI-V Reference Guide (Dec. 2026) |
 | X6100 | off, fast, mid, slow | on | – | – | 0–10 W | COMP, 0–100 | 0–100 | 0–100 | – | Radioddity CI-V table, Hamlib |
-| IC-7760 | fast, mid, slow | off, 1, 2 | 6, 12, 18 dB | `14 02` 0–255 | 0–200 W | COMP, 0–100 | 0–100 | 0–100 | – | CI-V guide, Hamlib |
+| IC-7760 | fast, mid, slow | off, 1, 2 | 6, 12, 18 dB | `14 02` 0–255 | 0–200 W | COMP, 0–100 | 0–100 | 0–100 | 0–2000 ms (`1A 05 0365`) | CI-V guide, Hamlib; delay CI-V guide |
 | FTDX10 | off, fast, mid, slow, auto | IPO, AMP1, AMP2 | 6, 12, 18 dB | `RG0` 0–255 | 5–100 W | `PR0`, `PL` 0–100 | 0–100 | 0–100 | 30–3000 ms (VD step) | CAT manual, Hamlib |
 | FTDX101D/MP | off, fast, mid, slow, auto | IPO, AMP1, AMP2 | 6, 12, 18 dB | `RG0` 0–255 | D: 5–100 W, MP: – | – | 0–100 | 0–100 | 30–3000 ms (VD step) | CAT manual, Hamlib, flrig |
 | FT-891 | off, fast, mid, slow, auto | IPO, AMP | on | `RG0` 0–30 | 5–100 W | `PR0`, `PL` 0–100 | 0–100 | 0–100 | 30–3000 ms | CAT manual, Hamlib, flrig |
@@ -89,7 +89,8 @@ On the TS-480 and TS-2000 (the PC command reference, the PC control command tabl
   `TXFREQ?` answer an error. `FREQ` reads and sets VFO A, also while VFO B is selected
 - `RIT`: `RT`, `RC`, `RU`, `RD`, offset ±9999 Hz. Setting the offset with RIT off switches RIT on
   for a moment, as the radio clears the offset only with RIT or XIT on
-- `TUNER`, `TUNE`: `AC`; `LOCK`: `LK`, both of the radio's locks
+- `TUNER`, `TUNE`: `AC`; `LOCK`: `LK11`, on the TS-480 both of its locks, on the TS-2000 its frequency
+  lock. `PANELLOCK` (below) is the TS-2000's Lock All
 - `MONITOR`, `MONLEVEL`: `ML`, 0 off, 1–9. `MONITOR ON` takes the level it had when HamTRC switched
   it off, otherwise 1
 - `RXTX?`, `SPLIT?` and RIT are read from the status answer `IF`
@@ -108,19 +109,62 @@ switches the other off. `NOTCH OFF | ON` on the FTDX10,
 FTDX101D/MP and FT-891 sends `BP00000;` and `BP00001;` (three digits, as the CAT manuals, Hamlib
 and flrig have it) and is read back.
 
+### Panel lock and RF/SQL knob
+
+`PANELLOCK? | OFF | ON | TOGGLE` locks the radio's keys and controls too. `KNOB?`, `KNOB TOGGLE` and
+the choices below set what its RF/SQL knob does. Each set is read back. Keys: Bank 1 `3` and Bank 2
+`9`, double press and short then hold. Not yet tested on a radio.
+
+| Radio | `PANELLOCK` | `KNOB` | Sources |
+|---|---|---|---|
+| IC-7300 | `16 50` with the Lock Function `1A 05 0045` on PANEL | `1A 05 0025`: `AUTO`, `SQL`, `RFSQL` | full manual, CI-V table |
+| IC-705 | the same, `1A 05 0063` | not in its guide | CI-V guide |
+| IC-7100 | the same, `1A 05 0025` | `1A 05 0007`, as the IC-7300 | manual, CI-V table |
+| IC-7760 | the same, `1A 05 0077` | `1A 05 0030`, as the IC-7300 | reference manual |
+| IC-7110 | the same, `1A 05 0064` | `1A 05 0036`, as the IC-7300 | CI-V guide |
+| FTDX10 | – (`LK` is the dial) | `EX030104`: `RFGAIN`, `SQL` | CAT manual |
+| FTDX101D/MP | – (`LK` is the dials) | `EX030107`, as the FTDX10 | CAT manuals |
+| FT-891 | – (`LK` is the dial) | `EX0505`, as the FTDX10 | CAT manual |
+| TS-2000 | `LK21`, Lock All | – | PC control command table |
+
+These menu addresses are only in the makers' manuals, not in Hamlib or flrig. `PANELLOCK OFF` on an
+Icom puts the Lock Function back to MAIN DIAL; a lock of the dial alone stays on, as on the TS-2000.
+The FT-817/818 and FT-857/897 have `KNOB` in their EEPROM (`docs/radios/yaesu-ft8x7-status.md`).
+
+### CW sidetone level
+
+`SIDETONE? | SIDETONE <n> | SIDETONE STEP <+-n>`, the CW sidetone volume; each set is read back. Key:
+Bank 7 `3`, short says it, long opens the entry. Not yet tested on these radios.
+
+| Radio | Command | Values | Sources |
+|---|---|---|---|
+| IC-7300 | `1A 05 0158` | 0–100 % (0000–0255) | full manual, CI-V table ("CW side tone gain") |
+| IC-705 | `1A 05 0249` | as the IC-7300 | CI-V guide |
+| IC-7100 | `1A 05 0132` | as the IC-7300 | full manual, CI-V table |
+| IC-7110 | `1A 05 0291` | as the IC-7300 | CI-V guide |
+| IC-7760 | `1A 05 0286` | as the IC-7300 | CI-V guide |
+| FTDX10, FTDX101D/MP, FT-891 | `ML1`, the monitor level (`MONLEVEL`) | 0–100 | CAT manuals; the operating manuals set the CW sidetone with the monitor level |
+| TS-480, TS-2000 | `EX0130000`, menu 13 TX sidetone volume | 0 off, 1–9 | TS-480 PC command reference; Hamlib ts2000.c |
+| KX2 | `ML` | 0–60, in CW and CW-R only | K3S/K3/KX3/KX2 programmer's reference |
+
+The KX2 keeps `ML` for each mode, so in another mode `SIDETONE` says "not available" and leaves its
+voice monitor alone. The IC-706, G106 and FT-847 have no sidetone level over CAT; the FT-817/818 and
+FT-857/897 have it in their EEPROM (`docs/radios/yaesu-ft8x7-status.md`). The IC-7300 MK2, not a
+profile yet, keeps it at `1A 05 0218`.
+
 ### Receive filter
 
 Console commands; most are on Bank 2 and Bank 7 `6` too (see `docs/keypad-map.md`), but not
-the IF shift, the slopes and the Icom width. Each takes `?`, a value, and `STEP <+-n>`; a value goes to the
+the IF shift, the slopes and the Icom width and cuts. Each takes `?`, a value, and `STEP <+-n>`; a value goes to the
 radio's nearest step, and each set is read back. The width and the cuts depend on the mode: they
 are read and set for the current mode, and say "not available" in a mode without them. `STEP`
-moves a low cut up from `OFF` to its lowest value and a Yaesu high cut down from `OFF` to its
+moves a low cut up from `OFF` to its lowest value and a Yaesu or Icom high cut down from `OFF` to its
 highest; back to `OFF` only by setting it. `WIDTH NORMAL` has no place among the widths, so
 `WIDTH STEP` needs a width set first. The slopes take only 6 or 18.
 
 | Radio | `WIDTH` | `NAR` | `IFSHIFT` | `NOTCHFREQ` | `CONTOUR`, `CONTOURFREQ` | `APF`, `APFFREQ` | `HPF`, `LPF`, slopes | Sources |
 |---|---|---|---|---|---|---|---|---|
-| IC-7300, IC-705, IC-7760, IC-7100, IC-7110 | `1A 03`: SSB, CW 50–3600 Hz, RTTY to 2700, AM 200–10000; not FM | – | – | – | – | – | – | CI-V guides, Hamlib |
+| IC-7300, IC-705, IC-7760, IC-7100, IC-7110 | `1A 03`: SSB, CW 50–3600 Hz, RTTY to 2700, AM 200–10000; not FM | – | – | – | – | IC-7760 `16 32`: `APF OFF`, `WIDE`, `MID`, `NARROW`; no `APFFREQ` | `1A 05` RX HPF/LPF of the mode: 100–2000 and 500–2400 Hz, 100 Hz steps, `OFF`; IC-7100 SSB, AM and FM only | CI-V guides, Hamlib; cuts CI-V guides and manuals |
 | FTDX10 | `SH0`: SSB 300–4000 Hz, CW, RTTY, DATA 50–3000, `NORMAL`; not AM, FM | `NA0` | `IS0` ±1200 Hz, 20 Hz steps | `BP01` 10–3200 Hz | `CO00`, `CO01` 10–3200 Hz | `CO02`, `CO03` ±250 Hz | EX menu of the mode: 100–1000 and 700–4000 Hz, `OFF`, 6 or 18 dB/oct | CAT manual, Hamlib, flrig; cuts CAT manual |
 | FTDX101D/MP | as FTDX10, SSB 300–3200 Hz | `NA0` | as FTDX10 | as FTDX10 | as FTDX10 | as FTDX10 | as FTDX10, its own menu numbers | CAT manuals, Hamlib, flrig; cuts CAT manuals |
 | FT-891 | – | `NA0` | `IS0`, on digit | `BP01` | as FTDX10 | as FTDX10 | its EX menus, no FM | CAT manual, Hamlib, flrig; cuts CAT manual |
@@ -135,11 +179,20 @@ repeater offset items sit where those manuals put them. The FTDX101 is set for i
 TS-480 cuts are as with menu 45 (the data filter) off, which HamTRC cannot read.
 
 Left out: the FT-891 width (which widths it takes depends on `NA`, and its two manual editions
-differ); the KX2 width and shift (its quantization is not documented, Hamlib has neither); the
-TS-480 IF shift (no unit in the reference, not in Hamlib); the Icom manual notch position `14 0D`
-(no Hz scale from Icom); the IC-7760 APF (`16 32` sets on and width at once); the Icom RX
-low and high cut (`1A 05`, byte layout not confirmed); the IC-706 and G106 (no such commands);
-contour level and width and APF width (menu settings). None of this is tested on a radio yet.
+differ); the KX2 width and shift (`BW` and `IS`: the steps the radio takes are not documented,
+Hamlib sets the width with `BW` and has no shift); the TS-480 IF shift (no unit in the reference,
+not in Hamlib); the Icom manual notch position `14 0D` (no Hz scale from Icom); the IC-706 and
+G106 (no such commands); contour level and width and the Yaesu APF width (menu settings). None of
+this is tested on a radio yet.
+
+The IC-7760 APF is one setting, off or on with its width (its CI-V guide): `APF TOGGLE` goes to
+the next of off, wide, mid and narrow, and so does Bank 7 `6` held.
+
+The Icom cuts are the receive audio high-pass and low-pass filter of each mode (Tone Control in the
+radio's menu), one menu item holding both: a set reads the other cut and sends it back as it was,
+and a low cut at or above the high cut says "error". On the IC-7300, setting them puts the RX Bass
+and Treble of that mode to 0, as its manual says. The IC-7100's command table gives its CW and
+RTTY items the data of a tone level, so HamTRC leaves those two out there.
 
 `TONE`, `TONEDIR` and `CTCSS` read and set the tone squelch over CAT, CTCSS only, on the
 TS-2000 also DCS: both ways (Icom TSQL, `16 43`; Yaesu `CT0` 1) or encode only (Icom TONE, `16 42`; Yaesu `CT0` 2), and the tone
@@ -165,16 +218,21 @@ their manuals and Hamlib give it different full scales, so it is left out.
 
 | Radio | `BK` | `KYR` | `CWSPEED` | `CWPITCH` | `CWDELAY` | Sources |
 |---|---|---|---|---|---|---|
-| IC-7300, IC-705, IC-7760, IC-7100, IC-7110 | off, semi, full | – | 6–48 WPM | 300–900 Hz | – | CI-V guide, Hamlib |
+| IC-7300, IC-705, IC-7760, IC-7100, IC-7110 | off, semi, full | – | 6–48 WPM | 300–900 Hz | 2.0–13.0 dots | CI-V guide, Hamlib |
 | FTDX10 | on/off | on/off | 4–60 WPM | 300–1050 Hz | 30–3000 ms (SD step) | CAT manual, Hamlib |
 | FTDX101D/MP | on/off | on/off | 4–60 WPM | 300–1050 Hz | – | CAT manual, Hamlib, flrig |
 | FT-891 | on/off | on/off | 4–60 WPM | 300–1050 Hz | 30–3000 ms | CAT manual, Hamlib |
-| TS-480 | – | – | 10–60 WPM | – | 0–1000 ms, 50 ms steps, 0 full break-in | PC command reference, Hamlib |
+| TS-480 | – | – | 10–60 WPM | 400–1000 Hz, 50 Hz steps (menu 34) | 0–1000 ms, 50 ms steps, 0 full break-in | PC command reference, Hamlib |
 | TS-2000 | – | – | 10–60 WPM | – | 0–1000 ms, 50 ms steps | Hamlib |
 | KX2 | – | – | 8–50 WPM | – | – | programmer's reference, Hamlib |
 
-Left out where the sources disagree: the Icom delay, the FTDX101 delay (its manual sends ms, Hamlib
-steps), the TS-480 and KX2 pitch. The Icom pitch is set to its nearest 5 Hz step. The Icom speed
+Left out where the sources disagree or only one gives it: the FTDX101 delay (its manual sends ms,
+Hamlib steps), the TS-2000 pitch (Hamlib's menu 31 alone), the KX2 pitch (`CW`,
+read only). The TS-480 pitch is menu 34; its reference says the menu answers one digit, Hamlib
+sends two, so HamTRC reads either and sends back as many as the radio answered with. The Icom
+pitch is set to its nearest 5 Hz step. The Icom delay is `14 0F`, 0–255 for 2.0–13.0 dots in
+every guide (Hamlib sends the raw value), taken as linear between them, in tenths of a dot; it is
+said as the number alone, with no unit. The Icom speed
 is `14 0C`, 0–255 for 6–48 WPM, linear as Icom's manuals and flrig have it; the value sent for each
 speed lies in that speed's range in Hamlib's table too. These are not tested on a radio yet either.
 

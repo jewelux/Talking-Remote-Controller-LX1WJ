@@ -414,13 +414,17 @@ static bool replyFeature(FeatureStatus status, const char* label, const T& value
 }
 
 // "<name> -> invalid (use min..max)".
-static void printInvalidRange(const String& name, unsigned min, unsigned max) {
+static void printInvalidRange(const String& name, const String& min, const String& max) {
   Serial.print(name);
   Serial.print(" -> invalid (use ");
   Serial.print(min);
   Serial.print("..");
   Serial.print(max);
   Serial.println(")");
+}
+
+static void printInvalidRange(const String& name, unsigned min, unsigned max) {
+  printInvalidRange(name, String(min), String(max));
 }
 
 static void printNrState(const NrState& state) {
@@ -1001,6 +1005,12 @@ static void printFrontEndHelp() {
   if (caps.getAutoBeatCancel) {
     helpLine("BEATCANCEL? | BEATCANCEL OFF | ON | TOGGLE  (auto beat cancel; on switches the manual NOTCH off)");
   }
+  if (caps.getPanelLock) helpLine("PANELLOCK? | PANELLOCK OFF | ON | TOGGLE  (the keys and controls too, not only the dial)");
+  if (rfSqlKnobHas(RfSqlKnob::Auto)) {
+    helpLine("KNOB? | KNOB AUTO | SQL | RFSQL | TOGGLE  (RF/SQL knob: by mode, squelch, RF gain and squelch)");
+  } else if (rfSqlKnobHas(RfSqlKnob::RfGain)) {
+    helpLine("KNOB? | KNOB RFGAIN | SQL | TOGGLE  (RF/SQL knob: RF gain or squelch)");
+  }
   const uint8_t levels = preampLevels();
   if (levels) {
     const bool set = currentProfile().caps.setPreamp;
@@ -1074,12 +1084,26 @@ static void printCwLevelHelp() {
     char line[96];
     uint16_t min = 0;
     uint16_t max = 0;
-    if (cwLevelRange(l.level, min, max)) {
+    if (l.level == CwLevel::Delay && cwDelayInDots() && cwLevelRange(l.level, min, max)) {
+      snprintf(line, sizeof(line), "%s? | %s <%s..%s> | %s STEP <+-n>  (dots, STEP in tenths)", name, name,
+               tenthsText(min).c_str(), tenthsText(max).c_str(), name);
+    } else if (cwLevelRange(l.level, min, max)) {
       snprintf(line, sizeof(line), "%s? | %s <%u..%u> | %s STEP <+-n>  (%s%s)", name, name, (unsigned)min,
                (unsigned)max, name, l.unit, l.level == CwLevel::Delay && min == 0 ? ", 0 or FULL is full break-in" : "");
     } else {
       snprintf(line, sizeof(line), "%s?", name);
     }
+    helpLine(line);
+  }
+  uint16_t min = 0;
+  uint16_t max = 0;
+  if (civSidetoneSupported()) {
+    helpLine("SIDETONE? | SIDETONE <0..100> | SIDETONE STEP <+-n>  (CW sidetone level, %)");
+  } else if (steppedLevelRange(RxLevel::Sidetone, min, max)) {
+    char line[112];
+    snprintf(line, sizeof(line), "SIDETONE? | SIDETONE <%u..%u> | SIDETONE STEP <+-n>  (CW sidetone level%s)",
+             (unsigned)min, (unsigned)max,
+             currentProtocolType() == PROTO_ELECRAFT_ASCII ? ", in CW only" : max == 9 ? ", 0 off" : "");
     helpLine(line);
   }
 }
@@ -2013,9 +2037,9 @@ static bool handleConsoleFt8x7LevelSet(const String& line, const String& upper) 
         Serial.print(c.name);
         Serial.print(" -> use ");
         if (c.setting == Ft8x7Setting::CwDelay && ft8x7CwDelayHasFull(currentFt8x7Model())) Serial.print("FULL or ");
-        Serial.print(weight ? cwWeightText(lo) : String(lo));
+        Serial.print(weight ? tenthsText(lo) : String(lo));
         Serial.print("..");
-        Serial.print(weight ? cwWeightText(hi) : String(hi));
+        Serial.print(weight ? tenthsText(hi) : String(hi));
         Serial.print(", e.g. ");
         Serial.print(c.name);
         Serial.print(' ');
@@ -2166,10 +2190,10 @@ static bool handleConsoleCwSwitches(const String& upper) {
   return false;
 }
 
-// NRLEVEL, NBLEVEL and MONLEVEL on the ASCII radios, in their steps: ? | <n> | STEP <+-n>. CI-V
-// has its own in percent (the commands of the same name), the FT-857/897 its menus.
+// NRLEVEL, NBLEVEL, MONLEVEL and SIDETONE on the ASCII radios, in their steps: ? | <n> | STEP <+-n>.
+// CI-V has its own in percent (the commands of the same name), the FT-8x7 its menus.
 static bool handleConsoleSteppedLevels(const String& line, const String& upper) {
-  for (const RxLevel level : {RxLevel::Nr, RxLevel::Nb, RxLevel::Monitor}) {
+  for (const RxLevel level : {RxLevel::Nr, RxLevel::Nb, RxLevel::Monitor, RxLevel::Sidetone}) {
     const String name = rxLevelName(level);
     uint16_t value = 0;
     if (upper == name + "?") {
@@ -2196,6 +2220,36 @@ static bool handleConsoleSteppedLevels(const String& line, const String& upper) 
     return true;
   }
   return false;
+}
+
+// SIDETONE? | SIDETONE <0..100> | SIDETONE STEP <+-n> on the Icoms, in percent. The ASCII radios
+// have it in handleConsoleSteppedLevels, the FT-8x7 in its menus.
+static String civSidetoneText(uint16_t percent) { return "SIDETONE " + String((int)percent) + "%"; }
+
+static void speakCivSidetone(uint16_t percent) {
+  if (!g_speechEnabled) return;
+  speakLabel("sidetone");
+  speakDigitsAndPoint(String((int)percent));
+}
+
+static bool handleConsoleCivSidetone(const String& line, const String& upper) {
+  if (currentProtocolType() != PROTO_CIV) return false;
+  uint16_t percent = 0;
+  if (upper == "SIDETONE?") {
+    return replyFeature(civSidetoneQuery(percent), "SIDETONE?", percent, civSidetoneText, speakCivSidetone);
+  }
+  if (upper.startsWith("SIDETONE STEP ")) {
+    int32_t delta = 0;
+    if (!parseStepArg(line, upper, "SIDETONE STEP ", delta)) return false;
+    return replyFeature(civSidetoneStep((int)delta, percent), "SIDETONE", percent, civSidetoneText, speakCivSidetone);
+  }
+  if (!upper.startsWith("SIDETONE ")) return false;
+  long want = 0;
+  if (!parseRangedIntArg(upper, "SIDETONE ", 0, 100, want)) {
+    printInvalidRange("SIDETONE", 0, 100);
+    return true;
+  }
+  return replyFeature(civSidetoneSet((uint16_t)want, percent), "SIDETONE", percent, civSidetoneText, speakCivSidetone);
 }
 
 // CTCSS? | CTCSS <Hz>, DCS? | DCS <code> and RPT? | RPT SIMPLEX | PLUS | MINUS on the CAT radios;
@@ -2258,10 +2312,13 @@ static bool handleConsoleCwLevels(const String& line, const String& upper) {
     } else if (upper.startsWith(name + " ")) {
       String arg = upper.substring(name.length() + 1);
       arg.trim();
+      // The Icom delay in dots, with one decimal; FULL refused where the radio has none.
+      const bool dots = level == CwLevel::Delay && cwDelayInDots();
       long want = 0;
       if (level == CwLevel::Delay && arg == "FULL") {
         want = 0;
-      } else if (!parseRangedIntArg(upper, (name + " ").c_str(), 0, 9999, want)) {
+      } else if (dots ? !parseRangedTenthsArg(upper, (name + " ").c_str(), 0, 9999, want)
+                      : !parseRangedIntArg(upper, (name + " ").c_str(), 0, 9999, want)) {
         return false;
       }
       status = cwLevelSet(level, (uint16_t)want, value);
@@ -2269,7 +2326,8 @@ static bool handleConsoleCwLevels(const String& line, const String& upper) {
         uint16_t min = 0;
         uint16_t max = 0;
         (void)cwLevelRange(level, min, max);
-        printInvalidRange(name, min, max);
+        if (dots) printInvalidRange(name, tenthsText(min), tenthsText(max));
+        else printInvalidRange(name, min, max);
         return true;
       }
       if (reportFeatureFailure(status, name.c_str())) return true;
@@ -2283,9 +2341,33 @@ static bool handleConsoleCwLevels(const String& line, const String& upper) {
   return false;
 }
 
+// PANELLOCK? | PANELLOCK OFF | ON | TOGGLE, where the radio has a panel lock.
+static bool handleConsolePanelLock(const String& upper) {
+  bool on = false;
+  if (upper == "PANELLOCK?") return replyFeature(panelLockQuery(on), "PANELLOCK?", on, panelLockText, speakPanelLock);
+  if (upper != "PANELLOCK ON" && upper != "PANELLOCK OFF" && upper != "PANELLOCK TOGGLE") return false;
+  on = upper == "PANELLOCK ON";
+  const FeatureStatus status = upper == "PANELLOCK TOGGLE" ? panelLockToggle(on) : panelLockSet(on);
+  return replyFeature(status, "PANELLOCK", on, panelLockText, speakPanelLock);
+}
+
+// KNOB? | KNOB AUTO | SQL | RFSQL | RFGAIN | TOGGLE over CAT, those the radio has; TOGGLE the next
+// one. The FT-8x7 has its own (handleConsoleFt8x7FlagSet).
+static bool handleConsoleRfSqlKnob(const String& upper) {
+  if (currentProtocolType() == PROTO_YAESU_FT8X7) return false;
+  RfSqlKnob knob = RfSqlKnob::RfGain;
+  if (upper == "KNOB?") return replyFeature(rfSqlKnobQuery(knob), "KNOB?", knob, rfSqlKnobText, speakRfSqlKnob);
+  if (upper == "KNOB TOGGLE") return replyFeature(rfSqlKnobNext(knob), "KNOB", knob, rfSqlKnobText, speakRfSqlKnob);
+  for (RfSqlKnob want : {RfSqlKnob::RfGain, RfSqlKnob::Squelch, RfSqlKnob::Auto, RfSqlKnob::Both}) {
+    if (upper != rfSqlKnobText(want)) continue;
+    return replyFeature(rfSqlKnobSet(want), "KNOB", want, rfSqlKnobText, speakRfSqlKnob);
+  }
+  return false;
+}
+
 // Experimental: DBF ON | OFF | TOGGLE on the FT-857/897, like Bank 2 `6` long; BK, KYR, KEYREV
 // and CWAUTO the same, PADDLE ELEKEY | MICKEY | TOGGLE (on = MICKEY), KNOB SQL | RFGAIN |
-// TOGGLE (Bank 2 `7` short then hold) and AMFMDIAL ON | OFF | TOGGLE (Bank 1 `3` short then hold).
+// TOGGLE (Bank 2 `9` short then hold) and AMFMDIAL ON | OFF | TOGGLE (Bank 1 `3` short then hold).
 static bool handleConsoleFt8x7FlagSet(const String& upper) {
   struct FlagCommand {
     const char* name;

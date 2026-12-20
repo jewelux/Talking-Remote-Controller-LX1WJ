@@ -589,6 +589,55 @@ TEST(yaesu_kp_pitch) {
   CHECK_EQ(cmd, "KP75;");
 }
 
+// IC-7760 16 32: 00 off, 01 wide, 02 mid, 03 narrow.
+TEST(civ_apf_width) {
+  ApfWidth w = ApfWidth::Mid;
+  CHECK(civApfWidthDecode(0x00, w) && w == ApfWidth::Off);
+  CHECK(civApfWidthDecode(0x01, w) && w == ApfWidth::Wide);
+  CHECK(civApfWidthDecode(0x02, w) && w == ApfWidth::Mid);
+  CHECK(civApfWidthDecode(0x03, w) && w == ApfWidth::Narrow);
+  CHECK(!civApfWidthDecode(0x04, w));
+}
+
+// Icom 14 0F: 0..255 = 2.0..13.0 dots; every tenth reads back as itself.
+TEST(civ_break_in_delay) {
+  CHECK_EQ(civBreakInDelayRawToTenths(0), 20);
+  CHECK_EQ(civBreakInDelayRawToTenths(255), 130);
+  CHECK_EQ(civBreakInDelayRawToTenths(999), 130);
+  CHECK_EQ(civBreakInDelayTenthsToRaw(20), 0);
+  CHECK_EQ(civBreakInDelayTenthsToRaw(130), 255);
+  CHECK_EQ(civBreakInDelayTenthsToRaw(0), 0);
+  CHECK_EQ(civBreakInDelayTenthsToRaw(200), 255);
+  for (uint16_t t = kCivBreakInDelayMinTenths; t <= kCivBreakInDelayMaxTenths; ++t) {
+    CHECK_EQ(civBreakInDelayRawToTenths(civBreakInDelayTenthsToRaw(t)), t);
+  }
+}
+
+// TS-480 menu 34: 00..12 = 400..1000 Hz; one or two digits read, the set as the radio answered.
+TEST(ts480_cw_pitch_menu) {
+  uint16_t hz = 0;
+  uint8_t digits = 0;
+  CHECK(ts480CwPitchDecode("00;", hz, digits) && hz == 400 && digits == 2);
+  CHECK(ts480CwPitchDecode("12;", hz, digits) && hz == 1000 && digits == 2);
+  CHECK(ts480CwPitchDecode("4;", hz, digits) && hz == 600 && digits == 1);
+  CHECK(ts480CwPitchDecode("4", hz, digits) && hz == 600 && digits == 1);
+  CHECK(!ts480CwPitchDecode("13;", hz, digits));
+  CHECK(!ts480CwPitchDecode("123;", hz, digits));
+  CHECK(!ts480CwPitchDecode(";", hz, digits));
+  char cmd[16];
+  CHECK(ts480CwPitchEncode(600, 2, cmd, sizeof(cmd)));
+  CHECK_EQ(cmd, "EX034000004;");
+  CHECK(ts480CwPitchEncode(600, 1, cmd, sizeof(cmd)));
+  CHECK_EQ(cmd, "EX03400004;");
+  // One digit does not hold 10..12: two are sent.
+  CHECK(ts480CwPitchEncode(1000, 1, cmd, sizeof(cmd)));
+  CHECK_EQ(cmd, "EX034000012;");
+  CHECK(!ts480CwPitchEncode(625, 2, cmd, sizeof(cmd)));
+  CHECK(!ts480CwPitchEncode(350, 2, cmd, sizeof(cmd)));
+  CHECK(!ts480CwPitchEncode(1050, 2, cmd, sizeof(cmd)));
+  CHECK(!ts480CwPitchEncode(600, 2, cmd, 12));  // no room for the ';' and the end
+}
+
 TEST(ascii_digits) {
   uint16_t v = 0;
   CHECK(asciiDigitsDecode("020;", 3, v) && v == 20);
@@ -669,6 +718,27 @@ TEST(civ_tone_is_three_bcd_bytes) {
   // A first byte other than 00 would not fit the tenths.
   const uint8_t tooHigh[3] = {0x01, 0x23, 0x45};
   CHECK(!civToneDecode(tooHigh, tenths));
+}
+
+// ---- RF/SQL knob ----
+
+TEST(rf_sql_knob_codes_per_maker) {
+  RfSqlKnob knob = RfSqlKnob::RfGain;
+  uint8_t code = 9;
+  CHECK_EQ(rfSqlKnobCount(true), 3);
+  CHECK(rfSqlKnobAt(true, 0, knob) && knob == RfSqlKnob::Auto);
+  CHECK(rfSqlKnobAt(true, 1, knob) && knob == RfSqlKnob::Squelch);
+  CHECK(rfSqlKnobAt(true, 2, knob) && knob == RfSqlKnob::Both);
+  CHECK(!rfSqlKnobAt(true, 3, knob));
+  CHECK_EQ(rfSqlKnobCount(false), 2);
+  CHECK(rfSqlKnobAt(false, 0, knob) && knob == RfSqlKnob::RfGain);
+  CHECK(rfSqlKnobAt(false, 1, knob) && knob == RfSqlKnob::Squelch);
+  CHECK(!rfSqlKnobAt(false, 2, knob));
+  CHECK(rfSqlKnobCode(true, RfSqlKnob::Both, code) && code == 2);
+  CHECK(rfSqlKnobCode(false, RfSqlKnob::Squelch, code) && code == 1);
+  // An Icom has no RF gain alone, a Yaesu no Auto.
+  CHECK(!rfSqlKnobCode(true, RfSqlKnob::RfGain, code));
+  CHECK(!rfSqlKnobCode(false, RfSqlKnob::Auto, code));
 }
 
 // ---- ASCII lock ----

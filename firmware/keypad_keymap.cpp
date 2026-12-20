@@ -108,6 +108,31 @@ KeyBinding focusKey(char key, Setting focus) {
 // '+' turns the lambda into an Action, so it also works in a conditional.
 #define SEND(cmd) +[] { sendKeypadCommand(cmd); }
 
+// Actions on the Setting S, for a key to bind.
+template <Setting S>
+void saySetting() {
+  settingSay(S);
+}
+template <Setting S>
+void enterSetting() {
+  settingEntry(S);
+}
+template <Setting S>
+void nextSetting() {
+  settingNext(S);
+}
+
+// k with S, a switch or a short list, on the double gestures where the radio has it: a double click
+// says it, a double hold sets its next value. The focus is left alone.
+template <Setting S>
+Key withSecondSwitch(const KeypadTraits& t, const Key& k) {
+  if (!t.settings.has(S)) return k;
+  const SettingInfo& info = settingInfo(S);
+  return k.withDouble(saySetting<S>, nextSetting<S>, Setting::None)
+      .helpDouble(info.label, V::Say)
+      .helpDoubleHold(info.label, info.kind == SettingKind::Switch ? V::Toggle : V::Next);
+}
+
 using L = KeypadLayout;
 
 bool isFt8x7(const KeypadTraits& t) {
@@ -145,12 +170,12 @@ KeyBinding bank1(const KeypadTraits& t, char key) {
       if (ftdx10) return bind(SEND("TXFREQ?"), nullptr, waitOnly).help("TXFREQ", V::Say);
       if (t.layout == L::Ft857) return bind(queryBank1Ft857TxFrequency, nullptr, waitOnly).help("TXFREQ", V::Say);
       return bind(queryBank1TxFrequency, nullptr, waitOnly).help("TXFREQ", V::Say);
-    // The dial lock; on the FT-817 and FT-857/897 the double gestures say and switch whether the
-    // main dial tunes in AM and FM (menu 04).
+    // The dial lock, and on the double gestures the panel lock where the radio has it. On the FT-817
+    // and FT-857/897 they say and switch whether the main dial tunes in AM and FM (menu 04).
     case '3': {
       if (ftdx10) return bind(SEND("LOCK?"), SEND("LOCK TOGGLE")).help("LOCK", V::Say, V::Toggle);
       const Key lock = bind(queryBank1Lock, toggleBank1Lock).help("LOCK", V::Say, V::Toggle);
-      if (t.layout != L::Ft817 && t.layout != L::Ft857) return lock;
+      if (t.layout != L::Ft817 && t.layout != L::Ft857) return withSecondSwitch<Setting::PanelLock>(t, lock);
       return lock.withDouble(queryBank1Ft8x7AmFmDial, toggleBank1Ft8x7AmFmDial, Setting::None)
           .helpDouble("AMFMDIAL", V::Say)
           .helpDoubleHold("AMFMDIAL", V::Toggle);
@@ -163,20 +188,6 @@ KeyBinding bank1(const KeypadTraits& t, char key) {
     case '9': return bind(queryBank1Mode, beginBank1ModeSelect).withFocus(Setting::Mode).help("MODE", V::Say, V::Pick);
     default: return {};
   }
-}
-
-// Actions on the Setting S, for a key to bind.
-template <Setting S>
-void saySetting() {
-  settingSay(S);
-}
-template <Setting S>
-void enterSetting() {
-  settingEntry(S);
-}
-template <Setting S>
-void nextSetting() {
-  settingNext(S);
 }
 
 // k, with s as its focus where the radio has s.
@@ -263,10 +274,12 @@ KeyBinding bank2(const KeypadTraits& t, char key) {
     case '1': return switchWithLevel<Setting::NrLevel>(t, queryBank2Nr, toggleBank2Nr, "NR");
     case '2': return switchWithLevel<Setting::NbLevel>(t, queryBank2Nb, toggleBank2Nb, "NB");
     case '3': return notchKey(t);
-    // The low and high cut where the radio has them (and the FT-8x7 menus), else Icom PBT.
+    // The low and high cut where the radio has them (and the FT-8x7 menus), else Icom PBT. An Icom
+    // keeps PBT here: its audio cuts are on the console only.
     case '4':
-      return ft8x7 || t.settings.has(Setting::RxLowCut) ? settingKey<Setting::RxLowCut>(t)
-                                                         : settingKey<Setting::PbtInner>(t);
+      return ft8x7 || (t.settings.has(Setting::RxLowCut) && !t.settings.has(Setting::PbtInner))
+                 ? settingKey<Setting::RxLowCut>(t)
+                 : settingKey<Setting::PbtInner>(t);
     case '5':
       // FT-857/897: DBF, its bandpass width second. Icom: the filter, its shape second. Yaesu:
       // the width, narrow second.
@@ -301,30 +314,31 @@ KeyBinding bank2(const KeypadTraits& t, char key) {
           .helpDouble("FILSHAPE", V::Say)
           .helpDoubleHold("FILSHAPE", V::Toggle);
     case '6':
-      return ft8x7 || t.settings.has(Setting::RxHighCut) ? settingKey<Setting::RxHighCut>(t)
-                                                          : settingKey<Setting::PbtOuter>(t);
+      return ft8x7 || (t.settings.has(Setting::RxHighCut) && !t.settings.has(Setting::PbtOuter))
+                 ? settingKey<Setting::RxHighCut>(t)
+                 : settingKey<Setting::PbtOuter>(t);
     // Every radio: what agcQuery reads, and the select of the speeds it can be set to; the RF gain
-    // on the double gestures where the radio has it. The FT-817 and FT-857/897 have no RF gain
-    // command: their double gestures say and switch what the RF/SQL knob does.
-    case '7': {
-      const Key agc = withFocusIfHas(t, bind(queryBank2Agc, beginBank2AgcSelect).help("AGC", V::Say, V::Pick),
-                                     Setting::Agc);
-      if (t.layout == L::Ft817 || t.layout == L::Ft857) {
-        return agc.withDouble(queryBank2Ft8x7Knob, toggleBank2Ft8x7Knob, Setting::None)
-            .helpDouble("KNOB", V::Say)
-            .helpDoubleHold("KNOB", V::Toggle);
-      }
-      return withSecondSetting<Setting::RfGain>(t, agc);
-    }
+    // on the double gestures where the radio has it.
+    case '7':
+      return withSecondSetting<Setting::RfGain>(
+          t, withFocusIfHas(t, bind(queryBank2Agc, beginBank2AgcSelect).help("AGC", V::Say, V::Pick), Setting::Agc));
     // The FT-8x7 reads its IPO and attenuator only (the FT-817/818 not even those); the other
-    // radios step to the next level on a hold.
+    // radios step to the next level on a hold. The double gestures of '9' say and change what the
+    // RF/SQL knob does, where the radio has that setting.
     case '8':
       if (ft8x7) return bind(queryBank2Ft8x7Ipo).help("IPO", V::Say);
       return withFocusIfHas(t, bind(queryBank2Preamp, stepBank2Preamp).help("PREAMP", V::Say, V::Next),
                             Setting::Preamp);
     case '9':
-      if (ft8x7) return bind(queryBank2Att).help("ATT", V::Say);
-      return withFocusIfHas(t, bind(queryBank2Att, stepBank2Att).help("ATT", V::Say, V::Next), Setting::Att);
+      if (ft8x7) {
+        const Key att = bind(queryBank2Att).help("ATT", V::Say);
+        if (t.layout != L::Ft817 && t.layout != L::Ft857) return att;
+        return att.withDouble(queryBank2Ft8x7Knob, toggleBank2Ft8x7Knob, Setting::None)
+            .helpDouble("KNOB", V::Say)
+            .helpDoubleHold("KNOB", V::Toggle);
+      }
+      return withSecondSwitch<Setting::RfSqlKnob>(
+          t, withFocusIfHas(t, bind(queryBank2Att, stepBank2Att).help("ATT", V::Say, V::Next), Setting::Att));
     default: return {};
   }
 }
@@ -606,9 +620,11 @@ KeyBinding bank7(const KeypadTraits& t, char key) {
     // FT-857/897: the paddle as the keyer (ELEKEY) or the mic keys (MICKEY).
     case '4': return shortListOrNotAvailable<Setting::Paddle>(t);
     case '5': return settingOrNotAvailable<Setting::CwPitch>(t);
-    // The APF where the radio has one (FTDX10, FTDX101, FT-891), next to the pitch it is set from.
+    // The APF where the radio has one, next to the pitch it peaks at: on/off with its offset
+    // (FTDX10, FTDX101, FT-891), or off and its three widths (IC-7760).
     case '6':
       if (t.settings.has(Setting::Apf)) return switchWithFocus<Setting::Apf, Setting::ApfFreq>(t);
+      if (t.settings.has(Setting::ApfWidth)) return shortListOrNotAvailable<Setting::ApfWidth>(t);
       return settingOrNotAvailable<Setting::CwWeight>(t);
     case '7': return settingOrNotAvailable<Setting::KeyReverse>(t);
     case '8': return rfPowerKey(t);

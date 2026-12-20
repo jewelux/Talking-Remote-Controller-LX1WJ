@@ -63,6 +63,13 @@ bool civSetBreakIn(const RadioProfile& sp, BreakInMode mode);
 // 14 0C, the CW keyer speed in WPM, 6..48 (caps.getCwSpeed, setCwSpeed); the set is read back.
 bool civQueryCwSpeedWpm(const RadioProfile& sp, uint16_t& wpmOut, uint32_t timeoutMs);
 bool civSetCwSpeedWpm(const RadioProfile& sp, uint16_t wpm);
+// 16 32, the IC-7760's APF off or its width (caps.getApfWidth, setApfWidth); the set is read back.
+bool civQueryApfWidth(const RadioProfile& sp, ApfWidth& out, uint32_t timeoutMs);
+bool civSetApfWidth(const RadioProfile& sp, ApfWidth width);
+// 14 0F, the break-in delay in tenths of a dot, 20..130 (caps.getCwDelay, setCwDelay); the set is
+// read back.
+bool civQueryCwDelayTenths(const RadioProfile& sp, uint16_t& tenthsOut, uint32_t timeoutMs);
+bool civSetCwDelayTenths(const RadioProfile& sp, uint16_t tenths);
 // 14 09, the CW pitch in Hz, 300..900 (caps.getCwPitch, setCwPitch); the set is read back to
 // within the radio's 5 Hz step.
 bool civQueryCwPitchHz(const RadioProfile& sp, uint16_t& hzOut, uint32_t timeoutMs);
@@ -89,6 +96,14 @@ bool civQueryPbtOuter(const RadioProfile& sp, uint16_t& valueOut, uint32_t timeo
 bool civSetPbtOuter(const RadioProfile& sp, uint16_t value);
 bool civQueryDialLock(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs);
 bool civSetDialLock(const RadioProfile& sp, bool on);
+// The panel lock: the lock (16 50) with the radio's Lock Function menu on PANEL. Off with the menu on
+// PANEL unlocks, then puts it back to MAIN DIAL, so the next dial lock locks the dial only; with the
+// menu on MAIN DIAL it changes nothing, and a dial lock stays.
+bool civQueryPanelLock(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs);
+bool civSetPanelLock(const RadioProfile& sp, bool on);
+// What the RF/SQL knob does, the radio's RF/SQL Control menu.
+bool civQueryRfSqlKnob(const RadioProfile& sp, RfSqlKnob& out, uint32_t timeoutMs);
+bool civSetRfSqlKnob(const RadioProfile& sp, RfSqlKnob knob);
 bool civQueryFilterShape(const RadioProfile& sp, bool& softOut, uint32_t timeoutMs);
 bool civSetFilterShape(const RadioProfile& sp, bool soft);
 // The receive filter width (caps.getRxWidth, 1A 03) in Hz, on the scale of the mode group
@@ -97,10 +112,24 @@ bool civSetFilterShape(const RadioProfile& sp, bool soft);
 bool civQueryFilterModeGroup(const RadioProfile& sp, FilterModeGroup& out, uint32_t timeoutMs);
 RxFilterRead civQueryRxWidth(const RadioProfile& sp, FilterModeGroup group, uint16_t& hzOut, uint32_t timeoutMs);
 bool civSetRxWidth(const RadioProfile& sp, FilterModeGroup group, uint16_t hz);
+// The receive audio low and high cut (caps.getRxCut, 1A 05, the RX HPF/LPF menu of each mode) in
+// Hz, 0 for off, on the scale rxFilterScaleFor gives for the Icom encoding. Available in the mode
+// groups the model's manual gives an item for. The set takes a value the scale has, keeps the
+// other cut as it is, refuses a low cut at or above the high cut, and is read back. The read is
+// Unknown when the radio answers with a code the scale does not have.
+bool civRxCutAvailable(const RadioProfile& sp, FilterModeGroup group);
+RxFilterRead civQueryRxCut(const RadioProfile& sp, RxFilterLevel level, FilterModeGroup group, uint16_t& hzOut,
+                           uint32_t timeoutMs);
+bool civSetRxCut(const RadioProfile& sp, RxFilterLevel level, FilterModeGroup group, uint16_t hz);
 bool civQueryMonitorEnabled(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs);
 bool civSetMonitorEnabled(const RadioProfile& sp, bool on);
 bool civQueryMonitorLevel(const RadioProfile& sp, uint16_t& valueOut, uint32_t timeoutMs);
 bool civSetMonitorLevel(const RadioProfile& sp, uint16_t value);
+// The CW sidetone level (caps.getSidetone), 1A 05 at the model's menu address (civSidetoneAddr),
+// 0000..0255; the set is read back. False on a model without an address (IC-706, G106).
+bool civSidetoneAddr(RadioModel model, uint16_t& addrOut);
+bool civQuerySidetone(const RadioProfile& sp, uint16_t& valueOut, uint32_t timeoutMs);
+bool civSetSidetone(const RadioProfile& sp, uint16_t value);
 bool civQueryTransceiveEnabled(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs);
 bool civSetTransceiveEnabled(const RadioProfile& sp, bool on);
 bool civQueryBandStackEntry(const RadioProfile& sp, uint8_t bandCode, uint8_t registerCode, BandStackEntry& entryOut, uint32_t timeoutMs);

@@ -1,6 +1,9 @@
 #pragma once
 
+#include <stddef.h>
 #include <stdint.h>
+
+#include <bitset>
 
 // The radio and speech settings the keypad names: what a key's A, B and C move
 // (its focus), and what help mode calls it. Pure C++ with no Arduino.h, so the
@@ -16,6 +19,7 @@ enum class Setting : uint8_t {
   // Bank 1
   RfPower,
   Mode,
+  PanelLock,
   // Bank 2
   Nr,
   NrLevel,
@@ -38,6 +42,7 @@ enum class Setting : uint8_t {
   Preamp,
   Att,
   RfGain,
+  RfSqlKnob,  // over CAT; the FT-8x7 key has its own actions
   Antenna,
   Contour,
   ContourFreq,
@@ -74,6 +79,7 @@ enum class Setting : uint8_t {
   CwDelay,
   Apf,
   ApfFreq,
+  ApfWidth,  // the IC-7760's APF: off, wide, mid, narrow
   // Bank 8
   Baud,
   Ft8x7Menu,
@@ -114,13 +120,9 @@ const SettingInfo& settingInfo(Setting setting);
 // The settings a radio has: what its keys may name as a focus or a second value.
 class SettingSet {
  public:
-  void add(Setting setting) { bits_[word(setting)] |= mask(setting); }
-  bool has(Setting setting) const { return (bits_[word(setting)] & mask(setting)) != 0; }
+  void add(Setting setting) { bits_.set((size_t)setting); }
+  bool has(Setting setting) const { return bits_.test((size_t)setting); }
 
  private:
-  static uint8_t word(Setting setting) { return (uint8_t)setting / 64; }
-  static uint64_t mask(Setting setting) { return (uint64_t)1 << ((uint8_t)setting % 64); }
-  uint64_t bits_[2] = {0, 0};
+  std::bitset<(size_t)Setting::Count> bits_;
 };
-
-static_assert((uint8_t)Setting::Count <= 128, "SettingSet holds 128 settings");

@@ -33,6 +33,9 @@ Implemented and documented for the current field-test phase:
   `RG0` 000..255 on the FTDX10 and FTDX101 (its main band), 000..030 on the FT-891, as the CAT
   manuals, Hamlib and flrig have them, read back. Bank 2 `7` double press says it, `7` short then
   hold opens its entry, and `B`/`C` then step it 5 %.
+- RF/SQL knob (`KNOB? | KNOB RFGAIN | SQL | TOGGLE`, Bank 2 `9` double press, short then hold
+  switches it): the RF/SQL VR menu, `EX030104` on the FTDX10, `EX030107` on the FTDX101, `EX0505` on
+  the FT-891 (the CAT manuals), read back. Not yet tested on a radio.
 - break-in and keyer (`BK? | BK OFF | ON | TOGGLE`, `KYR? | KYR OFF | ON | TOGGLE`, Bank 7 `2` and
   `1`): `BI` and `KR`, 0 off and 1 on, as the CAT manuals and Hamlib have them, read back.
 - TX monitor (`MONITOR? | MONITOR OFF | ON | TOGGLE`, `MONLEVEL <0..100>`, also `?` and
@@ -65,6 +68,9 @@ Implemented and documented for the current field-test phase:
   each also `?` and `STEP <+-n>`; Bank 7 `1` double, `5`, `9`): `KS` in WPM, `KP` 00..75 for 300..1050
   Hz, `SD` a step of the VOX delay table (the FTDX10 manual and Hamlib), read back. The FTDX101
   has no `CWDELAY`: its manual sends `SD` in ms, Hamlib as steps.
+- CW sidetone level (`SIDETONE <0..100>`, also `?` and `STEP <+-n>`; Bank 7 `3`): the monitor level,
+  `ML1`, which these radios use for the sidetone volume (their operating manuals). It is the same
+  value as `MONLEVEL`.
 - RF power (`RFPOWER? | RFPOWER <5..100 W>`, Bank 1 `6`): `PC` in watts, as the CAT manuals,
   Hamlib and flrig have it, read back. Not on the FTDX101MP: its manual says 005-100 and Hamlib
   scales `PC` to 200 W.

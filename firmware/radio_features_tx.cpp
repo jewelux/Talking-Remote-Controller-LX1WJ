@@ -286,7 +286,7 @@ FeatureStatus cwLevelQuery(CwLevel level, uint16_t& valueOut) {
     switch (level) {
       case CwLevel::Speed: ok = civQueryCwSpeedWpm(sp, valueOut, kCatReplyTimeoutMs); break;
       case CwLevel::Pitch: ok = civQueryCwPitchHz(sp, valueOut, kCatReplyTimeoutMs); break;
-      case CwLevel::Delay: return FeatureStatus::Unsupported;
+      case CwLevel::Delay: ok = civQueryCwDelayTenths(sp, valueOut, kCatReplyTimeoutMs); break;
     }
   } else if (isAsciiRadio()) {
     switch (level) {
@@ -303,9 +303,10 @@ FeatureStatus cwLevelQuery(CwLevel level, uint16_t& valueOut) {
 bool cwLevelSupported(CwLevel level) {
   if (!cwCanGet(level, currentProfile().caps)) return false;
   if (isFt8x7()) return ft8x7SettingAvailable(ft8x7CwSetting(level));
-  if (currentProtocolType() == PROTO_CIV) return level != CwLevel::Delay;
-  return isAsciiRadio();
+  return currentProtocolType() == PROTO_CIV || isAsciiRadio();
 }
+
+bool cwDelayInDots() { return currentProtocolType() == PROTO_CIV; }
 
 static bool cwLevelRange(CwLevel level, uint16_t& minOut, uint16_t& maxOut, const RadioCapabilities& caps) {
   if (!cwCanGet(level, caps)) return false;
@@ -313,10 +314,21 @@ static bool cwLevelRange(CwLevel level, uint16_t& minOut, uint16_t& maxOut, cons
   if (!cwCanSetCap(level, caps)) return false;
   const SettingEncodings& enc = currentProfile().settings;
   if (currentProtocolType() == PROTO_CIV) {
-    if (level == CwLevel::Delay) return false;
-    minOut = level == CwLevel::Speed ? kCivCwSpeedMinWpm : 300;
-    maxOut = level == CwLevel::Speed ? kCivCwSpeedMaxWpm : 900;
-    return true;
+    switch (level) {
+      case CwLevel::Speed:
+        minOut = kCivCwSpeedMinWpm;
+        maxOut = kCivCwSpeedMaxWpm;
+        return true;
+      case CwLevel::Pitch:
+        minOut = 300;
+        maxOut = 900;
+        return true;
+      case CwLevel::Delay:
+        minOut = kCivBreakInDelayMinTenths;
+        maxOut = kCivBreakInDelayMaxTenths;
+        return true;
+    }
+    return false;
   }
   if (!isAsciiRadio()) return false;
   switch (level) {
@@ -326,10 +338,18 @@ static bool cwLevelRange(CwLevel level, uint16_t& minOut, uint16_t& maxOut, cons
       maxOut = enc.cwSpeedMaxWpm;
       return true;
     case CwLevel::Pitch:
-      if (!enc.cwPitchKp) return false;
-      minOut = 300;
-      maxOut = 1050;
-      return true;
+      switch (enc.cwPitch) {
+        case CwPitchEncoding::YaesuKp:
+          minOut = 300;
+          maxOut = 1050;
+          return true;
+        case CwPitchEncoding::Ts480Menu34:
+          minOut = kTs480CwPitchMinHz;
+          maxOut = kTs480CwPitchMaxHz;
+          return true;
+        case CwPitchEncoding::None: return false;
+      }
+      return false;
     case CwLevel::Delay:
       if (enc.cwDelay == VoxDelayEncoding::None) return false;
       minOut = enc.cwDelayMinMs;
@@ -351,14 +371,23 @@ FeatureStatus cwLevelWriteAccess(CwLevel level) {
   });
 }
 
-// The value the radio keeps nearest value: Icom pitch 5 Hz, Yaesu KP 10 Hz, the delay its step.
+uint16_t cwPitchStepHz() {
+  return currentProfile().settings.cwPitch == CwPitchEncoding::Ts480Menu34 ? kTs480CwPitchStepHz : 10;
+}
+
+// The value the radio keeps nearest value: the pitch to 5 Hz on Icom, else its step from the
+// range's lowest value; the delay its step (every tenth of a dot on Icom).
 static uint16_t cwLevelNearest(CwLevel level, uint16_t value) {
   const SettingEncodings& enc = currentProfile().settings;
   if (level == CwLevel::Pitch) {
-    const uint16_t step = currentProtocolType() == PROTO_CIV ? 5 : 10;
-    return (uint16_t)((value + step / 2) / step * step);
+    uint16_t min = 0;
+    uint16_t max = 0;
+    if (!cwLevelRange(level, min, max) || value < min) return value;
+    const uint16_t step = currentProtocolType() == PROTO_CIV ? 5 : cwPitchStepHz();
+    return (uint16_t)(min + (value - min + step / 2) / step * step);
   }
   if (level == CwLevel::Delay) {
+    if (cwDelayInDots()) return value;
     if (enc.cwDelay == VoxDelayEncoding::YaesuSteps) return yaesuAsciiVoxDelayStepMs(yaesuAsciiVoxDelayNearestStep(value));
     return asciiVoxDelayMsRound(value, enc.cwDelayMinMs, enc.cwDelayMaxMs, enc.cwDelayStepMs);
   }
@@ -380,7 +409,11 @@ FeatureStatus cwLevelSet(CwLevel level, uint16_t value, uint16_t& valueOut) {
   const uint16_t want = cwLevelNearest(level, value);
   bool ok = false;
   if (currentProtocolType() == PROTO_CIV) {
-    ok = level == CwLevel::Speed ? civSetCwSpeedWpm(sp, want) : civSetCwPitchHz(sp, want);
+    switch (level) {
+      case CwLevel::Speed: ok = civSetCwSpeedWpm(sp, want); break;
+      case CwLevel::Pitch: ok = civSetCwPitchHz(sp, want); break;
+      case CwLevel::Delay: ok = civSetCwDelayTenths(sp, want); break;
+    }
   } else {
     switch (level) {
       case CwLevel::Speed: ok = asciiSetCwSpeed(sp, want); break;
@@ -409,7 +442,8 @@ FeatureStatus cwLevelStep(CwLevel level, int delta, uint16_t& valueOut) {
   const SettingEncodings& enc = currentProfile().settings;
   int next = now;
   if (level == CwLevel::Speed) next = now + delta;
-  else if (level == CwLevel::Pitch) next = now + delta * 10;
+  else if (level == CwLevel::Pitch) next = now + delta * cwPitchStepHz();
+  else if (cwDelayInDots()) next = now + delta;
   else if (enc.cwDelay == VoxDelayEncoding::YaesuSteps) next = yaesuAsciiVoxDelayStepBy(now, delta);
   else next = asciiVoxDelayMsStepBy(now, delta, enc.cwDelayMinMs, enc.cwDelayMaxMs, enc.cwDelayStepMs);
   if (next < min) next = min;

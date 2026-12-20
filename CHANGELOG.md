@@ -202,10 +202,9 @@
   and on the FT-817 also packet. In CW, and in packet on the FT-857/897, it says "not
   available". On the FT-817/818 and FT-857/897, experimental mode can also change it (see below)
 - `VOX?` says whether VOX is on ("vox on"), `VOXGAIN?` says its gain ("vox gain 50") and
-  `VOXDELAY?` its delay ("vox delay 500 m s"), on the IC-7300 and IC-705, the FTDX10,
+  `VOXDELAY?` its delay ("vox delay 500 m s"), on the IC-7300, IC-705 and IC-7760, the FTDX10,
   FTDX101D/MP and FT-891, the TS-480, the FT-817/818 (menus 51 and 50) and the FT-857/897 (menus
-  88 and 87). The IC-7760 has VOX and its gain, but no delay. On the other radios these commands
-  say "not available"
+  88 and 87). On the other radios these commands say "not available"
 - FT-817/818/857/897: the console reads the CW menu settings: speed, pitch, delay, weight, side
   tone and key reverse, on the FT-857/897 also QSK, auto mode, paddle and BFO (`CWSPEED?`,
   `CWPITCH?` …, see `HELP CW`). Not yet tested on the FT-817/818
@@ -243,9 +242,16 @@
   "not available" before. Not yet tested on these radios
 - `CWSPEED`, `CWPITCH` and `CWDELAY` (`?`, a value, or `STEP <+-n>`) also work on the CAT radios
   where the sources agree: the speed on the FTDX10, FTDX101D/MP, FT-891 (4–60 WPM), TS-480 (10–60)
-  and KX2 (8–50); the pitch on the IC-7300, IC-705, IC-7760 (300–900 Hz) and these Yaesus
-  (300–1050 Hz); the delay on the FTDX10 and FT-891 (30–3000 ms) and TS-480 (0–1000 ms,
-  `CWDELAY FULL` or 0 for full break-in). Each set is read back. Not yet tested on these radios
+  and KX2 (8–50); the pitch on the IC-7300, IC-705, IC-7760 (300–900 Hz), these Yaesus
+  (300–1050 Hz) and the TS-480 (400–1000 Hz in 50 Hz steps); the delay on the FTDX10 and FT-891
+  (30–3000 ms) and TS-480 (0–1000 ms, `CWDELAY FULL` or 0 for full break-in). Each set is read
+  back. Not yet tested on these radios
+- IC-7760: the APF (audio peak filter), `APF` with `?`, `OFF`, `WIDE`, `MID`, `NARROW` or `TOGGLE`
+  (the next); on the keypad Bank 7 `6`, a hold goes to the next. Said as digits, as the notch: 1
+  narrow, 2 mid, 3 wide. Not yet tested on a radio
+- IC-7300, IC-705, IC-7760, IC-7100 and IC-7110: the CW break-in delay in dots, as the radio's
+  menu has it, 2.0–13.0: `CWDELAY 4.5`, on the keypad Bank 7 `9` (`4*5`), `B` and `C` step it by
+  0.1. Not yet tested on a radio
 - new receive filter commands, each with `?`, a value and `STEP <+-n>`, each set read back.
   `WIDTH` sets the filter width in Hz of the current mode, to the radio's nearest width: on the
   IC-7300, IC-705 and IC-7760 the width of the current filter, on the FTDX10 and FTDX101D/MP the
@@ -266,6 +272,20 @@
   their levels. FT-891 and FTDX101D/MP: RX or TX (`RXTX?`, Bank 1 `1`). Not yet tested on a radio
 - TS-480: auto notch (`ANOTCH`, Bank 2 `3`), the radio's beat canceller: off, BC1 or BC2 (`ANOTCH 1`,
   `ANOTCH 2`). Not yet tested on a radio
+- new `PANELLOCK` (`?`, `OFF`, `ON`, `TOGGLE`): locks the radio's keys and controls too, not only the
+  dial, on the IC-7300, IC-705, IC-7760, IC-7100, IC-7110 and TS-2000. On the keypad Bank 1 `3`: a
+  double press says it, a short press then hold switches it. Not yet tested on a radio
+- `KNOB`, what the radio's RF/SQL knob does, also works on the IC-7300, IC-7760, IC-7100 and IC-7110
+  (`AUTO`, `SQL`, `RFSQL`) and on the FTDX10, FTDX101D/MP and FT-891 (`RFGAIN`, `SQL`). On the keypad
+  Bank 2 `9`: a double press says it, a short press then hold goes to the next choice. Not yet tested
+  on these radios. On the FT-817/818 and FT-857/897 it moved from Bank 2 `7` to `9` too
+- `SIDETONE`, the CW sidetone volume, now also works on the IC-7300, IC-705, IC-7100, IC-7110,
+  IC-7760 (0–100 %), FTDX10, FTDX101D/MP and FT-891 (0–100, their monitor level), TS-480 and TS-2000
+  (0 off, 1–9) and KX2 (0–60, in CW only). On the keypad Bank 7 `3`: a short press says it, a long
+  press opens the entry, `B`/`C` step it. Not yet tested on these radios
+- IC-7300, IC-705, IC-7760, IC-7100 and IC-7110: the receive audio low and high cut of the current
+  mode, `HPF` (100–2000 Hz) and `LPF` (500–2400 Hz), in 100 Hz steps, `OFF` too; on the IC-7100 in
+  SSB, AM and FM only. Console only: Bank 2 `4` and `6` stay PBT. Not yet tested on these radios
 - TS-480 and TS-2000: the filter width in CW (50–2000 Hz) and FSK (250–1500 Hz), `WIDTH`, on the keypad
   Bank 2 `5`. Not yet tested on a radio
 - TS-2000: the manual notch, on the radio the manual beat cancel: `NOTCH` and `NOTCHFREQ`
@@ -337,9 +357,9 @@
   back as if they worked. If you used them, check these four settings in the radio's menu
 - IC-705 and IC-7760: `TRANSCEIVE` sent the IC-7300's menu address, which is a different item on
   these radios. The IC-705 now uses its own (0131); on the IC-7760 it says "not available"
-- IC-7760: `VOXDELAY` says "not available". It wrote menu item 0182, which the IC-7760 CI-V guide
-  lists as the Internet access line setting; the guide puts the VOX delay elsewhere than Hamlib
-  does. If you used `VOXDELAY` on an IC-7760, check that setting in the radio's menu
+- IC-7760: `VOXDELAY` wrote menu item 0182, which the IC-7760 CI-V guide lists as the Internet
+  access line setting. It now uses the guide's VOX delay item (0365). If you used `VOXDELAY` on an
+  IC-7760, check the Internet access line in the radio's menu. Not yet tested on a radio
 - each Icom gets only the commands its CI-V guide and Hamlib agree on, and a command the radio
   lacks says "not available" at once instead of waiting for a timeout. The IC-705 now has
   everything the IC-7300 has: RF power (up to 10 W), NR and NB levels, the manual notch and its

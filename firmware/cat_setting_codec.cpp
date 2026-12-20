@@ -423,6 +423,12 @@ bool rfGainEncode(RfGainEncoding encoding, uint16_t raw, char* out, size_t size)
   return n > 0 && (size_t)n < size;
 }
 
+bool civApfWidthDecode(uint8_t raw, ApfWidth& out) {
+  if (raw > (uint8_t)ApfWidth::Narrow) return false;
+  out = (ApfWidth)raw;
+  return true;
+}
+
 bool civBreakInDecode(uint8_t raw, BreakInMode& out) {
   switch (raw) {
     case 0x00: out = BreakInMode::Off; return true;
@@ -486,6 +492,40 @@ bool yaesuKpEncode(uint16_t hz, char* out, size_t size) {
   if (hz > 1050) hz = 1050;
   const unsigned step = (unsigned)((hz - 300 + 5) / 10);
   return snprintf(out, size, "KP%02u;", step) == 5;
+}
+
+uint16_t civBreakInDelayRawToTenths(uint16_t raw) {
+  constexpr uint32_t kSpan = kCivBreakInDelayMaxTenths - kCivBreakInDelayMinTenths;
+  if (raw > 255) raw = 255;
+  return (uint16_t)(kCivBreakInDelayMinTenths + (raw * kSpan + 127U) / 255U);
+}
+
+uint16_t civBreakInDelayTenthsToRaw(uint16_t tenths) {
+  constexpr uint32_t kSpan = kCivBreakInDelayMaxTenths - kCivBreakInDelayMinTenths;
+  if (tenths < kCivBreakInDelayMinTenths) tenths = kCivBreakInDelayMinTenths;
+  if (tenths > kCivBreakInDelayMaxTenths) tenths = kCivBreakInDelayMaxTenths;
+  return (uint16_t)(((tenths - kCivBreakInDelayMinTenths) * 255U + kSpan / 2) / kSpan);
+}
+
+bool ts480CwPitchDecode(const char* digits, uint16_t& hzOut, uint8_t& digitsOut) {
+  int value = 0;
+  if (exactDigits(digits, 2, value)) digitsOut = 2;
+  else if (exactDigits(digits, 1, value)) digitsOut = 1;
+  else return false;
+  const uint16_t hz = (uint16_t)(kTs480CwPitchMinHz + value * kTs480CwPitchStepHz);
+  if (hz > kTs480CwPitchMaxHz) return false;
+  hzOut = hz;
+  return true;
+}
+
+bool ts480CwPitchEncode(uint16_t hz, uint8_t digits, char* out, size_t size) {
+  if (hz < kTs480CwPitchMinHz || hz > kTs480CwPitchMaxHz || (hz - kTs480CwPitchMinHz) % kTs480CwPitchStepHz) {
+    return false;
+  }
+  const unsigned value = (unsigned)((hz - kTs480CwPitchMinHz) / kTs480CwPitchStepHz);
+  const int width = digits == 1 && value <= 9 ? 1 : 2;
+  const int n = snprintf(out, size, "EX0340000%0*u;", width, value);
+  return n > 0 && (size_t)n < size;
 }
 
 bool asciiDigitsDecode(const char* digits, size_t n, uint16_t& valueOut) {
@@ -556,6 +596,34 @@ bool asciiLockDecode(const char* digits, const char* offDigits, bool& onOut) {
   }
   onOut = on;
   return true;
+}
+
+namespace {
+
+constexpr RfSqlKnob kIcomRfSqlKnob[] = {RfSqlKnob::Auto, RfSqlKnob::Squelch, RfSqlKnob::Both};
+constexpr RfSqlKnob kYaesuRfSqlKnob[] = {RfSqlKnob::RfGain, RfSqlKnob::Squelch};
+
+}  // namespace
+
+uint8_t rfSqlKnobCount(bool icom) {
+  return icom ? sizeof(kIcomRfSqlKnob) / sizeof(kIcomRfSqlKnob[0])
+              : sizeof(kYaesuRfSqlKnob) / sizeof(kYaesuRfSqlKnob[0]);
+}
+
+bool rfSqlKnobAt(bool icom, uint8_t code, RfSqlKnob& out) {
+  if (code >= rfSqlKnobCount(icom)) return false;
+  out = icom ? kIcomRfSqlKnob[code] : kYaesuRfSqlKnob[code];
+  return true;
+}
+
+bool rfSqlKnobCode(bool icom, RfSqlKnob knob, uint8_t& codeOut) {
+  RfSqlKnob at = RfSqlKnob::RfGain;
+  for (uint8_t code = 0; rfSqlKnobAt(icom, code, at); ++code) {
+    if (at != knob) continue;
+    codeOut = code;
+    return true;
+  }
+  return false;
 }
 
 namespace {

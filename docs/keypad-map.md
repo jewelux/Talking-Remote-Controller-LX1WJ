@@ -46,7 +46,7 @@ back to its starting focus.
 | 4 | `1` processor level, `2` VOX gain, `3` monitor level (Icom, Kenwood, FTDX10, FTDX101, FT-891), `5` TX equalizer, `7` mic gain, `8` RF power, `9` VOX delay | none |
 | 5 | `1`-`5` RIT offset | RIT offset |
 | 6 | `3` CTCSS tone, `4` DCS code (FT-8x7) | none |
-| 7 | `1` keyer speed, `2` QSK time (FT-857/897) or break-in (Icom), `3` sidetone, `5` pitch, `6` weight or APF offset, `8` RF power, `9` break-in delay | none |
+| 7 | `1` keyer speed, `2` QSK time (FT-857/897) or break-in (Icom), `3` sidetone level, `5` pitch, `6` weight or APF, `8` RF power, `9` break-in delay | none |
 | 8 | `2` baud rate, `7` row and `8` menu item (FT-817/818, FT-857/897) | baud rate |
 | 9 | `7` volume, `8` speech speed | profile |
 
@@ -97,8 +97,8 @@ ends help mode.
 | `2` short | TX frequency | TX frequency | TX frequency; KX2, KX3: not available | the frequency (the radio gives no TX frequency) | the frequency when split is off, otherwise not available |
 | `3` short | lock | lock | lock | lock | lock |
 | `3` long | lock on/off | lock on/off | lock on/off | lock on/off | lock on/off |
-| `3` double | free | free | free | AM&FM dial: whether the main dial tunes in AM and FM (menu 04) | AM&FM dial: whether the main dial tunes in AM and FM (menu 04) |
-| `3` short, then hold | free | free | free | AM&FM dial on/off (experimental) | AM&FM dial on/off (experimental) |
+| `3` double | panel lock (IC-706, G106: free) | free | panel lock (TS-2000); others free | AM&FM dial: whether the main dial tunes in AM and FM (menu 04) | AM&FM dial: whether the main dial tunes in AM and FM (menu 04) |
+| `3` short, then hold | panel lock on/off | free | panel lock on/off (TS-2000) | AM&FM dial on/off (experimental) | AM&FM dial on/off (experimental) |
 | `4` short | output power | output power | output power | output power | output power |
 | `5` short | ALC while transmitting | ALC while transmitting | ALC (FTDX101, FT-891); Kenwood and Elecraft: not available | ALC while transmitting, 0–15 | ALC while transmitting, 0–15 |
 | `6` short | RF power setting (IC-706: free) | RF power setting | RF power setting (FTDX101MP: free; QMX: PA voltage) | RF power setting | RF power setting |
@@ -108,6 +108,10 @@ ends help mode.
 | `9` short | mode | mode | mode | mode | mode |
 | `9` long | mode select | mode select | mode select | mode select | mode select |
 | `A` `B` `C` | focus: RF power or mode | focus | focus | focus | focus |
+
+The panel lock locks the radio's keys and controls too, not only the dial. Off unlocks the dial as
+well. `3` long also switches it off, but on the Icoms the next lock then locks the panel again:
+`PANELLOCK OFF`, or the panel lock on and off, brings back the lock of the dial alone.
 
 The FTDX10 tuner is on Bank 4 `0`.
 
@@ -142,12 +146,14 @@ row: AGC, preamp, attenuator.
 | `6` long | PBT outer entry | high cut entry | high cut entry | not available | high cut entry (experimental) |
 | `7` short | AGC | AGC | AGC | AGC | AGC |
 | `7` long | AGC select | AGC select | AGC select | AGC select (experimental) | AGC select (experimental) |
-| `7` double | RF gain (IC-706, G106: free) | RF gain | RF gain | RF/SQL knob: squelch or RF gain (menu 45) | RF/SQL knob: squelch or RF gain (menu 80) |
-| `7` short, then hold | RF gain entry (IC-706, G106: free) | RF gain entry | RF gain entry | RF/SQL knob squelch/RF gain (experimental) | RF/SQL knob squelch/RF gain (experimental) |
+| `7` double | RF gain (IC-706, G106: free) | RF gain | RF gain | free | free |
+| `7` short, then hold | RF gain entry (IC-706, G106: free) | RF gain entry | RF gain entry | free | free |
 | `8` short | preamp | preamp | preamp | not available | preamplifier (IPO) |
 | `8` long | next preamp level | next preamp level | next preamp level | free | free |
 | `9` short | attenuator | attenuator | attenuator | not available | attenuator |
 | `9` long | next attenuator step | next attenuator step | next attenuator step | free | free |
+| `9` double | RF/SQL knob (IC-7300, IC-7100, IC-7760, IC-7110) | RF/SQL knob | RF/SQL knob (FTDX101, FT-891); others free | RF/SQL knob: squelch or RF gain (menu 45) | RF/SQL knob: squelch or RF gain (menu 80) |
+| `9` short, then hold | RF/SQL knob, next choice | RF/SQL knob squelch/RF gain | RF/SQL knob squelch/RF gain | RF/SQL knob squelch/RF gain (experimental) | RF/SQL knob squelch/RF gain (experimental) |
 | `A` `B` `C` | focus | focus | focus | focus: AGC | focus |
 
 The NR and NB levels are in percent on Icom, in the radio's own steps elsewhere (FTDX10, FTDX101
@@ -155,7 +161,8 @@ and FT-891 NR 1-15, NB 0-10; FT-857/897 NR 1-16, NB 0-100). The RF gain is in pe
 radio's range on every radio, `B` and `C` 5 %; on the FT-891 and KX2, which have fewer steps, it
 reads back as the radio's nearest step. `A`, `B` and `C` follow the last press of `7`: AGC after a
 short press or a hold, the RF gain after a double press or a short press then hold. PBT is in
-the radio's steps, -128 to 127, with 0 the centre. The FT-857/897 CW filter width (DSP bandpass
+the radio's steps, -128 to 127, with 0 the centre. The Icom audio low and high cut are on the
+console only (`HPF`, `LPF`): `4` and `6` stay PBT. The FT-857/897 CW filter width (DSP bandpass
 width) is 60, 120 or 240 Hz.
 
 `3` is every radio's notch key: the auto notch on a short press and a hold, the notch you set
@@ -180,6 +187,9 @@ AGC select: `0` off, `1` auto, `2` fast, `3` slow, `4` mid, then `D`. Only the r
 are taken: Icom fast, mid and slow; X6100 off, fast, mid and slow; FTDX10, FTDX101 and FT-891 all five; TS-480 off, fast and
 slow; TS-2000 off, fast, mid and slow; KX2 fast and slow; FT-8x7 off, auto, fast and slow. The
 IC-706 and G106 say "not available".
+
+RF/SQL knob: what the radio's own knob does, a setting of its menu. The Yaesus have RF gain or
+squelch. The Icoms have auto (RF gain in SSB, CW and RTTY, squelch in AM and FM), squelch, or both.
 
 Preamp and attenuator: a hold goes to the next level and from the last one to off. Preamp: IC-7300,
 IC-705, IC-7760, IC-7100, IC-7110, FTDX10 and FTDX101 off, 1, 2; FT-891, TS-480, TS-2000, KX2 and X6100 off and on. Attenuator:
@@ -257,7 +267,7 @@ equalizer, high side. Bottom row: mic gain, RF power, VOX delay.
 | `7` long | mic gain entry | mic gain entry | mic gain entry | mic gain entry (experimental) | mic gain entry (experimental) |
 | `8` short | RF power setting (IC-706: free) | RF power setting | RF power setting (FTDX101MP: free; QMX: PA voltage) | RF power setting | RF power setting |
 | `8` long | RF power entry | RF power entry | RF power entry (QMX: PA voltage entry) | RF power level select (experimental) | RF power entry (experimental) |
-| `9` short | VOX delay (IC-7300, IC-705, IC-7100, IC-7110) | VOX delay | VOX delay (FT-891, TS-480, TS-2000) | VOX delay | VOX delay |
+| `9` short | VOX delay (IC-7300, IC-705, IC-7100, IC-7110, IC-7760) | VOX delay | VOX delay (FT-891, TS-480, TS-2000) | VOX delay | VOX delay |
 | `9` long | VOX delay entry | VOX delay entry | VOX delay entry | VOX delay entry (experimental) | VOX delay entry (experimental) |
 | `A` `B` `C` | focus | focus | focus | focus | focus |
 
@@ -340,26 +350,29 @@ keyer type, pitch, weight. Bottom row: paddle reverse, RF power, break-in delay.
 | `2` long | next: off, semi, full | break-in on/off | break-in on/off | break-in on/off (experimental) | break-in on/off (experimental) |
 | `2` double | free | free | free | free | QSK time |
 | `2` short, then hold | free | free | free | free | QSK time entry (experimental) |
-| `3` short | not available | not available | not available | sidetone level | sidetone level |
-| `3` long | free | free | free | sidetone entry (experimental) | sidetone entry (experimental) |
+| `3` short | sidetone level (IC-706, G106: not available) | sidetone level | sidetone level (KX2: in CW only) | sidetone level | sidetone level |
+| `3` long | sidetone entry | sidetone entry | sidetone entry | sidetone entry (experimental) | sidetone entry (experimental) |
 | `4` short | not available | not available | not available | not available | keyer type: paddle (ELEKEY) or mic keys (MICKEY) |
 | `4` long | free | free | free | free | keyer type ELEKEY/MICKEY (experimental) |
-| `5` short | CW pitch (IC-706: not available) | CW pitch | CW pitch (FTDX101, FT-891) | CW pitch | CW pitch |
+| `5` short | CW pitch (IC-706: not available) | CW pitch | CW pitch (FTDX101, FT-891, TS-480) | CW pitch | CW pitch |
 | `5` long | CW pitch entry | CW pitch entry | CW pitch entry | CW pitch entry (experimental) | CW pitch entry (experimental) |
-| `6` short | not available | APF | APF (FTDX101, FT-891); Kenwood and Elecraft: not available | CW weight | CW weight |
-| `6` long | free | APF on/off | APF on/off (FTDX101, FT-891) | CW weight entry (experimental) | CW weight entry (experimental) |
+| `6` short | APF (IC-7760); others not available | APF | APF (FTDX101, FT-891); Kenwood and Elecraft: not available | CW weight | CW weight |
+| `6` long | next: off, wide, mid, narrow (IC-7760); others free | APF on/off | APF on/off (FTDX101, FT-891) | CW weight entry (experimental) | CW weight entry (experimental) |
 | `7` short | not available | not available | not available | paddle reverse | paddle reverse |
 | `7` long | free | free | free | paddle reverse on/off (experimental) | paddle reverse on/off (experimental) |
 | `8` short | RF power setting (IC-706: free) | RF power setting | RF power setting (FTDX101MP: free; QMX: PA voltage) | RF power setting | RF power setting |
 | `8` long | RF power entry | RF power entry | RF power entry (QMX: PA voltage entry) | RF power level select (experimental) | RF power entry (experimental) |
-| `9` short | not available | break-in delay | break-in delay (FT-891, TS-480, TS-2000) | break-in delay | break-in delay |
-| `9` long | free | break-in delay entry | break-in delay entry | break-in delay entry (experimental) | break-in delay entry (experimental) |
+| `9` short | break-in delay (IC-706: not available) | break-in delay | break-in delay (FT-891, TS-480, TS-2000) | break-in delay | break-in delay |
+| `9` long | break-in delay entry | break-in delay entry | break-in delay entry | break-in delay entry (experimental) | break-in delay entry (experimental) |
 | `A` `B` `C` | focus | focus | focus | focus | focus |
 
-`B`/`C` step the keyer speed by 1 WPM and the pitch by 10 Hz (FT-8x7: its menu step), the
-break-in delay by the radio's own step, the sidetone by 5, the weight by 0.1 and the QSK time by
-the radio's step. Icom break-in is off, semi or full: `2` long goes to the next and from full back
-to off, and `B`/`C` walk it. A delay of 0 is full break-in (TS-480, FT-857/897); on the FT-857/897
+`B`/`C` step the keyer speed by 1 WPM and the pitch by 10 Hz (TS-480: 50; FT-8x7: its menu step), the
+break-in delay by the radio's own step (Icom: 0.1 dot, typed as `4*5`), the sidetone by 5 (TS-480, TS-2000: 1), the weight by 0.1
+and the QSK time by the radio's step. The sidetone level is the CW sidetone volume: Icom 0-100 %;
+on the FTDX10, FTDX101 and FT-891 it is their monitor level, 0-100, the same as Bank 4 `3` double;
+TS-480 and TS-2000 0 off and 1-9; KX2 0-60, in CW only, as the radio keeps a level for each mode.
+Icom break-in is off, semi or full: `2` long goes to the next and from full back to off, and
+`B`/`C` walk it. A delay of 0 is full break-in (TS-480, FT-857/897); on the FT-857/897
 the step below the shortest delay is FULL. The weight is typed with `*` as its point: `3*5` is
 1:3.5.
 
