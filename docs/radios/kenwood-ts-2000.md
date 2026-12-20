@@ -20,6 +20,107 @@ Status: **built from the documentation, not yet tested on a radio.** First teste
   RTS as CTS. Test point 1 below.
 - Cable: to be confirmed on the radio. The HamPod used a straight cable with two female ends.
 
+## Keys on the TS-2000
+
+Every key that does something on the TS-2000, bank by bank, as a plain list for a screen reader;
+the other radios are left out. It follows [the keypad map](../keypad-map.md), which has all
+radios side by side. Keys not listed beep or say "not available".
+
+Press: short asks, long changes, double press (two quick presses) for a third function, "short,
+then hold" is a short press followed at once by a long one. `D` confirms, `#` cancels. `*` short
+says the bank; `*` long, then a digit, goes to that bank. `D` long: help mode, each key says what it
+would do. After a key with a setting, `A` says it, `B` and `C` step it up and down.
+
+### Bank 1 – Status
+
+- `0` short: frequency. Long: frequency entry (MHz, `*` the decimal point, then `D`). Double:
+  round to 500 Hz.
+- `1` short: receive or transmit.
+- `2` short: transmit frequency.
+- `3` short: lock. Long: lock on/off. Double: panel lock (Lock All). Short, then hold: panel lock
+  on/off.
+- `4` short: output power.
+- `6` short: RF power setting. Long: RF power entry in watts, 5 to 100 (AM 25).
+- `7` short: S-meter.
+- `8` short: SWR, while transmitting.
+- `9` short: mode. Long: mode select: `1` LSB, `2` USB, `3` CW, `4` AM, `5` FM, `7` FSK, `8` CW-R,
+  `9` FSK-R, then `D`.
+
+### Bank 2 – Receiver
+
+- `1` short: noise reduction. Long: off, NR1, NR2, off. Double: NR level. Short, then hold: NR
+  level entry.
+- `2` short: noise blanker. Long: on/off. Double: NB level. Short, then hold: NB level entry.
+- `3` short: auto notch. Long: auto notch on/off. Double: manual notch, its frequency on `A`, `B`,
+  `C`. Short, then hold: manual notch on/off.
+- `4` short: low cut. Long: low cut entry.
+- `5` short: filter width in CW and FSK. Long: filter width entry.
+- `6` short: high cut. Long: high cut entry.
+- `7` short: AGC. Long: AGC select: `0` off, `2` fast, `3` slow, `4` mid, then `D`. Double: RF gain.
+  Short, then hold: RF gain entry, in percent.
+- `8` short: preamp. Long: preamp on/off.
+- `9` short: attenuator. Long: attenuator on/off.
+
+### Bank 3 – VFO and split
+
+- `0` short: split. Long: split on/off. Double: transmit frequency.
+- `1` short: VFO A frequency. Long: select VFO A. Double: VFO A frequency entry.
+- `2` short: VFO B frequency. Long: select VFO B. Double: VFO B frequency entry.
+- `6` short: receive or transmit.
+
+### Bank 4 – Phone transmit
+
+- `0` short: tuner. Long: tuner on/off. Double: tune (the radio transmits briefly).
+- `1` short: speech processor. Long: on/off. Double: processor level. Short, then hold: level entry.
+- `2` short: VOX. Long: on/off. Double: VOX gain. Short, then hold: VOX gain entry.
+- `3` short: monitor. Long: on/off. Double: monitor level. Short, then hold: level entry.
+- `7` short: mic gain. Long: mic gain entry.
+- `8` short: RF power setting. Long: RF power entry.
+- `9` short: VOX delay. Long: VOX delay entry.
+
+### Bank 5 – RIT
+
+- `0` short: RIT on/off and offset. Long: RIT on/off. Double: offset to 0.
+- `1` short / long: offset down 10 Hz / 100 Hz.
+- `2` short / long: offset up 10 Hz / 100 Hz.
+- `3` short: offset to 0. Long: RIT off.
+- `4` short / long: offset down 1 Hz / 500 Hz (the TS-2000 moves in 10 Hz steps).
+- `5` short / long: offset up 1 Hz / 500 Hz.
+- `A` long: offset entry, `*` first for minus.
+
+### Bank 6 – Repeater and tone (FM)
+
+- `0` short: repeater shift off. Long: minus. Double: plus.
+- `2` short: tone type: off, CTCSS or DCS. Long: CTCSS on. Double: tone off. Short, then hold: DCS
+  on.
+- `3` short: CTCSS tone. Long: CTCSS tone entry (for example `1` `2` `3` `*` `0` `D` for 123.0 Hz).
+  `B` / `C`: next / previous tone of the TS-2000's 38.
+- `4` short: DCS code. Long: DCS code entry.
+- `5` short: tone for transmit only, or transmit and receive. Long: switch between the two (CTCSS).
+
+### Bank 7 – CW
+
+- `0` short: tuner. Long: tuner on/off. Double: tune.
+- `1` short: keyer speed. Long: keyer speed entry, 10 to 60 WPM.
+- `3` short: sidetone level. Long: sidetone entry.
+- `8` short: RF power setting. Long: RF power entry.
+- `9` short: break-in delay. Long: break-in delay entry, 0 to 1000 ms in 50 ms steps.
+
+### Bank 8 – Connection
+
+- `2` short: baud rate. Long: baud rate pick: `1` 4800, `2` 9600, `3` 19200, `4` 38400, `5` 57600,
+  then `D`. Set the same on the radio, menu 56.
+
+### Bank 9 – Profile and speech
+
+- `0` short: experimental mode. Long: on/off.
+- `1` short: profile ("Kenwood 2000"). Long: profile select (`1` `9` `D` for the TS-2000). Double:
+  reset the baud rate to 9600.
+- `4` short: tuning speech. Long: on/off.
+- `5` short: verbose. Long: on/off (with it off, only the values are spoken).
+- `7` short: volume. Long: volume entry, `1` to `9`, then `D`.
+- `8` short: speech speed. Long: next speed (slow, normal, fast).
+
 ## What the profile does
 
 The TS-2000 speaks the TS-480's commands. The profile is the TS-480 entry with these differences:
