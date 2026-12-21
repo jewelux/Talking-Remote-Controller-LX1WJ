@@ -50,12 +50,16 @@ KeypadTraits traitsFor(uint16_t family) {
     for (Setting s : settings) t.settings.add(s);
   };
   if (family == IC7300) {
+    // The audio cuts too, which leave Bank 2 '4' and '6' to PBT.
     add({S::NrLevel, S::NbLevel, S::Notch, S::AutoNotch, S::PbtInner, S::PbtOuter, S::FilterSlot, S::RxWidth, S::Agc,
-         S::Preamp, S::Att});
+         S::Preamp, S::Att, S::RxLowCut, S::RxHighCut});
   }
   if (family == TS480) add({S::NrLevel, S::NbLevel, S::AutoNotch, S::Agc, S::Preamp, S::Att, S::RxLowCut, S::RxHighCut});
   // RF gain over CAT: the Icoms but the IC-706 and G106, the TS-480 (and KX2), the Yaesu newcat radios.
   if (family == IC7300 || family == TS480 || family == FTDX10 || family == FT891) add({S::RfGain});
+  // The lock of the whole panel, and the RF/SQL knob over CAT.
+  if (family == IC7300) add({S::PanelLock});
+  if (family == IC7300 || family == FTDX10 || family == FT891) add({S::RfSqlKnob});
   if (family == FTDX10 || family == FT891) {
     add({S::NrLevel, S::NbLevel, S::Agc, S::Preamp, S::Att, S::AutoNotch, S::NotchFreq, S::RxLowCut, S::RxHighCut,
          S::Narrow, S::Contour, S::ContourFreq, S::Apf, S::ApfFreq});
@@ -71,9 +75,9 @@ KeypadTraits traitsFor(uint16_t family) {
   if (family != IC706 && family != FT8X7_OTHER && family != QMX) add({S::Vox, S::VoxGain, S::MicGain, S::VoxDelay});
   if (family == FT857) add({S::TxEq, S::TxLowCut, S::TxHighCut});
   // Bank 7.
-  if (family == IC7300) add({S::CwSpeed, S::BreakIn, S::CwPitch});
-  if (family == TS480) add({S::CwSpeed, S::CwDelay});
-  if (family == FTDX10 || family == FT891) add({S::Keyer, S::CwSpeed, S::BreakIn, S::CwPitch, S::CwDelay});
+  if (family == IC7300) add({S::CwSpeed, S::BreakIn, S::Sidetone, S::CwPitch, S::CwDelay});
+  if (family == TS480) add({S::CwSpeed, S::Sidetone, S::CwPitch, S::CwDelay});
+  if (family == FTDX10 || family == FT891) add({S::Keyer, S::CwSpeed, S::BreakIn, S::Sidetone, S::CwPitch, S::CwDelay});
   if (family == FT817 || family == FT857) {
     add({S::Keyer, S::CwSpeed, S::BreakIn, S::Sidetone, S::CwPitch, S::CwWeight, S::KeyReverse, S::CwDelay});
   }
@@ -377,6 +381,27 @@ TEST(keymap_ts2000_manual_notch) {
   CHECK_EQ(outcome(b.doubleAction, 2, '3', "DOUBLE", "-"), "queryBank2Notch");
   CHECK_EQ(outcome(b.doubleHoldAction, 2, '3', "DOUBLE HOLD", "-"), "toggleBank2Notch");
   CHECK(b.focus == Setting::NotchFreq);
+}
+
+// The TS-2000 has a panel lock too, the TS-480 not.
+TEST(keymap_ts2000_panel_lock) {
+  KeypadTraits t = traitsFor(TS480);
+  CHECK(!keymapLookup(t, 1, '3').waitsForDouble);
+  t.settings.add(Setting::PanelLock);
+  const KeyBinding b = keymapLookup(t, 1, '3');
+  CHECK_EQ(outcome(b.shortAction, 1, '3', "SHORT", "-"), "queryBank1Lock");
+  CHECK_EQ(outcome(b.doubleAction, 1, '3', "DOUBLE", "-"), "settingSay(PANELLOCK)");
+  CHECK_EQ(outcome(b.doubleHoldAction, 1, '3', "DOUBLE HOLD", "-"), "settingNext(PANELLOCK)");
+}
+
+// The IC-7760's APF on Bank 7 '6': says it, a hold the next of off, wide, mid and narrow.
+TEST(keymap_ic7760_apf) {
+  KeypadTraits t = traitsFor(IC7300);
+  CHECK_EQ(outcome(keymapLookup(t, 7, '6').shortAction, 7, '6', "SHORT", "-"), "settingSay(CWWEIGHT)");
+  t.settings.add(Setting::ApfWidth);
+  const KeyBinding b = keymapLookup(t, 7, '6');
+  CHECK_EQ(outcome(b.shortAction, 7, '6', "SHORT", "-"), "settingSay(APF)");
+  CHECK_EQ(outcome(b.holdAction, 7, '6', "LONG", "-"), "settingNext(APF)");
 }
 
 TEST(keymap_dcs_over_cat) {

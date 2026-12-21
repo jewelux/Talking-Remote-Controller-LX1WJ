@@ -91,6 +91,7 @@ const char* rxLevelName(RxLevel level) {
     case RxLevel::Nr: return "NRLEVEL";
     case RxLevel::Nb: return "NBLEVEL";
     case RxLevel::Monitor: return "MONLEVEL";
+    case RxLevel::Sidetone: return "SIDETONE";
   }
   return "";
 }
@@ -100,6 +101,7 @@ static const char* rxLevelLabel(RxLevel level) {
     case RxLevel::Nr: return "noisereduction";
     case RxLevel::Nb: return "noiseblanker";
     case RxLevel::Monitor: return "monitor";
+    case RxLevel::Sidetone: return "sidetone";
   }
   return "";
 }
@@ -197,19 +199,44 @@ void speakRxFilterSwitch(RxFilterSwitch sw, bool on) {
   }
 }
 
-// 885 -> "88.5".
-static String toneTenthsLabel(uint16_t tenths) {
+const char* apfWidthName(ApfWidth width) {
+  switch (width) {
+    case ApfWidth::Wide: return "WIDE";
+    case ApfWidth::Mid: return "MID";
+    case ApfWidth::Narrow: return "NARROW";
+    case ApfWidth::Off: break;
+  }
+  return "OFF";
+}
+
+String apfWidthText(ApfWidth width) {
+  return String("APF ") + apfWidthName(width);
+}
+
+// The widths as digits, as the Icom notch says them: 1 narrow, 2 mid, 3 wide.
+void speakApfWidth(ApfWidth width) {
+  if (!g_speechEnabled) return;
+  speakLabel("a p f");
+  switch (width) {
+    case ApfWidth::Narrow: playDigit(1); break;
+    case ApfWidth::Mid: playDigit(2); break;
+    case ApfWidth::Wide: playDigit(3); break;
+    case ApfWidth::Off: speakToken("off"); break;
+  }
+}
+
+String tenthsText(uint16_t tenths) {
   return String((int)(tenths / 10)) + "." + String((int)(tenths % 10));
 }
 
 String ctcssText(uint16_t tenths) {
-  return String("CTCSS ") + toneTenthsLabel(tenths) + " Hz";
+  return String("CTCSS ") + tenthsText(tenths) + " Hz";
 }
 
 void speakCtcss(uint16_t tenths) {
   if (!g_speechEnabled) return;
   speakLabel("ctcss");
-  speakDigitsAndPoint(toneTenthsLabel(tenths));
+  speakDigitsAndPoint(tenthsText(tenths));
 }
 
 // 23 -> "023".
@@ -270,6 +297,39 @@ String autoBeatCancelText(bool on) {
 
 void speakAutoBeatCancel(bool on) {
   speakTokenState("b c", on);
+}
+
+String panelLockText(bool on) {
+  return on ? "PANELLOCK ON" : "PANELLOCK OFF";
+}
+
+void speakPanelLock(bool on) {
+  speakTokenState("front lock", on);
+}
+
+const char* rfSqlKnobName(RfSqlKnob knob) {
+  switch (knob) {
+    case RfSqlKnob::RfGain: return "RFGAIN";
+    case RfSqlKnob::Squelch: return "SQL";
+    case RfSqlKnob::Auto: return "AUTO";
+    case RfSqlKnob::Both: return "RFSQL";
+  }
+  return "--";
+}
+
+String rfSqlKnobText(RfSqlKnob knob) {
+  return String("KNOB ") + rfSqlKnobName(knob);
+}
+
+void speakRfSqlKnob(RfSqlKnob knob) {
+  if (!g_speechEnabled) return;
+  // "r f gain" and "squelch" say what they are, as on the FT-8x7.
+  if (knob == RfSqlKnob::RfGain || knob == RfSqlKnob::Squelch) {
+    speakToken(knob == RfSqlKnob::Squelch ? "squelch" : "r f gain");
+    return;
+  }
+  speakLabel("r f squelch");
+  speakToken(knob == RfSqlKnob::Auto ? "auto" : "both");
 }
 
 String attText(const AttState& state) {
@@ -373,6 +433,7 @@ String cwLevelText(CwLevel level, uint16_t value) {
   String text = String(cwLevelName(level)) + " ";
   if (level == CwLevel::Speed) return text + String(value) + " WPM";
   if (level == CwLevel::Pitch) return text + String(value) + " Hz";
+  if (cwDelayInDots()) return text + tenthsText(value) + " dots";
   return text + (value == 0 ? String("FULL") : String(value) + " ms");
 }
 
@@ -384,6 +445,11 @@ void speakCwLevel(CwLevel level, uint16_t value) {
     return;
   }
   speakLabel(level == CwLevel::Pitch ? "cw pitch" : "cw delay");
+  // The Icom delay in dots, said without a unit.
+  if (level == CwLevel::Delay && cwDelayInDots()) {
+    speakDigitsAndPoint(tenthsText(value));
+    return;
+  }
   if (level == CwLevel::Delay && value == 0) {
     speakToken("full");
     return;
@@ -582,10 +648,6 @@ const char* ft857CwBfoName(Ft857CwBfo bfo) {
   }
 }
 
-String cwWeightText(uint16_t tenths) {
-  return String((int)(tenths / 10)) + "." + String((int)(tenths % 10));
-}
-
 const char* ft8x7MicEqName(YaesuFt857MicEq eq) {
   switch (eq) {
     case YaesuFt857MicEq::Lpf: return "LPF";
@@ -646,7 +708,7 @@ String ft8x7SettingText(const Ft8x7SettingState& state) {
     case Ft8x7Setting::CwSpeed: return text + String(state.value) + " WPM";
     case Ft8x7Setting::CwPitch: return text + String(state.value) + " Hz";
     case Ft8x7Setting::CwDelay: return text + (state.value == 0 ? String("FULL") : String(state.value) + " ms");
-    case Ft8x7Setting::CwWeight: return text + "1:" + cwWeightText(state.value);
+    case Ft8x7Setting::CwWeight: return text + "1:" + tenthsText(state.value);
     case Ft8x7Setting::Sidetone: return text + String(state.value);
     case Ft8x7Setting::Qsk: return text + String(state.value) + " ms";
     case Ft8x7Setting::Paddle: return text + (state.on ? "MICKEY" : "ELEKEY");
@@ -683,7 +745,7 @@ static bool speakFt8x7CwSetting(const Ft8x7SettingState& state) {
       return true;
     case Ft8x7Setting::CwWeight:
       speakLabel("cw weight");
-      speakDigitsAndPoint(cwWeightText(state.value));
+      speakDigitsAndPoint(tenthsText(state.value));
       return true;
     case Ft8x7Setting::Sidetone:
       speakLabel("sidetone");

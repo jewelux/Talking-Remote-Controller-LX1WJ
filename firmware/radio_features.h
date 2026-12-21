@@ -62,9 +62,10 @@ FeatureStatus notchSetWidth(NotchWidth width);
 // On CI-V off -> NAR -> MID -> WIDE -> off; elsewhere on, off.
 FeatureStatus notchToggle(NotchState& out);
 
-// The ASCII radios' NR and NB levels and the TX monitor level (caps.getNrLevel, getNbLevel,
-// getMonitorLevel) in the radio's steps (asciiRxLevelRange). CI-V keeps its own level path in
-// percent (queryNrLevel), the FT-857/897 its menus.
+// The ASCII radios' NR and NB levels, the TX monitor level and the CW sidetone level
+// (caps.getNrLevel, getNbLevel, getMonitorLevel, getSidetone) in the radio's steps
+// (asciiRxLevelRange). CI-V keeps its own level path in percent (queryNrLevel, civSidetoneQuery),
+// the FT-8x7 its menus. The KX2 sidetone is Unsupported outside CW.
 bool steppedLevelRange(RxLevel level, uint16_t& minOut, uint16_t& maxOut);
 // The same, where the level can be set.
 bool steppedLevelSetRange(RxLevel level, uint16_t& minOut, uint16_t& maxOut);
@@ -74,12 +75,19 @@ FeatureStatus steppedLevelSet(RxLevel level, uint16_t value, uint16_t& valueOut)
 // delta steps from the level read, kept within the range.
 FeatureStatus steppedLevelStep(RxLevel level, int delta, uint16_t& valueOut);
 
+// The Icom CW sidetone level (caps.getSidetone, civSidetoneAddr) in percent, 0..100. The set reads
+// it back; Invalid above 100. The step is delta percent from the level read, kept within 0..100.
+bool civSidetoneSupported();
+FeatureStatus civSidetoneQuery(uint16_t& percentOut);
+FeatureStatus civSidetoneSet(uint16_t percent, uint16_t& percentOut);
+FeatureStatus civSidetoneStep(int delta, uint16_t& percentOut);
+
 // The receive filter (radio_features_filter.cpp): levels in Hz (the cut slopes in dB/oct) and
-// switches. Icom 1A 03 (the width), the Yaesu newcat radios and the TS-480 as settings.rxFilter
-// says, the FT-857/897 low and high cut (its DSP menus, written experimentally) and NAR (read
-// only). The width and the cuts depend on the mode: each operation reads it first, and is
-// Unsupported in a mode without the setting (the Yaesu width in AM and FM, the TS-480 cuts in CW and
-// its width outside CW and FSK).
+// switches. Icom 1A 03 (the width) and 1A 05 (the audio cuts), the Yaesu newcat radios and the
+// TS-480 as settings.rxFilter says, the FT-857/897 low and high cut (its DSP menus, written
+// experimentally) and NAR (read only). The width and the cuts depend on the mode: each operation
+// reads it first, and is Unsupported in a mode without the setting (the Yaesu width in AM and FM,
+// the TS-480 cuts in CW and its width outside CW and FSK, the IC-7100 cuts in CW and RTTY).
 
 // The values a level takes in the current mode: min..max, in the radio's steps, and 0 too with
 // zero (the width's default, NORMAL, or a cut OFF).
@@ -103,11 +111,11 @@ FeatureStatus rxFilterLevelWriteAccess(RxFilterLevel level);
 FeatureStatus rxFilterLevelQuery(RxFilterLevel level, int16_t& valueOut);
 // Sets the radio's value nearest value, which the radio confirms on a read-back, into valueOut.
 // Invalid outside the range, and for a slope other than 6 or 18; Unsupported for the width NORMAL (0)
-// on a radio without one (Icom, Kenwood).
+// on a radio without one (Icom, Kenwood). Failed for an Icom low cut at or above its high cut.
 FeatureStatus rxFilterLevelSet(RxFilterLevel level, int16_t value, int16_t& valueOut);
 // delta of the radio's steps (a width or cut of its table, 20 Hz of IF shift, 10 Hz of the notch,
 // contour and APF) from the value read, kept within the range. A low cut steps up from OFF to its
-// lowest value, a Yaesu high cut down from OFF to its highest; back to OFF only by setting 0.
+// lowest value, a Yaesu or Icom high cut down from OFF to its highest; back to OFF only by setting 0.
 // Invalid from the width NORMAL, which has no place among the widths.
 FeatureStatus rxFilterLevelStep(RxFilterLevel level, int delta, int16_t& valueOut);
 bool rxFilterSwitchSupported(RxFilterSwitch sw);
@@ -117,6 +125,12 @@ FeatureStatus rxFilterSwitchWriteAccess(RxFilterSwitch sw);
 FeatureStatus rxFilterSwitchSet(RxFilterSwitch sw, bool on, bool& out);
 // Off -> on -> off, from the state read.
 FeatureStatus rxFilterSwitchToggle(RxFilterSwitch sw, bool& out);
+// The IC-7760's APF, off or its width (caps.getApfWidth); each set is read back.
+bool apfWidthSupported();
+FeatureStatus apfWidthQuery(ApfWidth& out);
+FeatureStatus apfWidthSet(ApfWidth width);
+// Off -> wide -> mid -> narrow -> off, from the setting read.
+FeatureStatus apfWidthNext(ApfWidth& out);
 
 // Auto notch (caps.getAutoNotch): Icom 16 41, Yaesu BC0, TS-480 BC, TS-2000 NT. Not the manual notch above.
 // level is 1 or 2 on the TS-480, which has two (beat cancel 1 and 2), and 0 elsewhere (or when off).
@@ -142,6 +156,23 @@ FeatureStatus autoBeatCancelQuery(bool& on);
 FeatureStatus autoBeatCancelSet(bool on);
 // Off -> on -> off, from the state read.
 FeatureStatus autoBeatCancelToggle(bool& on);
+
+// The panel lock (caps.getPanelLock): the keys and controls too, on the Icoms the lock with their Lock
+// Function menu on PANEL, on the TS-2000 its Lock All. On and off set the dial lock as well; off leaves
+// a lock of the dial alone as it is. On an Icom off also puts the menu back to MAIN DIAL.
+FeatureStatus panelLockQuery(bool& on);
+FeatureStatus panelLockSet(bool on);
+FeatureStatus panelLockToggle(bool& on);
+
+// What the RF/SQL knob does (caps.getRfSqlKnob), a menu setting: Icom Auto, Squelch and Both, the
+// Yaesu newcat radios RfGain and Squelch. The FT-8x7 has Ft8x7Setting::Knob instead.
+FeatureStatus rfSqlKnobQuery(RfSqlKnob& out);
+// Unsupported for one the radio does not have.
+FeatureStatus rfSqlKnobSet(RfSqlKnob knob);
+// Whether the radio has knob as a choice.
+bool rfSqlKnobHas(RfSqlKnob knob);
+// The next choice after the one read, from the last back to the first.
+FeatureStatus rfSqlKnobNext(RfSqlKnob& out);
 
 // AGC (caps.getAgc): Icom 16 12, the ASCII radios' GT (settings.agc), the FT-8x7 from its
 // EEPROM.
@@ -239,8 +270,9 @@ FeatureStatus keyerWriteAccess();
 FeatureStatus alcQuery(uint8_t& percentOut);
 
 // The CW keyer speed (WPM), pitch (Hz) and break-in delay (ms, 0 = full break-in on the TS-480 and
-// FT-857/897): caps.getCwSpeed, getCwPitch, getCwDelay. Icom 14 0C and 14 09 (no delay), the ASCII
-// radios' KS, KP and SD, the FT-8x7 from its EEPROM menus.
+// FT-857/897; on Icom in tenths of a dot, cwDelayInDots): caps.getCwSpeed, getCwPitch, getCwDelay.
+// Icom 14 0C, 14 09 and 14 0F, the ASCII radios' KS, the pitch as settings.cwPitch says (Yaesu KP,
+// TS-480 menu 34) and SD, the FT-8x7 from its EEPROM menus.
 FeatureStatus cwLevelQuery(CwLevel level, uint16_t& valueOut);
 // Whether cwLevelQuery reads level, by the caps (no radio traffic).
 bool cwLevelSupported(CwLevel level);
@@ -250,9 +282,14 @@ FeatureStatus cwLevelWriteAccess(CwLevel level);
 // Sets value, to the radio's step nearest it, which the radio confirms on a read-back, into
 // valueOut. Invalid outside the range.
 FeatureStatus cwLevelSet(CwLevel level, uint16_t value, uint16_t& valueOut);
-// delta steps from the value read, kept within the range: 1 WPM, 10 Hz (FT-8x7: its menu step),
-// one delay step of the radio (at least 100 ms on the FT-891 and TS-480).
+// delta steps from the value read, kept within the range: 1 WPM, cwPitchStepHz (FT-8x7: its menu
+// step), one delay step of the radio (at least 100 ms on the FT-891 and TS-480, a tenth of a dot on
+// Icom).
 FeatureStatus cwLevelStep(CwLevel level, int delta, uint16_t& valueOut);
+// Whether the break-in delay is in tenths of a dot (Icom) rather than ms.
+bool cwDelayInDots();
+// The pitch step of a CAT radio's STEP and keypad B/C: 50 Hz on the TS-480, else 10 Hz.
+uint16_t cwPitchStepHz();
 
 // Speech processor: FT-857/897 PROC and its menu 74 level, Icom COMP, FTDX10 and FT-891 PR0 and
 // PL, TS-480 PR and its PL input level.

@@ -47,44 +47,55 @@ constexpr RadioCapabilities kIc7300Caps = {
     .getAutoNotch = true, .setAutoNotch = true, .getTone = true, .setTone = true, .getCtcss = true, .setCtcss = true,
     .getPbtInner = true, .setPbtInner = true, .getPbtOuter = true, .setPbtOuter = true,
     .getFilterShape = true, .setFilterShape = true, .getFilterWidth = true, .setFilterWidth = true,
-    .getDialLock = true, .setDialLock = true,
+    .getDialLock = true, .setDialLock = true, .getPanelLock = true, .setPanelLock = true,
     .getMonitor = true, .setMonitor = true, .getMonitorLevel = true, .setMonitorLevel = true,
+    .getSidetone = true, .setSidetone = true,
     .getTransceive = true, .setTransceive = true,
     .getTuner = true, .setTuner = true, .startTune = true,
     .getVfo = true, .setVfo = true, .getVfoMode = true, .setVfoMode = true,
     .getSplit = true, .setSplit = true, .getRit = true, .setRit = true,
     .getBandStack = true, .getAgc = true, .setAgc = true,
     .getAtt = true, .setAtt = true, .getPreamp = true, .setPreamp = true, .getRfGain = true, .setRfGain = true,
+    .getRfSqlKnob = true, .setRfSqlKnob = true,
     .getBreakIn = true, .setBreakIn = true,
     .getCwSpeed = true, .setCwSpeed = true, .getCwPitch = true, .setCwPitch = true,
+    .getCwDelay = true, .setCwDelay = true,
     .getProc = true, .setProc = true, .getMicGain = true, .setMicGain = true,
     .getVox = true, .setVox = true, .getRxWidth = true, .setRxWidth = true,
+    .getRxCut = true, .setRxCut = true,
 };
 
 // 16 02 00..02 and 11 00/20 (the IC-7300 and IC-705 CI-V guides; Hamlib: P.AMP1, P.AMP2 and
 // 20 dB). On 144 and 430 MHz the IC-705 has only one preamp, and its attenuator works on HF and
 // 50 MHz only: a set the radio refuses reads back as an error. 1A 03 the filter width (the CI-V
 // guides; Hamlib gives all three radios x1ax03_supported). 14 02 the RF gain, 0000..0255 (the
-// IC-7300, IC-705 and IC-7760 CI-V guides; Hamlib and flrig scale it so).
+// IC-7300, IC-705 and IC-7760 CI-V guides; Hamlib and flrig scale it so). 1A 05 the audio low and
+// high cut of each mode (the CI-V guides and manuals; Hamlib has none), protocol_ops_civ.cpp.
 constexpr SettingEncodings kIc7300Settings = {.preampLevels = 2, .attLevels = 1, .attDb = {20},
                                               .rfGain = RfGainEncoding::Civ,
                                               .rxFilter = RxFilterEncoding::Icom};
 
 // The IC-705: every IC-7300 command is in the IC-705 CI-V reference guide too, and Hamlib has
-// it. 1C 01 drives an external tuner (AH-705). It also has the repeater shift (0F 10..12).
+// it, but the RF/SQL Control menu, which its guide does not have. 1C 01 drives an external tuner
+// (AH-705). It also has the repeater shift (0F 10..12).
 constexpr RadioCapabilities kIc705Caps = [] {
   RadioCapabilities caps = kIc7300Caps;
   caps.getRptShift = true;
   caps.setRptShift = true;
+  caps.getRfSqlKnob = false;
+  caps.setRfSqlKnob = false;
   return caps;
 }();
 
 // The IC-7760: as the IC-7300 (its CI-V reference guide), but no transceive: Hamlib has no
-// address for it. Main and sub go through 29.
+// address for it. Main and sub go through 29. It has the APF, 16 32 00 off, 01 wide, 02 mid,
+// 03 narrow (its CI-V reference guide).
 constexpr RadioCapabilities kIc7760Caps = [] {
   RadioCapabilities caps = kIc7300Caps;
   caps.getTransceive = false;
   caps.setTransceive = false;
+  caps.getApfWidth = true;
+  caps.setApfWidth = true;
   return caps;
 }();
 
@@ -119,10 +130,13 @@ constexpr SettingEncodings kIc7100Settings = {.preampLevels = 2, .attLevels = 1,
 // The IC-7110: its CI-V reference guide (Dec. 2026) has every IC-7300 command, with 21 (RIT),
 // 25 and 26 for the main band, and 1C 03. 1C 01 drives its tuner. It has the repeater shift
 // (0F 10..12), as the IC-705. The band stacking register (1A 01) uses its own band codes (WFM, Air,
-// 144 and 430 too): off until checked on a radio.
+// 144 and 430 too): off until checked on a radio. Its guide has the RF/SQL Control menu, which the
+// IC-705's has not.
 constexpr RadioCapabilities kIc7110Caps = [] {
   RadioCapabilities caps = kIc705Caps;
   caps.getBandStack = false;
+  caps.getRfSqlKnob = true;
+  caps.setRfSqlKnob = true;
   return caps;
 }();
 
@@ -204,6 +218,7 @@ constexpr RadioCapabilities kKx2Caps = {
     .getFreq = true, .setFreq = true, .getMode = true, .setMode = true,
     .getSmeter = true, .getPower = true, .getRfPower = true, .setRfPower = true, .getSwr = true,
     .getNb = true, .setNb = true,
+    .getSidetone = true, .setSidetone = true,
     .getAgc = true, .setAgc = true,
     .getAtt = true, .setAtt = true, .getPreamp = true, .setPreamp = true, .getRfGain = true, .setRfGain = true,
     .getCwSpeed = true, .setCwSpeed = true,
@@ -269,11 +284,13 @@ constexpr RadioCapabilities kTs480Caps = {
     .getTone = true, .setTone = true, .getCtcss = true, .setCtcss = true,
     .getDialLock = true, .setDialLock = true,
     .getMonitor = true, .setMonitor = true, .getMonitorLevel = true, .setMonitorLevel = true,
+    .getSidetone = true, .setSidetone = true,
     .getTuner = true, .setTuner = true, .startTune = true,
     .getVfo = true, .setVfo = true, .getSplit = true, .setSplit = true, .getRit = true, .setRit = true,
     .getAgc = true, .setAgc = true,
     .getAtt = true, .setAtt = true, .getPreamp = true, .setPreamp = true, .getRfGain = true, .setRfGain = true,
-    .getCwSpeed = true, .setCwSpeed = true, .getCwDelay = true, .setCwDelay = true,
+    .getCwSpeed = true, .setCwSpeed = true, .getCwPitch = true, .setCwPitch = true,
+    .getCwDelay = true, .setCwDelay = true,
     .getProc = true, .setProc = true, .getMicGain = true, .setMicGain = true,
     .getVox = true, .setVox = true, .getRxWidth = true, .setRxWidth = true, .getRxCut = true, .setRxCut = true,
 };
@@ -282,7 +299,8 @@ constexpr RadioCapabilities kTs480Caps = {
 // RA00/RA01 (TS-480 PC command reference; Hamlib agrees, and has 12 dB for both, which the
 // reference does not give). PC in watts, 5..100 on the TS-480SAT (25 in AM; the HX goes to 200,
 // which is not offered); Hamlib and flrig agree. KS 10..60 WPM, SD 0..1000 ms in 50 ms steps, 0
-// full break-in (the reference; Hamlib agrees). No pitch: the sources disagree on its scale. SL and
+// full break-in (the reference; Hamlib agrees). The CW pitch is menu 34, 400..1000 Hz in 50 Hz
+// steps (the reference's menu table, Hamlib ts480.c; cat_setting_codec.h for its digits). SL and
 // SH the slope tune cuts in SSB, FM and AM (the reference and Hamlib; Hamlib has RTTY too, the
 // reference not), as they are with menu 45 (the data filter) off. FW the width in CW and FSK (the
 // reference, Hamlib and flrig). No IS: the reference gives no
@@ -293,7 +311,8 @@ constexpr SettingEncodings kTs480Settings = {
     .voxGainMax = 9, .agc = AgcEncoding::KenwoodGt, .frontEnd = FrontEndEncoding::Kenwood,
     .preampLevels = 1, .attLevels = 1, .rfGain = RfGainEncoding::KenwoodRg, .rfPower = RfPowerEncoding::PcWatts,
     .rfPowerMinWatts = 5,
-    .cwSpeedMinWpm = 10, .cwSpeedMaxWpm = 60, .cwDelay = VoxDelayEncoding::Ms4, .cwDelayMinMs = 0,
+    .cwSpeedMinWpm = 10, .cwSpeedMaxWpm = 60, .cwPitch = CwPitchEncoding::Ts480Menu34,
+    .cwDelay = VoxDelayEncoding::Ms4, .cwDelayMinMs = 0,
     .cwDelayMaxMs = 1000, .cwDelayStepMs = 50, .rxFilter = RxFilterEncoding::KenwoodTs480,
     .kenwoodTone = KenwoodToneTable::Ts480,
 };
@@ -397,6 +416,12 @@ constexpr RadioCapabilities kTs2000Caps = [] {
   caps.setNotchFreq = true;
   caps.getAutoBeatCancel = true;
   caps.setAutoBeatCancel = true;
+  // LK2, Lock All; LOCK is LK1, its frequency lock (the command table).
+  caps.getPanelLock = true;
+  caps.setPanelLock = true;
+  // No pitch: Hamlib has menu 31, which no second source confirms.
+  caps.getCwPitch = false;
+  caps.setCwPitch = false;
   return caps;
 }();
 
@@ -408,6 +433,7 @@ constexpr SettingEncodings kTs2000Settings = [] {
   settings.rfGain = RfGainEncoding::KenwoodRg255;
   settings.rxFilter = RxFilterEncoding::KenwoodTs2000;
   settings.kenwoodTone = KenwoodToneTable::Ts2000;
+  settings.cwPitch = CwPitchEncoding::None;
   return settings;
 }();
 
@@ -500,10 +526,12 @@ constexpr RadioCapabilities kFtdx10Caps = {
     .getTone = true, .setTone = true, .getCtcss = true, .setCtcss = true, .getRptShift = true, .setRptShift = true,
     .getDialLock = true, .setDialLock = true,
     .getMonitor = true, .setMonitor = true, .getMonitorLevel = true, .setMonitorLevel = true,
+    .getSidetone = true, .setSidetone = true,
     .getTuner = true, .setTuner = true, .startTune = true,
     .getVfo = true, .setVfo = true, .getVfoMode = true, .setVfoMode = true,
     .getSplit = true, .setSplit = true, .getAgc = true, .setAgc = true,
     .getAtt = true, .setAtt = true, .getPreamp = true, .setPreamp = true, .getRfGain = true, .setRfGain = true,
+    .getRfSqlKnob = true, .setRfSqlKnob = true,
     .getBreakIn = true, .setBreakIn = true, .getKeyer = true, .setKeyer = true,
     .getCwSpeed = true, .setCwSpeed = true, .getCwPitch = true, .setCwPitch = true,
     .getCwDelay = true, .setCwDelay = true,
@@ -552,7 +580,7 @@ constexpr SettingEncodings kFtdx10Settings = {
     .agc = AgcEncoding::YaesuGt0, .frontEnd = FrontEndEncoding::Yaesu, .preampLevels = 2,
     .attLevels = 3, .attDb = {6, 12, 18}, .rfGain = RfGainEncoding::YaesuRg0, .rfPower = RfPowerEncoding::PcWatts,
     .rfPowerMinWatts = 5,
-    .cwSpeedMinWpm = 4, .cwSpeedMaxWpm = 60, .cwPitchKp = true, .cwDelay = VoxDelayEncoding::YaesuSteps,
+    .cwSpeedMinWpm = 4, .cwSpeedMaxWpm = 60, .cwPitch = CwPitchEncoding::YaesuKp, .cwDelay = VoxDelayEncoding::YaesuSteps,
     .cwDelayMinMs = 30, .cwDelayMaxMs = 3000, .rxFilter = RxFilterEncoding::YaesuFtdx10,
 };
 
@@ -571,10 +599,12 @@ constexpr RadioCapabilities kFt891Caps = {
     .getNotch = true, .setNotch = true, .getAutoNotch = true, .setAutoNotch = true, .getTone = true, .setTone = true, .getCtcss = true, .setCtcss = true,
     .getRptShift = true, .setRptShift = true, .getDialLock = true, .setDialLock = true,
     .getMonitor = true, .setMonitor = true, .getMonitorLevel = true, .setMonitorLevel = true,
+    .getSidetone = true, .setSidetone = true,
     .getTuner = true, .setTuner = true, .startTune = true,
     .getVfo = true, .setVfo = true,
     .getSplit = true, .setSplit = true, .getAgc = true, .setAgc = true,
     .getAtt = true, .setAtt = true, .getPreamp = true, .setPreamp = true, .getRfGain = true, .setRfGain = true,
+    .getRfSqlKnob = true, .setRfSqlKnob = true,
     .getBreakIn = true, .setBreakIn = true, .getKeyer = true, .setKeyer = true,
     .getCwSpeed = true, .setCwSpeed = true, .getCwPitch = true, .setCwPitch = true,
     .getCwDelay = true, .setCwDelay = true,
@@ -596,7 +626,7 @@ constexpr SettingEncodings kFt891Settings = {
     .agc = AgcEncoding::YaesuGt0, .frontEnd = FrontEndEncoding::Yaesu, .preampLevels = 1, .attLevels = 1,
     .rfGain = RfGainEncoding::YaesuRg0Ft891, .rfPower = RfPowerEncoding::PcWatts, .rfPowerMinWatts = 5,
     .cwSpeedMinWpm = 4, .cwSpeedMaxWpm = 60,
-    .cwPitchKp = true, .cwDelay = VoxDelayEncoding::Ms4, .cwDelayMinMs = 30, .cwDelayMaxMs = 3000,
+    .cwPitch = CwPitchEncoding::YaesuKp, .cwDelay = VoxDelayEncoding::Ms4, .cwDelayMinMs = 30, .cwDelayMaxMs = 3000,
     .cwDelayStepMs = 10, .rxFilter = RxFilterEncoding::YaesuFt891,
 };
 
@@ -618,6 +648,9 @@ constexpr AsciiCommandSet kFtdx10Commands = {
     // BC0 is the main band on the FTDX101 (the CAT manuals, Hamlib newcat).
     .autoNotchGet = "BC0;", .autoNotchOnCmd = "BC01;", .autoNotchOffCmd = "BC00;",
     .lockGet = "LK;", .lockOnCmd = "LK1;", .lockOffCmd = "LK0;",
+    // RF/SQL VR in OPERATION SETTING, GENERAL: 0 RF, 1 SQL (the CAT manuals alone; Hamlib numbers the
+    // repeater shift items of the same menus as they do).
+    .rfSqlKnobMenu = "EX030104",
     .freqReplyPrefix = "FA", .modeReplyPrefix = "MD0", .ifReplyPrefix = "IF",
     .idReplyPrefix = "ID", .omReplyPrefix = "OM", .smeterReplyPrefix = "SM0",
     .powerReplyPrefix = "RM5", .swrReplyPrefix = "RM6", .nrReplyPrefix = "NR0",
@@ -631,6 +664,7 @@ constexpr AsciiCommandSet kFtdx101Commands = [] {
   cmds.lockOnCmd = "LK7;";
   cmds.lockOffCmd = "LK4;";
   cmds.lockOffDigits = "04";
+  cmds.rfSqlKnobMenu = "EX030107";
   cmds.ifGet = "";
   cmds.idGet = "";
   return cmds;
@@ -649,7 +683,7 @@ constexpr AsciiCommandSet kFt891Commands = {
     .vfoGet = "VS;", .vfoACmd = "VS0;", .vfoBCmd = "VS1;", .vfoSwapCmd = "SV;",
     .notchGet = "BP00;", .notchOnCmd = "BP00001;", .notchOffCmd = "BP00000;",
     .autoNotchGet = "BC0;", .autoNotchOnCmd = "BC01;", .autoNotchOffCmd = "BC00;",
-    .lockGet = "LK;", .lockOnCmd = "LK1;", .lockOffCmd = "LK0;",
+    .lockGet = "LK;", .lockOnCmd = "LK1;", .lockOffCmd = "LK0;", .rfSqlKnobMenu = "EX0505",
     .freqReplyPrefix = "FA", .modeReplyPrefix = "MD0", .ifReplyPrefix = "IF",
     .idReplyPrefix = "ID", .omReplyPrefix = "OM", .smeterReplyPrefix = "SM0",
     .powerReplyPrefix = "RM5", .swrReplyPrefix = "RM6", .nrReplyPrefix = "NR0",

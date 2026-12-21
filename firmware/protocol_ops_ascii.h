@@ -88,6 +88,9 @@ bool asciiQueryNotch(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs);
 bool asciiSetNotch(const RadioProfile& sp, bool on);
 bool asciiQueryLock(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs);
 bool asciiSetLock(const RadioProfile& sp, bool on);
+// What the RF/SQL knob does (the Yaesu menu commands->rfSqlKnobMenu).
+bool asciiQueryRfSqlKnob(const RadioProfile& sp, RfSqlKnob& out, uint32_t timeoutMs);
+bool asciiSetRfSqlKnob(const RadioProfile& sp, RfSqlKnob knob);
 bool asciiQueryYaesuTxState(const RadioProfile& sp, bool& txOut, uint32_t timeoutMs);
 // Speech processor (Yaesu PR0, TS-480 PR) and its level (PL, 0..100; on the TS-480 the input
 // level), mic gain (MG, 0..100), VOX (VX), its gain (VG, 0..settings.voxGainMax) and delay (VD,

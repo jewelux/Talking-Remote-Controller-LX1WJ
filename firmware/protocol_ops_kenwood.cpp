@@ -163,6 +163,30 @@ bool kenwoodSetMonitorEnabled(const RadioProfile& sp, bool on) {
   return true;
 }
 
+// ---- Panel lock ----
+
+// LK P1 P2 (the TS-2000's PC control command table): P1 0 off, 1 F.LOCK, 2 A.LOCK (Lock All); P2 the
+// lock of an RC-2000 panel, set along with it, as Hamlib does for the frequency lock.
+bool kenwoodQueryPanelLock(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs) {
+  if (!sp.caps.getPanelLock || sp.model != RadioModel::Ts2000) return false;
+  AsciiReply line;
+  uint16_t digits = 0;
+  if (!transactAsciiCommand("LK;", line, "LK", timeoutMs) || !asciiDigitsDecode(line.c_str() + 2, 2, digits)) {
+    return false;
+  }
+  onOut = digits / 10 == 2;
+  return true;
+}
+
+bool kenwoodSetPanelLock(const RadioProfile& sp, bool on) {
+  if (!sp.caps.setPanelLock || sp.model != RadioModel::Ts2000) return false;
+  bool isOn = false;
+  if (!kenwoodQueryPanelLock(sp, isOn, kCatReplyTimeoutMs)) return false;
+  // Nothing to send; LK00 would switch a frequency lock off.
+  if (isOn == on) return true;
+  return asciiSendAndVerify(sp, on ? "LK21;" : "LK00;", kenwoodQueryPanelLock, on);
+}
+
 // ---- Beat cancel and manual notch ----
 
 // The BC digit on the TS-2000.

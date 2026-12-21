@@ -6,7 +6,8 @@
 //
 // Sources: the FTDX10 (2204-D), FTDX101MP (1912-D), FTDX101D (1904-A) and FT-891 (1710-B, 1609-A0)
 // CAT manuals, Hamlib newcat.c, ftdx10.c, ftdx101.c, ft891.c, icom.c and ts480.c, flrig FTdx10,
-// FTdx101D and FT891, the IC-7300, IC-705 and IC-7760 CI-V guides, the TS-480 PC command reference.
+// FTdx101D and FT891, the IC-7300, IC-705, IC-7110 and IC-7760 CI-V guides, the IC-7100 manual, the
+// TS-480 PC command reference.
 
 #include <stddef.h>
 #include <stdint.h>
@@ -65,7 +66,7 @@ enum class RxFilterRead : uint8_t { Ok, NoReply, Unknown };
 
 // The scale of level (Width, LowCut, HighCut and the slopes) in group on a radio of encoding;
 // false where it has none (a Yaesu width in AM or FM, a TS-480 cut in CW or width in SSB, FM on the
-// FT-891).
+// FT-891, an Icom cut slope).
 bool rxFilterScaleFor(RxFilterEncoding encoding, RxFilterLevel level, FilterModeGroup group,
                       RxFilterScale& out);
 // The code of value: 0 is the zero code where the scale has one; any other value goes to the
@@ -151,3 +152,9 @@ bool kenwoodNotchFreqEncode(int16_t hz, char* out, size_t size);
 // (AM). False on a byte that is not BCD.
 bool civWidthCodeDecode(uint8_t raw, uint8_t& codeOut);
 uint8_t civWidthCodeEncode(uint8_t code);
+// 1A 05, the RX HPF/LPF menu of a mode: two BCD bytes, the low cut (00 through, 01..20 = 100..2000
+// Hz), then the high cut (05..24 = 500..2400 Hz, 25 through). One byte of level (LowCut or HighCut)
+// as the code of its scale (rxFilterScaleFor, off as code 0), and back. False on a byte that is not
+// BCD or not on the scale, and for the other levels.
+bool civCutDecode(RxFilterLevel level, uint8_t raw, uint8_t& codeOut);
+bool civCutEncode(RxFilterLevel level, uint8_t code, uint8_t& rawOut);

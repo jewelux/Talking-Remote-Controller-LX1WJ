@@ -111,10 +111,20 @@ bool steppedLevelSetRange(RxLevel level, uint16_t& minOut, uint16_t& maxOut) {
   return asciiRxLevelRange(currentProfile(), level, true, minOut, maxOut);
 }
 
+// The Elecraft ML is the level of the mode the radio is in: the sidetone only in CW and CW-R.
+static FeatureStatus steppedLevelModeReady(RxLevel level) {
+  if (level != RxLevel::Sidetone || currentProtocolType() != PROTO_ELECRAFT_ASCII) return FeatureStatus::Ok;
+  uint8_t mode = 0;
+  if (!queryMode(mode, kCatReplyTimeoutMs)) return failure(FeatureStatus::NoReply);
+  return mode == 0x03 || mode == 0x07 ? FeatureStatus::Ok : FeatureStatus::Unsupported;
+}
+
 FeatureStatus steppedLevelQuery(RxLevel level, uint16_t& valueOut) {
   uint16_t min = 0;
   uint16_t max = 0;
   if (!steppedLevelRange(level, min, max)) return FeatureStatus::Unsupported;
+  const FeatureStatus ready = steppedLevelModeReady(level);
+  if (ready != FeatureStatus::Ok) return ready;
   return asciiQueryRxLevel(currentProfile(), level, valueOut, kCatReplyTimeoutMs) ? FeatureStatus::Ok
                                                                      : failure(FeatureStatus::NoReply);
 }
@@ -124,6 +134,8 @@ FeatureStatus steppedLevelSet(RxLevel level, uint16_t value, uint16_t& valueOut)
   uint16_t max = 0;
   if (!steppedLevelSetRange(level, min, max)) return FeatureStatus::Unsupported;
   if (value < min || value > max) return FeatureStatus::Invalid;
+  const FeatureStatus ready = steppedLevelModeReady(level);
+  if (ready != FeatureStatus::Ok) return ready;
   if (!asciiSetRxLevel(currentProfile(), level, value)) return failure(FeatureStatus::Failed);
   valueOut = value;
   return FeatureStatus::Ok;
@@ -140,6 +152,39 @@ FeatureStatus steppedLevelStep(RxLevel level, int delta, uint16_t& valueOut) {
   if (next < min) next = min;
   if (next > max) next = max;
   return steppedLevelSet(level, (uint16_t)next, valueOut);
+}
+
+// ---- CI-V sidetone level, in percent ----
+
+bool civSidetoneSupported() {
+  uint16_t addr = 0;
+  return isCiv() && currentProfile().caps.getSidetone && civSidetoneAddr(currentRadioModel(), addr);
+}
+
+FeatureStatus civSidetoneQuery(uint16_t& percentOut) {
+  if (!civSidetoneSupported()) return FeatureStatus::Unsupported;
+  uint16_t raw = 0;
+  if (!civQuerySidetone(currentProfile(), raw, kCatReplyTimeoutMs)) return failure(FeatureStatus::NoReply);
+  percentOut = levelRawToPercent(raw);
+  return FeatureStatus::Ok;
+}
+
+FeatureStatus civSidetoneSet(uint16_t percent, uint16_t& percentOut) {
+  if (!civSidetoneSupported() || !currentProfile().caps.setSidetone) return FeatureStatus::Unsupported;
+  if (percent > 100) return FeatureStatus::Invalid;
+  if (!civSetSidetone(currentProfile(), levelPercentToRaw(percent))) return failure(FeatureStatus::Failed);
+  if (civSidetoneQuery(percentOut) != FeatureStatus::Ok) percentOut = percent;
+  return FeatureStatus::Ok;
+}
+
+FeatureStatus civSidetoneStep(int delta, uint16_t& percentOut) {
+  uint16_t now = 0;
+  const FeatureStatus status = civSidetoneQuery(now);
+  if (status != FeatureStatus::Ok) return status;
+  int next = (int)now + delta;
+  if (next < 0) next = 0;
+  if (next > 100) next = 100;
+  return civSidetoneSet((uint16_t)next, percentOut);
 }
 
 // ---- Auto notch ----
@@ -236,6 +281,73 @@ FeatureStatus autoBeatCancelToggle(bool& on) {
   const FeatureStatus set = autoBeatCancelSet(!now);
   if (set == FeatureStatus::Ok) on = !now;
   return set;
+}
+
+// ---- Panel lock ----
+
+// By protocol and model too: with EXPERIMENTAL every cap is on.
+static bool hasPanelLock() {
+  return (isCiv() || currentRadioModel() == RadioModel::Ts2000) && currentProfile().caps.getPanelLock;
+}
+
+FeatureStatus panelLockQuery(bool& on) {
+  if (!hasPanelLock()) return FeatureStatus::Unsupported;
+  return queryPanelLock(on, kCatReplyTimeoutMs) ? FeatureStatus::Ok : failure(FeatureStatus::NoReply);
+}
+
+// now: the panel lock read before.
+static FeatureStatus panelLockChange(bool now, bool on) {
+  if (!currentProfile().caps.setPanelLock) return FeatureStatus::Unsupported;
+  if (!setPanelLock(on)) return failure(FeatureStatus::Failed);
+  if (on || now) rememberDialLockState(on);
+  return FeatureStatus::Ok;
+}
+
+FeatureStatus panelLockSet(bool on) {
+  bool now = false;
+  const FeatureStatus status = panelLockQuery(now);
+  return status == FeatureStatus::Ok ? panelLockChange(now, on) : status;
+}
+
+FeatureStatus panelLockToggle(bool& on) {
+  bool now = false;
+  FeatureStatus status = panelLockQuery(now);
+  if (status == FeatureStatus::Ok) status = panelLockChange(now, !now);
+  if (status == FeatureStatus::Ok) on = !now;
+  return status;
+}
+
+// ---- RF/SQL knob ----
+
+static bool hasRfSqlKnob() {
+  return (isCiv() || currentProtocolType() == PROTO_YAESU_FTDX_ASCII) && currentProfile().caps.getRfSqlKnob;
+}
+
+FeatureStatus rfSqlKnobQuery(RfSqlKnob& out) {
+  if (!hasRfSqlKnob()) return FeatureStatus::Unsupported;
+  return queryRfSqlKnob(out, kCatReplyTimeoutMs) ? FeatureStatus::Ok : failure(FeatureStatus::NoReply);
+}
+
+bool rfSqlKnobHas(RfSqlKnob knob) {
+  uint8_t code = 0;
+  return hasRfSqlKnob() && rfSqlKnobCode(isCiv(), knob, code);
+}
+
+FeatureStatus rfSqlKnobSet(RfSqlKnob knob) {
+  if (!rfSqlKnobHas(knob) || !currentProfile().caps.setRfSqlKnob) return FeatureStatus::Unsupported;
+  return setRfSqlKnob(knob) ? FeatureStatus::Ok : failure(FeatureStatus::Failed);
+}
+
+FeatureStatus rfSqlKnobNext(RfSqlKnob& out) {
+  RfSqlKnob knob = RfSqlKnob::RfGain;
+  FeatureStatus status = rfSqlKnobQuery(knob);
+  if (status != FeatureStatus::Ok) return status;
+  uint8_t code = 0;
+  rfSqlKnobCode(isCiv(), knob, code);
+  rfSqlKnobAt(isCiv(), (uint8_t)((code + 1) % rfSqlKnobCount(isCiv())), knob);
+  status = rfSqlKnobSet(knob);
+  if (status == FeatureStatus::Ok) out = knob;
+  return status;
 }
 
 // ---- Attenuator ----

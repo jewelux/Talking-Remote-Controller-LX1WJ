@@ -62,22 +62,50 @@ static bool civSettleAndVerify(const RadioProfile& sp, bool (*query)(const Radio
   return query(sp, readBack, kCatReplyTimeoutMs) && readBack == expected;
 }
 
-static bool civQueryMenuByte(uint8_t group, uint16_t item, uint8_t& valueOut, uint32_t timeoutMs) {
+// The data bytes of a 1A menu item: 1A group item -> 1A group item data (len bytes, at most 2).
+static bool civQueryMenuData(uint8_t group, uint16_t item, uint8_t* dataOut, uint8_t len, uint32_t timeoutMs) {
   civFlushInput();
   const uint8_t sub[] = {group, (uint8_t)((item >> 8) & 0xFF), (uint8_t)(item & 0xFF)};
   civSend(0x1A, sub, 3);
   const std::optional<CivFrame> d = waitReply(0x1A, timeoutMs);
-  if (!d || d->payloadLen < 4) return false;
+  if (!d || d->payloadLen < 3 + len) return false;
   if (d->payload[0] != group || d->payload[1] != ((item >> 8) & 0xFF) || d->payload[2] != (item & 0xFF)) return false;
-  valueOut = d->payload[3];
+  memcpy(dataOut, d->payload.data() + 3, len);
   return true;
 }
 
-static bool civSetMenuByte(uint8_t group, uint16_t item, uint8_t value) {
+static bool civSetMenuData(uint8_t group, uint16_t item, const uint8_t* data, uint8_t len) {
+  uint8_t pl[5] = {group, (uint8_t)((item >> 8) & 0xFF), (uint8_t)(item & 0xFF)};
+  if (len > sizeof(pl) - 3) return false;
+  memcpy(pl + 3, data, len);
   civFlushInput();
-  const uint8_t pl[] = {group, (uint8_t)((item >> 8) & 0xFF), (uint8_t)(item & 0xFF), value};
-  civSend(0x1A, pl, 4);
+  civSend(0x1A, pl, 3u + len);
   return true;
+}
+
+static bool civQueryMenuByte(uint8_t group, uint16_t item, uint8_t& valueOut, uint32_t timeoutMs) {
+  return civQueryMenuData(group, item, &valueOut, 1, timeoutMs);
+}
+
+static bool civSetMenuByte(uint8_t group, uint16_t item, uint8_t value) {
+  return civSetMenuData(group, item, &value, 1);
+}
+
+// A menu level as two BCD bytes, 0000..0255: 1A group item -> 1A group item hi lo.
+static bool civQueryMenuLevel(uint8_t group, uint16_t item, uint16_t& valueOut, uint32_t timeoutMs) {
+  uint8_t data[2] = {};
+  if (!civQueryMenuData(group, item, data, sizeof(data), timeoutMs) || !bcdBytesValid(data, 2)) return false;
+  const uint64_t value = bcdDecodeMsbFirst(data, 2);
+  if (value > 255) return false;
+  valueOut = (uint16_t)value;
+  return true;
+}
+
+static bool civSetMenuLevel(uint8_t group, uint16_t item, uint16_t value) {
+  if (value > 255) return false;
+  uint8_t data[2] = {};
+  bcdEncodeMsbFirst(value, data, 2);
+  return civSetMenuData(group, item, data, sizeof(data));
 }
 
 // A level as two BCD bytes after the sub-command, 0000..0255: cmd sub -> cmd sub hi lo (14, 15).
@@ -350,15 +378,16 @@ bool civQueryVoxGain(const RadioProfile& sp, uint16_t& valueOut, uint32_t timeou
 }
 
 // The 1A 05 menu address of the VOX delay, where Hamlib's VOXDELAY and the model's CI-V guide
-// agree (on the IC-7100, 0165 in both; the IC-7110 at 0425, from its guide alone). Other models
-// keep it elsewhere (the IC-7300 MK2 at 0267, the IC-9700 at 0330). The IC-7760 has none here:
-// Hamlib says 0182, its guide 0365, and 0182 is its Internet access line.
+// agree (on the IC-7100, 0165 in both), else from the guide alone: the IC-7110 at 0425, the IC-7760
+// at 0365 (Function > VOX; Hamlib's 0182 is its Internet access line). Other models keep it
+// elsewhere (the IC-7300 MK2 at 0267, the IC-9700 at 0330).
 bool civVoxDelayAddr(RadioModel model, uint16_t& addrOut) {
   switch (model) {
     case RadioModel::Ic7300: addrOut = 0x0191; return true;
     case RadioModel::Ic705: addrOut = 0x0359; return true;
     case RadioModel::Ic7100: addrOut = 0x0165; return true;
     case RadioModel::Ic7110: addrOut = 0x0425; return true;
+    case RadioModel::Ic7760: addrOut = 0x0365; return true;
     default: return false;
   }
 }
@@ -589,6 +618,36 @@ bool civSetCwSpeedWpm(const RadioProfile& sp, uint16_t wpm) {
   return civSettleAndVerify(sp, civQueryCwSpeedWpm, wpm);
 }
 
+// 16 32, the IC-7760's APF (its CI-V reference guide).
+bool civQueryApfWidth(const RadioProfile& sp, ApfWidth& out, uint32_t timeoutMs) {
+  if (sp.protocol != PROTO_CIV || !sp.caps.getApfWidth) return false;
+  uint8_t raw = 0;
+  return civQuerySubByte(0x16, 0x32, raw, timeoutMs) && civApfWidthDecode(raw, out);
+}
+
+bool civSetApfWidth(const RadioProfile& sp, ApfWidth width) {
+  if (sp.protocol != PROTO_CIV || !sp.caps.setApfWidth) return false;
+  if (!civSetSubByte(0x16, 0x32, (uint8_t)width)) return false;
+  return civSettleAndVerify(sp, civQueryApfWidth, width);
+}
+
+// 14 0F: 0000 = 2.0 dots, 0255 = 13.0 dots (the IC-7300, IC-705, IC-7760, IC-7100 and IC-7110 CI-V
+// guides; Hamlib).
+bool civQueryCwDelayTenths(const RadioProfile& sp, uint16_t& tenthsOut, uint32_t timeoutMs) {
+  if (sp.protocol != PROTO_CIV || !sp.caps.getCwDelay) return false;
+  uint16_t raw = 0;
+  if (!civQuery14Value(0x0F, raw, timeoutMs) || raw > 255) return false;
+  tenthsOut = civBreakInDelayRawToTenths(raw);
+  return true;
+}
+
+bool civSetCwDelayTenths(const RadioProfile& sp, uint16_t tenths) {
+  if (sp.protocol != PROTO_CIV || !sp.caps.setCwDelay) return false;
+  if (tenths < kCivBreakInDelayMinTenths || tenths > kCivBreakInDelayMaxTenths) return false;
+  if (!civSet14Value(0x0F, civBreakInDelayTenthsToRaw(tenths))) return false;
+  return civSettleAndVerify(sp, civQueryCwDelayTenths, tenths);
+}
+
 // A 16 function that is only off (00) or on (01); any other byte is not a valid reply.
 static bool civQuery16OnOff(uint8_t subcmd, bool& onOut, uint32_t timeoutMs) {
   uint8_t raw = 0;
@@ -700,6 +759,78 @@ bool civSetDialLock(const RadioProfile& sp, bool on) {
   return civSettleAndVerify(sp, civQueryDialLock, on);
 }
 
+// The 1A 05 menu address of the Lock Function (00 MAIN DIAL, 01 PANEL), which says what 16 50 locks:
+// the command tables of the IC-7300 and IC-7100 manuals, the IC-705 and IC-7110 CI-V guides and the
+// IC-7760 reference manual. Hamlib has none of them.
+static bool civLockFunctionAddr(RadioModel model, uint16_t& addrOut) {
+  switch (model) {
+    case RadioModel::Ic7300: addrOut = 0x0045; return true;
+    case RadioModel::Ic705: addrOut = 0x0063; return true;
+    case RadioModel::Ic7100: addrOut = 0x0025; return true;
+    case RadioModel::Ic7760: addrOut = 0x0077; return true;
+    case RadioModel::Ic7110: addrOut = 0x0064; return true;
+    default: return false;
+  }
+}
+
+static bool civQueryLockFunctionPanel(const RadioProfile& sp, bool& panelOut, uint32_t timeoutMs) {
+  uint16_t addr = 0;
+  uint8_t raw = 0;
+  if (!civLockFunctionAddr(sp.model, addr) || !civQueryMenuByte(0x05, addr, raw, timeoutMs) || raw > 0x01) return false;
+  panelOut = raw == 0x01;
+  return true;
+}
+
+static bool civSetLockFunctionPanel(const RadioProfile& sp, bool panel) {
+  uint16_t addr = 0;
+  if (!civLockFunctionAddr(sp.model, addr)) return false;
+  if (!civSetMenuByte(0x05, addr, panel ? 0x01 : 0x00)) return false;
+  return civSettleAndVerify(sp, civQueryLockFunctionPanel, panel);
+}
+
+bool civQueryPanelLock(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs) {
+  if (sp.protocol != PROTO_CIV || !sp.caps.getPanelLock) return false;
+  bool locked = false;
+  bool panel = false;
+  if (!civQueryDialLock(sp, locked, timeoutMs) || !civQueryLockFunctionPanel(sp, panel, timeoutMs)) return false;
+  onOut = locked && panel;
+  return true;
+}
+
+bool civSetPanelLock(const RadioProfile& sp, bool on) {
+  if (sp.protocol != PROTO_CIV || !sp.caps.setPanelLock) return false;
+  if (on) return civSetLockFunctionPanel(sp, true) && civSetDialLock(sp, true);
+  bool panel = false;
+  if (!civQueryLockFunctionPanel(sp, panel, kCatReplyTimeoutMs)) return false;
+  return !panel || (civSetDialLock(sp, false) && civSetLockFunctionPanel(sp, false));
+}
+
+// The 1A 05 menu address of the RF/SQL Control, from the same manuals. The IC-705's guide has none.
+static bool civRfSqlKnobAddr(RadioModel model, uint16_t& addrOut) {
+  switch (model) {
+    case RadioModel::Ic7300: addrOut = 0x0025; return true;
+    case RadioModel::Ic7100: addrOut = 0x0007; return true;
+    case RadioModel::Ic7760: addrOut = 0x0030; return true;
+    case RadioModel::Ic7110: addrOut = 0x0036; return true;
+    default: return false;
+  }
+}
+
+bool civQueryRfSqlKnob(const RadioProfile& sp, RfSqlKnob& out, uint32_t timeoutMs) {
+  uint16_t addr = 0;
+  uint8_t code = 0;
+  if (sp.protocol != PROTO_CIV || !sp.caps.getRfSqlKnob || !civRfSqlKnobAddr(sp.model, addr)) return false;
+  return civQueryMenuByte(0x05, addr, code, timeoutMs) && rfSqlKnobAt(true, code, out);
+}
+
+bool civSetRfSqlKnob(const RadioProfile& sp, RfSqlKnob knob) {
+  uint16_t addr = 0;
+  uint8_t code = 0;
+  if (sp.protocol != PROTO_CIV || !sp.caps.setRfSqlKnob || !civRfSqlKnobAddr(sp.model, addr)) return false;
+  if (!rfSqlKnobCode(true, knob, code) || !civSetMenuByte(0x05, addr, code)) return false;
+  return civSettleAndVerify(sp, civQueryRfSqlKnob, knob);
+}
+
 // 16 56: the DSP filter type (00 sharp, 01 soft).
 bool civQueryFilterShape(const RadioProfile& sp, bool& softOut, uint32_t timeoutMs) {
   if (sp.protocol != PROTO_CIV || !sp.caps.getFilterShape) return false;
@@ -755,6 +886,106 @@ bool civSetRxWidth(const RadioProfile& sp, FilterModeGroup group, uint16_t hz) {
   return civQueryRxWidth(sp, group, readBack, kCatReplyTimeoutMs) == RxFilterRead::Ok && readBack == hz;
 }
 
+// The 1A 05 RX HPF/LPF menu item of group: the IC-7300 manual, the IC-705, IC-7110 and IC-7760 CI-V
+// guides, the IC-7100 manual. Hamlib has none of them. The IC-7100's table gives its CW (0070) and
+// RTTY (0071) items the data of a tone level, not the cuts, so they are left out.
+static bool civRxCutAddr(RadioModel model, FilterModeGroup group, uint16_t& addrOut) {
+  switch (model) {
+    case RadioModel::Ic7300:
+    case RadioModel::Ic7760:
+    case RadioModel::Ic705:
+    case RadioModel::Ic7110: {
+      const bool cwAt10 = model == RadioModel::Ic7300 || model == RadioModel::Ic7760;
+      switch (group) {
+        case FilterModeGroup::Ssb: addrOut = 0x0001; return true;
+        case FilterModeGroup::Am: addrOut = 0x0004; return true;
+        case FilterModeGroup::Fm: addrOut = 0x0007; return true;
+        case FilterModeGroup::Cw: addrOut = cwAt10 ? 0x0010 : 0x0015; return true;
+        case FilterModeGroup::Rtty: addrOut = cwAt10 ? 0x0011 : 0x0016; return true;
+        default: return false;
+      }
+    }
+    case RadioModel::Ic7100:
+      switch (group) {
+        case FilterModeGroup::Ssb: addrOut = 0x0056; return true;
+        case FilterModeGroup::Am: addrOut = 0x0059; return true;
+        case FilterModeGroup::Fm: addrOut = 0x0062; return true;
+        default: return false;
+      }
+    default: return false;
+  }
+}
+
+bool civRxCutAvailable(const RadioProfile& sp, FilterModeGroup group) {
+  uint16_t addr = 0;
+  return sp.protocol == PROTO_CIV && civRxCutAddr(sp.model, group, addr);
+}
+
+// Both cuts of a mode's menu item as the codes of their scales.
+struct CivCuts {
+  uint8_t low = 0;
+  uint8_t high = 0;
+};
+
+static RxFilterRead civQueryCuts(uint16_t addr, CivCuts& out, uint32_t timeoutMs) {
+  uint8_t data[2] = {};
+  if (!civQueryMenuData(0x05, addr, data, sizeof(data), timeoutMs)) return RxFilterRead::NoReply;
+  if (!civCutDecode(RxFilterLevel::LowCut, data[0], out.low) || !civCutDecode(RxFilterLevel::HighCut, data[1], out.high)) {
+    return RxFilterRead::Unknown;
+  }
+  return RxFilterRead::Ok;
+}
+
+static bool civIsCutLevel(RxFilterLevel level) {
+  return level == RxFilterLevel::LowCut || level == RxFilterLevel::HighCut;
+}
+
+RxFilterRead civQueryRxCut(const RadioProfile& sp, RxFilterLevel level, FilterModeGroup group, uint16_t& hzOut,
+                           uint32_t timeoutMs) {
+  uint16_t addr = 0;
+  RxFilterScale scale;
+  if (sp.protocol != PROTO_CIV || !sp.caps.getRxCut || !civIsCutLevel(level) || !civRxCutAddr(sp.model, group, addr) ||
+      !rxFilterScaleFor(RxFilterEncoding::Icom, level, group, scale)) {
+    return RxFilterRead::NoReply;
+  }
+  CivCuts cuts;
+  const RxFilterRead read = civQueryCuts(addr, cuts, timeoutMs);
+  if (read != RxFilterRead::Ok) return read;
+  hzOut = scale.valueOf(level == RxFilterLevel::LowCut ? cuts.low : cuts.high);
+  return RxFilterRead::Ok;
+}
+
+// The command sets both cuts: the other one is read first and sent back as it was. A low cut at or
+// above the high cut is refused, as the guides ask for the low cut below the high.
+bool civSetRxCut(const RadioProfile& sp, RxFilterLevel level, FilterModeGroup group, uint16_t hz) {
+  uint16_t addr = 0;
+  RxFilterScale lowScale;
+  RxFilterScale highScale;
+  if (sp.protocol != PROTO_CIV || !sp.caps.setRxCut || !civIsCutLevel(level) || !civRxCutAddr(sp.model, group, addr) ||
+      !rxFilterScaleFor(RxFilterEncoding::Icom, RxFilterLevel::LowCut, group, lowScale) ||
+      !rxFilterScaleFor(RxFilterEncoding::Icom, RxFilterLevel::HighCut, group, highScale)) {
+    return false;
+  }
+  const bool low = level == RxFilterLevel::LowCut;
+  const RxFilterScale& scale = low ? lowScale : highScale;
+  const uint8_t code = rxFilterScaleCodeOf(scale, hz);
+  if (scale.valueOf(code) != hz) return false;
+  CivCuts cuts;
+  if (civQueryCuts(addr, cuts, kCatReplyTimeoutMs) != RxFilterRead::Ok) return false;
+  (low ? cuts.low : cuts.high) = code;
+  const uint16_t lowHz = lowScale.valueOf(cuts.low);
+  const uint16_t highHz = highScale.valueOf(cuts.high);
+  if (lowHz != 0 && highHz != 0 && lowHz >= highHz) return false;
+  uint8_t data[2] = {};
+  if (!civCutEncode(RxFilterLevel::LowCut, cuts.low, data[0]) || !civCutEncode(RxFilterLevel::HighCut, cuts.high, data[1])) {
+    return false;
+  }
+  if (!civSetMenuData(0x05, addr, data, sizeof(data))) return false;
+  civSettleAfterWrite();
+  uint16_t readBack = 0;
+  return civQueryRxCut(sp, level, group, readBack, kCatReplyTimeoutMs) == RxFilterRead::Ok && readBack == hz;
+}
+
 // 16 45: the monitor (1C 02 is the transmit frequency monitor, a different function).
 bool civQueryMonitorEnabled(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs) {
   if (sp.protocol != PROTO_CIV || !sp.caps.getMonitor) return false;
@@ -776,6 +1007,34 @@ bool civSetMonitorLevel(const RadioProfile& sp, uint16_t value) {
   if (sp.protocol != PROTO_CIV || !sp.caps.setMonitorLevel) return false;
   if (!civSet14Value(0x15, value)) return false;
   return civSettleAndVerify(sp, civQueryMonitorLevel, value);
+}
+
+// The 1A 05 menu address of the CW Side Tone Level (KEYER > EDIT/SET > CW-KEY SET), 0000..0255 for
+// 0..100 %: the command tables of the IC-7300 Full Manual ("CW side tone gain") and the IC-7100
+// Full Manual, and the IC-705, IC-7110 and IC-7760 CI-V reference guides. Hamlib has none of them.
+// The IC-7300 MK2 keeps it at 0218.
+bool civSidetoneAddr(RadioModel model, uint16_t& addrOut) {
+  switch (model) {
+    case RadioModel::Ic7300: addrOut = 0x0158; return true;
+    case RadioModel::Ic705: addrOut = 0x0249; return true;
+    case RadioModel::Ic7100: addrOut = 0x0132; return true;
+    case RadioModel::Ic7110: addrOut = 0x0291; return true;
+    case RadioModel::Ic7760: addrOut = 0x0286; return true;
+    default: return false;
+  }
+}
+
+bool civQuerySidetone(const RadioProfile& sp, uint16_t& valueOut, uint32_t timeoutMs) {
+  uint16_t addr = 0;
+  if (sp.protocol != PROTO_CIV || !sp.caps.getSidetone || !civSidetoneAddr(sp.model, addr)) return false;
+  return civQueryMenuLevel(0x05, addr, valueOut, timeoutMs);
+}
+
+bool civSetSidetone(const RadioProfile& sp, uint16_t value) {
+  uint16_t addr = 0;
+  if (sp.protocol != PROTO_CIV || !sp.caps.setSidetone || !civSidetoneAddr(sp.model, addr)) return false;
+  if (!civSetMenuLevel(0x05, addr, value)) return false;
+  return civSettleAndVerify(sp, civQuerySidetone, value);
 }
 
 // The 1A 05 menu address of the CI-V transceive setting, as the model's CI-V guide and Hamlib

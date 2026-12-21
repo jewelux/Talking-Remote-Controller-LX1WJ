@@ -85,10 +85,16 @@ struct RadioCapabilities {
   bool setFilterWidth = false;
   bool getDialLock = false;
   bool setDialLock = false;
+  // The panel lock: the keys and controls too, not only the dial.
+  bool getPanelLock = false;
+  bool setPanelLock = false;
   bool getMonitor = false;
   bool setMonitor = false;
   bool getMonitorLevel = false;
   bool setMonitorLevel = false;
+  // The CW sidetone level over CAT. The FT-8x7 has its own, in its EEPROM.
+  bool getSidetone = false;
+  bool setSidetone = false;
   bool getTransceive = false;
   bool setTransceive = false;
   bool getTuner = false;
@@ -114,6 +120,9 @@ struct RadioCapabilities {
   // The RF gain over CAT, sent as settings.rfGain says.
   bool getRfGain = false;
   bool setRfGain = false;
+  // What the RF/SQL knob does, over CAT (RfSqlKnob). The FT-8x7 has its own, in its EEPROM.
+  bool getRfSqlKnob = false;
+  bool setRfSqlKnob = false;
   // CW break-in and the electronic keyer. The FT-8x7 reads them from its EEPROM and writes them
   // there under setRadioMenu.
   bool getBreakIn = false;
@@ -152,6 +161,9 @@ struct RadioCapabilities {
   bool setContour = false;
   bool getApf = false;
   bool setApf = false;
+  // The IC-7760's APF, off or one of three widths in one setting (ApfWidth), not getApf's on/off.
+  bool getApfWidth = false;
+  bool setApfWidth = false;
   bool getRxCut = false;
   bool setRxCut = false;
   // FT-8x7: the settings written to the EEPROM: the menu item and soft key row, AGC, the mic
@@ -300,6 +312,9 @@ struct AsciiCommandSet {
   // The first reply digits that mean unlocked. The FTDX101 locks main and sub apart: LK7 locks
   // both, LK4 unlocks both, and a read of 0 or 4 is unlocked (Hamlib newcat).
   const char* lockOffDigits = "0";
+  // The EX menu item of the RF/SQL knob, as its read command without the ';' and as the start of its
+  // reply: 0 RF gain, 1 squelch.
+  const char* rfSqlKnobMenu = "";
   const char* freqReplyPrefix = "";
   const char* modeReplyPrefix = "";
   const char* ifReplyPrefix = "";
@@ -354,6 +369,13 @@ enum class VoxDelayEncoding : uint8_t {
   Ms4,         // VDnnnn in ms, in voxDelayStepMs steps (FT-891, TS-480)
 };
 
+// How an ASCII radio sets the CW pitch.
+enum class CwPitchEncoding : uint8_t {
+  None,        // no pitch command that two sources agree on
+  YaesuKp,     // KP00..75 = 300..1050 Hz (FTDX10, FTDX101, FT-891)
+  Ts480Menu34, // EX0340000, 00..12 = 400..1000 Hz (TS-480)
+};
+
 // The setting values that differ between models. CI-V keeps the rest in code (civVoxDelayAddr),
 // the FT-8x7 in its EEPROM map.
 struct SettingEncodings {
@@ -375,12 +397,12 @@ struct SettingEncodings {
   // An ASCII radio's RF power, rfPowerMinWatts..the profile's rfPowerMaxWatts. CI-V uses 14 0A.
   RfPowerEncoding rfPower = RfPowerEncoding::None;
   uint8_t rfPowerMinWatts = 0;
-  // An ASCII radio's CW: KS in WPM, cwSpeedMinWpm..cwSpeedMaxWpm (0 where none); KP the Yaesu
-  // way, 00..75 = 300..1050 Hz; SD as cwDelay says, cwDelayMinMs..cwDelayMaxMs (YaesuSteps the
-  // VD table, Ms4 in cwDelayStepMs steps). CI-V uses 14 0C for the speed and 14 09 for the pitch.
+  // An ASCII radio's CW: KS in WPM, cwSpeedMinWpm..cwSpeedMaxWpm (0 where none); the pitch as
+  // cwPitch says; SD as cwDelay says, cwDelayMinMs..cwDelayMaxMs (YaesuSteps the VD table, Ms4 in
+  // cwDelayStepMs steps). CI-V uses 14 0C for the speed and 14 09 for the pitch.
   uint8_t cwSpeedMinWpm = 0;
   uint8_t cwSpeedMaxWpm = 0;
-  bool cwPitchKp = false;
+  CwPitchEncoding cwPitch = CwPitchEncoding::None;
   VoxDelayEncoding cwDelay = VoxDelayEncoding::None;
   uint16_t cwDelayMinMs = 0;
   uint16_t cwDelayMaxMs = 0;

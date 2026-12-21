@@ -306,6 +306,10 @@ struct ProtocolOps {
   bool (*queryActiveVfo)(const RadioProfile&, bool&, uint32_t) = nullptr;
   bool (*queryDialLock)(const RadioProfile&, bool&, uint32_t) = nullptr;
   bool (*setDialLock)(const RadioProfile&, bool) = nullptr;
+  bool (*queryPanelLock)(const RadioProfile&, bool&, uint32_t) = nullptr;
+  bool (*setPanelLock)(const RadioProfile&, bool) = nullptr;
+  bool (*queryRfSqlKnob)(const RadioProfile&, RfSqlKnob&, uint32_t) = nullptr;
+  bool (*setRfSqlKnob)(const RadioProfile&, RfSqlKnob) = nullptr;
   bool (*queryFilterShape)(const RadioProfile&, bool&, uint32_t) = nullptr;
   bool (*setFilterShape)(const RadioProfile&, bool) = nullptr;
   bool (*queryMonitorEnabled)(const RadioProfile&, bool&, uint32_t) = nullptr;
@@ -366,6 +370,10 @@ static constexpr ProtocolOps kCivOps = {
     .setPbtOuter = civSetPbtOuter,
     .queryDialLock = civQueryDialLock,
     .setDialLock = civSetDialLock,
+    .queryPanelLock = civQueryPanelLock,
+    .setPanelLock = civSetPanelLock,
+    .queryRfSqlKnob = civQueryRfSqlKnob,
+    .setRfSqlKnob = civSetRfSqlKnob,
     .queryFilterShape = civQueryFilterShape,
     .setFilterShape = civSetFilterShape,
     .queryMonitorEnabled = civQueryMonitorEnabled,
@@ -426,8 +434,8 @@ static constexpr ProtocolOps kAsciiOps = {
     .setSplit = asciiSetSplit,
 };
 
-// The Yaesu FTDX family: the ASCII calls, with its own VFO handling, TX state, TX frequency and TX
-// monitor.
+// The Yaesu FTDX family: the ASCII calls, with its own VFO handling, TX state, TX frequency, TX
+// monitor and RF/SQL knob.
 static constexpr ProtocolOps kYaesuFtdxOps = [] {
   ProtocolOps ops = kAsciiOps;
   ops.queryRxTxStatus = ftdxQueryRxTxStatus;
@@ -439,10 +447,13 @@ static constexpr ProtocolOps kYaesuFtdxOps = [] {
   ops.canSetVfoMode = capsCanSetVfoMode;
   ops.queryMonitorEnabled = asciiQueryMonitorEnabled;
   ops.setMonitorEnabled = asciiSetMonitorEnabled;
+  ops.queryRfSqlKnob = asciiQueryRfSqlKnob;
+  ops.setRfSqlKnob = asciiSetRfSqlKnob;
   return ops;
 }();
 
-// Kenwood: its own VFO and split commands, status line, tuner, RIT, TX monitor and manual notch.
+// Kenwood: its own VFO and split commands, status line, tuner, RIT, TX monitor, manual notch and
+// panel lock.
 static constexpr ProtocolOps kKenwoodOps = [] {
   ProtocolOps ops = kAsciiOps;
   ops.selectVfoA = kenwoodSelectVfoA;
@@ -461,6 +472,8 @@ static constexpr ProtocolOps kKenwoodOps = [] {
   ops.setMonitorEnabled = kenwoodSetMonitorEnabled;
   ops.queryNotch = kenwoodQueryNotch;
   ops.setNotch = kenwoodSetNotch;
+  ops.queryPanelLock = kenwoodQueryPanelLock;
+  ops.setPanelLock = kenwoodSetPanelLock;
   return ops;
 }();
 
@@ -647,6 +660,10 @@ bool setPbtOuter(uint16_t value) { return callOp<&ProtocolOps::setPbtOuter>(valu
 bool queryActiveVfo(bool& vfoAOut, uint32_t timeoutMs) { return callOp<&ProtocolOps::queryActiveVfo>(vfoAOut, timeoutMs); }
 bool queryDialLock(bool& onOut, uint32_t timeoutMs) { return callOp<&ProtocolOps::queryDialLock>(onOut, timeoutMs); }
 bool setDialLock(bool on) { return callOp<&ProtocolOps::setDialLock>(on); }
+bool queryPanelLock(bool& onOut, uint32_t timeoutMs) { return callOp<&ProtocolOps::queryPanelLock>(onOut, timeoutMs); }
+bool setPanelLock(bool on) { return callOp<&ProtocolOps::setPanelLock>(on); }
+bool queryRfSqlKnob(RfSqlKnob& out, uint32_t timeoutMs) { return callOp<&ProtocolOps::queryRfSqlKnob>(out, timeoutMs); }
+bool setRfSqlKnob(RfSqlKnob knob) { return callOp<&ProtocolOps::setRfSqlKnob>(knob); }
 bool queryFilterShape(bool& softOut, uint32_t timeoutMs) { return callOp<&ProtocolOps::queryFilterShape>(softOut, timeoutMs); }
 bool setFilterShape(bool soft) { return callOp<&ProtocolOps::setFilterShape>(soft); }
 bool queryMonitorEnabled(bool& onOut, uint32_t timeoutMs) { return callOp<&ProtocolOps::queryMonitorEnabled>(onOut, timeoutMs); }

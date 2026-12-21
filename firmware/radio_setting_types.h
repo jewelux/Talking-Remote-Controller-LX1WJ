@@ -16,9 +16,9 @@ enum class BreakInMode : uint8_t { Off, On, Semi, Full };
 // in ms (0 is full break-in where the radio has it).
 enum class CwLevel : uint8_t { Speed, Pitch, Delay };
 
-// The receive DSP levels, noise reduction and noise blanker, and the TX monitor's, which the ASCII
-// radios set the same way.
-enum class RxLevel : uint8_t { Nr, Nb, Monitor };
+// The receive DSP levels, noise reduction and noise blanker, the TX monitor's and the CW sidetone's,
+// which the ASCII radios set the same way.
+enum class RxLevel : uint8_t { Nr, Nb, Monitor, Sidetone };
 
 // The receive filter values (rx_filter_codec.h, radio_features.h rxFilterLevel*): the IF shift,
 // the width, the manual notch, contour and APF frequencies and the low and high cut in Hz, the
@@ -27,8 +27,15 @@ enum class RxFilterLevel : uint8_t {
   IfShift, Width, NotchFreq, ContourFreq, ApfFreq, LowCut, HighCut, LowCutSlope, HighCutSlope,
 };
 
+// What the radio's RF/SQL knob does: RF gain, squelch, both, or (Icom) Auto: RF gain in SSB, CW and
+// RTTY, squelch in AM and FM.
+enum class RfSqlKnob : uint8_t { RfGain, Squelch, Auto, Both };
+
 // The receive filter switches: narrow, contour and APF (audio peak filter).
 enum class RxFilterSwitch : uint8_t { Narrow, Contour, Apf };
+
+// The IC-7760's APF, off or on with its width, in the order of its 16 32 codes 00..03.
+enum class ApfWidth : uint8_t { Off, Wide, Mid, Narrow };
 
 // How a radio sends the receive filter settings its caps name (rx_filter_codec.h).
 enum class RxFilterEncoding : uint8_t {

@@ -284,6 +284,70 @@ void speakFilterSlot(int32_t value) {
   playDigit((int)value);
 }
 
+// ---- RF/SQL knob: the radio's own codes (cat_setting_codec.h, rfSqlKnobAt) ----
+
+bool rfSqlKnobAvailable() { return !isFt8x7() && currentProfile().caps.getRfSqlKnob; }
+
+FeatureStatus rfSqlKnobLimits(ValueSpec& spec) {
+  if (!rfSqlKnobAvailable() || !currentProfile().caps.setRfSqlKnob) return FeatureStatus::Unsupported;
+  spec.min = 0;
+  spec.max = rfSqlKnobCount(isCiv()) - 1;
+  spec.maxDigits = 1;
+  spec.bigSteps = 1;
+  return FeatureStatus::Ok;
+}
+
+RfSqlKnob rfSqlKnobOf(int32_t value) {
+  RfSqlKnob knob = RfSqlKnob::RfGain;
+  rfSqlKnobAt(isCiv(), (uint8_t)value, knob);
+  return knob;
+}
+
+FeatureStatus rfSqlKnobRead(int32_t& value) {
+  RfSqlKnob knob = RfSqlKnob::RfGain;
+  const FeatureStatus status = rfSqlKnobQuery(knob);
+  uint8_t code = 0;
+  if (status == FeatureStatus::Ok) rfSqlKnobCode(isCiv(), knob, code);
+  value = code;
+  return status;
+}
+
+// Read back by the set.
+FeatureStatus rfSqlKnobWrite(int32_t value, int32_t& readBack) {
+  readBack = value;
+  return rfSqlKnobSet(rfSqlKnobOf(value));
+}
+
+String rfSqlKnobTextOf(int32_t value) { return rfSqlKnobText(rfSqlKnobOf(value)); }
+void speakRfSqlKnobOf(int32_t value) { speakRfSqlKnob(rfSqlKnobOf(value)); }
+
+// ---- IC-7760 APF: the ApfWidth's value, 0 off, 1 wide, 2 mid, 3 narrow ----
+
+FeatureStatus apfWidthLimits(ValueSpec& spec) {
+  if (!apfWidthSupported() || !currentProfile().caps.setApfWidth) return FeatureStatus::Unsupported;
+  spec.min = (int32_t)ApfWidth::Off;
+  spec.max = (int32_t)ApfWidth::Narrow;
+  spec.maxDigits = 1;
+  spec.bigSteps = 1;
+  return FeatureStatus::Ok;
+}
+
+FeatureStatus apfWidthRead(int32_t& value) {
+  ApfWidth width = ApfWidth::Off;
+  const FeatureStatus status = apfWidthQuery(width);
+  value = (int32_t)width;
+  return status;
+}
+
+// Read back by the set.
+FeatureStatus apfWidthWrite(int32_t value, int32_t& readBack) {
+  readBack = value;
+  return apfWidthSet((ApfWidth)value);
+}
+
+String apfWidthTextOf(int32_t value) { return apfWidthText((ApfWidth)value); }
+void speakApfWidthOf(int32_t value) { speakApfWidth((ApfWidth)value); }
+
 // ---- Icom notch: 0 off, 1 narrow, 2 mid, 3 wide ----
 
 bool notchAvailable() { return isCiv() && currentProfile().caps.getNotchWidth; }
@@ -628,6 +692,8 @@ constexpr SettingOps kRxOps[] = {
      rxSwitchWrite<kContour>, rxSwitchText<kContour>, speakRxSwitch<kContour>},
     {Setting::Apf, rxSwitchAvailable<kApf>, rxSwitchLimits<kApf>, rxSwitchRead<kApf>, rxSwitchWrite<kApf>,
      rxSwitchText<kApf>, speakRxSwitch<kApf>},
+    {Setting::ApfWidth, apfWidthSupported, apfWidthLimits, apfWidthRead, apfWidthWrite, apfWidthTextOf,
+     speakApfWidthOf},
     {Setting::BpfWidth, ft857Available, bpfWidthLimits, ft857Read<Ft8x7Setting::BpfWidth>,
      ft857Write<Ft8x7Setting::BpfWidth>, ft857Text<Ft8x7Setting::BpfWidth>, ft857Speak<Ft8x7Setting::BpfWidth>,
      always},
@@ -637,6 +703,8 @@ constexpr SettingOps kRxOps[] = {
      pbtText<false>, speakPbt<false>},
     {Setting::FilterSlot, filterSlotAvailable, filterSlotLimits, filterSlotRead, filterSlotWrite,
      filterSlotText, speakFilterSlot},
+    {Setting::RfSqlKnob, rfSqlKnobAvailable, rfSqlKnobLimits, rfSqlKnobRead, rfSqlKnobWrite, rfSqlKnobTextOf,
+     speakRfSqlKnobOf},
     {Setting::Notch, notchAvailable, notchLimits, notchRead, notchWrite, notchText, speakNotch},
     {Setting::Preamp, preampAvailable, preampLimits, preampRead, preampWrite, preampTextOf,
      speakPreampOf},

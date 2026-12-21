@@ -259,11 +259,12 @@ static bool rxLevelCap(const RadioCapabilities& caps, RxLevel level, bool set) {
     case RxLevel::Nr: return set ? caps.setNrLevel : caps.getNrLevel;
     case RxLevel::Nb: return set ? caps.setNbLevel : caps.getNbLevel;
     case RxLevel::Monitor: return set ? caps.setMonitorLevel : caps.getMonitorLevel;
+    case RxLevel::Sidetone: return set ? caps.setSidetone : caps.getSidetone;
   }
   return false;
 }
 
-// How a radio's level command looks: its code, the digits of the value (2 or 3) and its range.
+// How a radio's level command looks: its code, the digits of the value (1 to 3) and its range.
 struct RxLevelCommand {
   const char* code;
   uint8_t digits;
@@ -273,7 +274,18 @@ struct RxLevelCommand {
 
 // Yaesu: the FTDX10, FTDX101 (its main band) and FT-891 CAT manuals, Hamlib newcat. Kenwood: the
 // TS-480 PC command reference, the TS-2000 command table, Hamlib ts480.c and ts2000.c.
+//
+// The sidetone: on the Yaesus the monitor level, ML1 (the FTDX10 and FTDX101 manuals set the CW
+// sidetone with MONI LEVEL, the FT-891 Advance Manual with MONITOR). Kenwood menu 13, TX sidetone
+// volume, 0 off, 1..9: EX P1 (013) P2 (00) P3 (0) P4 (0) P5 (the TS-480 PC command reference,
+// Hamlib ts2000.c). Elecraft ML, 000..060, the level of the current mode, the sidetone in CW (the
+// K3S/K3/KX3/KX2 programmer's reference), so radio_features reads and sets it in CW only.
 static bool rxLevelCommand(const RadioProfile& sp, RxLevel level, RxLevelCommand& out) {
+  if (sp.protocol == PROTO_ELECRAFT_ASCII) {
+    if (level != RxLevel::Sidetone) return false;
+    out = RxLevelCommand{"ML", 3, 0, 60};
+    return true;
+  }
   const bool kenwood = sp.protocol == PROTO_KENWOOD_ASCII;
   if (!kenwood && sp.protocol != PROTO_YAESU_FTDX_ASCII) return false;
   switch (level) {
@@ -281,6 +293,9 @@ static bool rxLevelCommand(const RadioProfile& sp, RxLevel level, RxLevelCommand
     case RxLevel::Nb: out = kenwood ? RxLevelCommand{"NL", 3, 1, 10} : RxLevelCommand{"NL0", 3, 0, 10}; return true;
     case RxLevel::Monitor:
       out = kenwood ? RxLevelCommand{"ML", 3, 0, 9} : RxLevelCommand{"ML1", 3, 0, 100};
+      return true;
+    case RxLevel::Sidetone:
+      out = kenwood ? RxLevelCommand{"EX0130000", 1, 0, 9} : RxLevelCommand{"ML1", 3, 0, 100};
       return true;
   }
   return false;
@@ -297,7 +312,7 @@ bool asciiRxLevelRange(const RadioProfile& sp, RxLevel level, bool set, uint16_t
 bool asciiQueryRxLevel(const RadioProfile& sp, RxLevel level, uint16_t& valueOut, uint32_t timeoutMs) {
   RxLevelCommand command;
   if (!rxLevelCap(sp.caps, level, false) || !rxLevelCommand(sp, level, command)) return false;
-  char cmd[6];
+  char cmd[16];
   snprintf(cmd, sizeof(cmd), "%s;", command.code);
   AsciiReply line;
   uint16_t value = 0;
@@ -312,9 +327,9 @@ bool asciiSetRxLevel(const RadioProfile& sp, RxLevel level, uint16_t value) {
   RxLevelCommand command;
   if (!rxLevelCap(sp.caps, level, true) || !rxLevelCommand(sp, level, command)) return false;
   if (value < command.min || value > command.max) return false;
-  char cmd[12];
-  snprintf(cmd, sizeof(cmd), command.digits == 2 ? "%s%02u;" : "%s%03u;", command.code, (unsigned)value);
-  if (!asciiSendSimpleCommand(cmd)) return false;
+  char cmd[16];
+  const int len = snprintf(cmd, sizeof(cmd), "%s%0*u;", command.code, (int)command.digits, (unsigned)value);
+  if (len < 0 || (size_t)len >= sizeof(cmd) || !asciiSendSimpleCommand(cmd)) return false;
   uint16_t readBack = 0;
   return asciiQueryRxLevel(sp, level, readBack, kCatReplyTimeoutMs) && readBack == value;
 }
@@ -510,19 +525,57 @@ bool asciiSetCwSpeed(const RadioProfile& sp, uint16_t wpm) {
   return asciiSendAndVerify(sp, cmd, asciiQueryCwSpeed, wpm);
 }
 
-// KP, 00..75 = 300..1050 Hz (the Yaesu CAT manuals, Hamlib newcat).
-bool asciiQueryCwPitch(const RadioProfile& sp, uint16_t& hzOut, uint32_t timeoutMs) {
-  if (sp.protocol != PROTO_YAESU_FTDX_ASCII || !sp.caps.getCwPitch || !sp.settings.cwPitchKp) return false;
+// The TS-480's menu 34 and the digits it answers with, which a set sends back the same way.
+static constexpr char kTs480CwPitchMenu[] = "EX0340000";
+
+static bool ts480QueryCwPitch(uint16_t& hzOut, uint8_t& digitsOut, uint32_t timeoutMs) {
   AsciiReply line;
-  if (!transactAsciiCommand("KP;", line, "KP", timeoutMs)) return false;
-  return yaesuKpDecode(line.c_str() + 2, hzOut);
+  if (!transactAsciiCommand("EX0340000;", line, kTs480CwPitchMenu, timeoutMs)) return false;
+  return ts480CwPitchDecode(line.c_str() + strlen(kTs480CwPitchMenu), hzOut, digitsOut);
+}
+
+// The Yaesu KP, 00..75 = 300..1050 Hz (the Yaesu CAT manuals, Hamlib newcat); the TS-480's menu 34
+// (cat_setting_codec.h).
+bool asciiQueryCwPitch(const RadioProfile& sp, uint16_t& hzOut, uint32_t timeoutMs) {
+  if (!sp.caps.getCwPitch) return false;
+  switch (sp.settings.cwPitch) {
+    case CwPitchEncoding::YaesuKp: {
+      if (sp.protocol != PROTO_YAESU_FTDX_ASCII) return false;
+      AsciiReply line;
+      if (!transactAsciiCommand("KP;", line, "KP", timeoutMs)) return false;
+      return yaesuKpDecode(line.c_str() + 2, hzOut);
+    }
+    case CwPitchEncoding::Ts480Menu34: {
+      uint8_t digits = 0;
+      return sp.protocol == PROTO_KENWOOD_ASCII && ts480QueryCwPitch(hzOut, digits, timeoutMs);
+    }
+    case CwPitchEncoding::None: break;
+  }
+  return false;
 }
 
 bool asciiSetCwPitch(const RadioProfile& sp, uint16_t hz) {
-  if (sp.protocol != PROTO_YAESU_FTDX_ASCII || !sp.caps.setCwPitch || !sp.settings.cwPitchKp) return false;
-  char cmd[8];
-  if (hz < 300 || hz > 1050 || hz % 10 || !yaesuKpEncode(hz, cmd, sizeof(cmd))) return false;
-  return asciiSendAndVerify(sp, cmd, asciiQueryCwPitch, hz);
+  if (!sp.caps.setCwPitch) return false;
+  char cmd[16];
+  switch (sp.settings.cwPitch) {
+    case CwPitchEncoding::YaesuKp:
+      if (sp.protocol != PROTO_YAESU_FTDX_ASCII || hz < 300 || hz > 1050 || hz % 10 ||
+          !yaesuKpEncode(hz, cmd, sizeof(cmd))) {
+        return false;
+      }
+      return asciiSendAndVerify(sp, cmd, asciiQueryCwPitch, hz);
+    case CwPitchEncoding::Ts480Menu34: {
+      uint16_t now = 0;
+      uint8_t digits = 0;
+      if (sp.protocol != PROTO_KENWOOD_ASCII || !ts480QueryCwPitch(now, digits, kCatReplyTimeoutMs) ||
+          !ts480CwPitchEncode(hz, digits, cmd, sizeof(cmd))) {
+        return false;
+      }
+      return asciiSendAndVerify(sp, cmd, asciiQueryCwPitch, hz);
+    }
+    case CwPitchEncoding::None: break;
+  }
+  return false;
 }
 
 // SD: on the FTDX10 a step of the VD table, on the FT-891 and TS-480 ms (their manuals, Hamlib).
@@ -659,6 +712,26 @@ bool asciiSetLock(const RadioProfile& sp, bool on) {
   if (!sp.caps.setDialLock) return false;
   return asciiSendAndVerifyIfReadable(sp, on ? sp.commands->lockOnCmd : sp.commands->lockOffCmd,
                                       asciiLockReadable(sp), asciiQueryLock, on);
+}
+
+bool asciiQueryRfSqlKnob(const RadioProfile& sp, RfSqlKnob& out, uint32_t timeoutMs) {
+  const char* menu = sp.commands->rfSqlKnobMenu;
+  if (!sp.caps.getRfSqlKnob || !menu[0]) return false;
+  char cmd[12];
+  snprintf(cmd, sizeof(cmd), "%s;", menu);
+  AsciiReply line;
+  uint16_t code = 0;
+  return transactAsciiCommand(cmd, line, menu, timeoutMs) &&
+         asciiDigitsDecode(line.c_str() + strlen(menu), 1, code) && rfSqlKnobAt(false, (uint8_t)code, out);
+}
+
+bool asciiSetRfSqlKnob(const RadioProfile& sp, RfSqlKnob knob) {
+  const char* menu = sp.commands->rfSqlKnobMenu;
+  uint8_t code = 0;
+  if (!sp.caps.setRfSqlKnob || !menu[0] || !rfSqlKnobCode(false, knob, code)) return false;
+  char cmd[12];
+  snprintf(cmd, sizeof(cmd), "%s%u;", menu, (unsigned)code);
+  return asciiSendAndVerify(sp, cmd, asciiQueryRfSqlKnob, knob);
 }
 
 // TX;: 0 receive, 1 CAT TX on, 2 radio TX on (the FTDX10, FTDX101 and FT-891 CAT manuals).
