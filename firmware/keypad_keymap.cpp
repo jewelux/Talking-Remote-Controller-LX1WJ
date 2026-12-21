@@ -639,8 +639,8 @@ KeyBinding bank7(const KeypadTraits& t, char key) {
   }
 }
 
-// The profile is the home focus: A, B and C select, step and reset it until the volume ('7')
-// or speed ('8') key moves the focus, and '1' brings it back.
+// The profile is the home focus: A, B and C select, step and reset it until the volume ('7'),
+// speed ('8') or voice ('9') key moves the focus, and '1' brings it back.
 KeyBinding bank9(char key) {
   constexpr Setting kVolume = Setting::Volume;
   switch (key) {
@@ -657,6 +657,8 @@ KeyBinding bank9(char key) {
       return bind(queryBank9Volume, enterSetting<kVolume>).withFocus(kVolume).help("VOLUME", V::Say, V::Entry);
     case '8':
       return bind(queryBank9Speed, stepBank9Speed).withFocus(Setting::SpeechSpeed).help("SPEED", V::Say, V::Next);
+    case '9':
+      return bind(queryBank9Voice, stepBank9Voice).withFocus(Setting::SpeechVoice).help("VOICE", V::Say, V::Next);
     default: return {};
   }
 }

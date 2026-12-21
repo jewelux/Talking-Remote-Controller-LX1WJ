@@ -24,7 +24,7 @@ void speakMode(uint8_t mode) {
 #if HAVE_MODE_VOICE
   if (labelSpoken()) {
     speakToken("mode");
-    playSilenceMs(120);
+    playNameGap();
   }
 #endif
   speakModeName(mode);

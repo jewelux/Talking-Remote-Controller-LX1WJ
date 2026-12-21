@@ -24,7 +24,7 @@ public:
   uint64_t hz() const { return hz_; }
 
   // Decimal MHz with trailing zeros stripped. Fed straight to
-  // speakDigitsAndPoint(), which speaks each digit and '.' as "point".
+  // speakDigitsAndPoint(), which reads 14.123 as "fourteen point one two three".
   String toString() const;
 
   // Nearest multiple of stepHz (e.g. 500 for the Bank 1 rounding feature).

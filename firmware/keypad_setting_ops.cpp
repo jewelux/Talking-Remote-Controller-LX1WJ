@@ -357,6 +357,35 @@ void speakSpeed(int32_t value) {
   speakToken(speechSpeedName((SpeechSpeed)value));
 }
 
+FeatureStatus voiceLimits(ValueSpec& spec) {
+  spec.min = 0;
+  spec.max = SPEECH_VOICE_COUNT - 1;
+  spec.maxDigits = 1;
+  spec.bigSteps = 1;
+  return FeatureStatus::Ok;
+}
+
+FeatureStatus voiceRead(int32_t& value) {
+  value = (int32_t)g_speechVoice;
+  return FeatureStatus::Ok;
+}
+
+FeatureStatus voiceWrite(int32_t value, int32_t& readBack) {
+  applySpeechVoice((SpeechVoice)value);
+  saveSpeechVoiceToNvs((uint8_t)g_speechVoice);
+  readBack = (int32_t)g_speechVoice;
+  return FeatureStatus::Ok;
+}
+
+String voiceText(int32_t value) { return String("TTSVOICE ") + speechVoiceName((SpeechVoice)value); }
+
+// Said in the new voice.
+void speakVoice(int32_t value) {
+  if (!g_speechEnabled) return;
+  speakLabel("voice");
+  speakToken(speechVoiceName((SpeechVoice)value));
+}
+
 constexpr SettingOps kOps[] = {
     {Setting::RfPower, rfPowerAvailable, rfPowerLimits, rfPowerRead, rfPowerWrite, rfPowerTextOf,
      speakRfPowerOf, always},
@@ -370,6 +399,8 @@ constexpr SettingOps kOps[] = {
     {Setting::Volume, always, volumeLimits, volumeRead, volumeWrite, volumeText, speakVolume},
     {Setting::SpeechSpeed, always, speedLimits, speedRead, speedWrite, speedText, speakSpeed, nullptr,
      (int32_t)SpeechSpeed::Normal},
+    {Setting::SpeechVoice, always, voiceLimits, voiceRead, voiceWrite, voiceText, speakVoice, nullptr,
+     (int32_t)SpeechVoice::Default},
 };
 
 }  // namespace

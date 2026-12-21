@@ -56,7 +56,7 @@ jobs:
       - name: Console command table unit tests
         run: make -C tests/console_table
 
-      - name: Spoken tokens have clips
+      - name: Spoken tokens have a text
         run: python3 firmware/voice_assets/check_voice_tokens.py
 
   build:
@@ -103,7 +103,8 @@ jobs:
           echo "Building $ino ($version)"
 
       - name: Compile
-        run: arduino-cli compile --fqbn "$FQBN" --warnings all --export-binaries --output-dir out "build/${{ steps.meta.outputs.ino }}"
+        # EspeakTTS (firmware/espeak) is the speech synthesizer: espeak-ng
+        run: arduino-cli compile --fqbn "$FQBN" --warnings all --library firmware/espeak/EspeakTTS --export-binaries --output-dir out "build/${{ steps.meta.outputs.ino }}"
 
       - name: Package factory image and manifest
         env:

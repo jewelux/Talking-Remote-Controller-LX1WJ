@@ -4,10 +4,17 @@
 
 void initSpeech();
 void playSilenceMs(int ms);
+// The gap between a name and its value. It ends the phrase, so that both are
+// spoken on their own ("power", "seven zero watts").
+void playNameGap();
 void playDigit(int d);
-// Digits one by one, "point" for '.' or ',', a short pause for ' '. Followed by
-// its unit or "ok" after the usual 60 ms (playSilenceMs(60)).
+// A value as it is read: 14.123 "fourteen point one two three", 2400 "two thousand four
+// hundred". Digits after the point and numbers with a leading zero are said one by one.
+// "point" for '.' or ',', a short pause for ' '. Followed by its unit or "ok" after the
+// usual 60 ms (playSilenceMs(60)).
 void speakNumber(const String& s);
+// A code such as DCS 023: every digit by itself, and the pause that ends a value.
+void speakCode(const String& digits);
 // speakNumber and the 250 ms pause that ends a value: it keeps whatever is
 // said next (a mode after a frequency, the next announcement) apart from it.
 void speakDigitsAndPoint(const String& s);
@@ -16,7 +23,6 @@ void speakDigitsAndPoint(const String& s);
 void speakCharacters(const char* text);
 void speakSValue(const SMeterReading& reading);
 bool speakToken(const String& token);
-bool speakTokens(const char* const* tokens, size_t count, uint16_t gapMs = 60);
 // The name said before a value ("power" in "power 50 watts") and the gap after
 // it. Verbose off says neither, unless a LabelModeScope says otherwise.
 bool speakLabel(const String& token);
@@ -78,10 +84,23 @@ enum class SpeechSpeed : uint8_t { Slow = 0, Normal = 1, Fast = 2 };
 static constexpr uint8_t SPEECH_SPEED_COUNT = 3;
 extern SpeechSpeed g_speechSpeed;
 void applySpeechSpeed(SpeechSpeed speed);
-// "SLOW", "NORMAL", "FAST": the console word, and the clip name in lower case.
+// "SLOW", "NORMAL", "FAST": the console word, and the spoken one in lower case.
 const char* speechSpeedName(SpeechSpeed speed);
 bool parseSpeechSpeed(const String& word, SpeechSpeed& out);
 // "speed fast"; verbose off says only "fast".
 void speakSpeechSpeed();
+
+// The synthesizer's voice: espeak-ng's default voice or one of its variants.
+enum class SpeechVoice : uint8_t { Default = 0, Gene = 1, Female = 2 };
+static constexpr uint8_t SPEECH_VOICE_COUNT = 3;
+extern SpeechVoice g_speechVoice;
+void applySpeechVoice(SpeechVoice voice);
+// "DEFAULT", "GENE", "FEMALE": the console word, and the spoken one in lower case.
+const char* speechVoiceName(SpeechVoice voice);
+bool parseSpeechVoice(const String& word, SpeechVoice& out);
+// "voice gene"; verbose off says only "gene".
+void speakSpeechVoice();
 void listVoices();
 bool playNamedVoice(const String& token);
+// TTS?: how the last utterance went (time to the first sound, synthesis, memory).
+void printTtsStatus();

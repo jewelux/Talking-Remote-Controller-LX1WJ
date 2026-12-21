@@ -20,7 +20,7 @@ void setTuningSpeechEnabled(bool enabled) {
 void speakVerboseState() {
   if (!g_speechEnabled) return;
   speakToken("verbose");
-  playSilenceMs(60);
+  playNameGap();
   speakToken(g_verboseSpeech ? "on" : "off");
 }
 
@@ -123,6 +123,34 @@ void stepBank9Speed() {
   printKeypadStatus("SPEED {}", speechSpeedName(next));
   speakSpeechSpeed();
   speakValueOk();
+}
+
+void queryBank9Voice() {
+  printKeypadAction("TTSVOICE?");
+  printKeypadStatus("TTSVOICE {}", speechVoiceName(g_speechVoice));
+  speakSpeechVoice();
+}
+
+// One voice on or back, round the list; said in the new voice.
+static void stepVoice(int8_t dir) {
+  const uint8_t n = SPEECH_VOICE_COUNT;
+  const SpeechVoice next = (SpeechVoice)(((uint8_t)g_speechVoice + (dir > 0 ? 1 : n - 1)) % n);
+  applySpeechVoice(next);
+  saveSpeechVoiceToNvs((uint8_t)next);
+  printKeypadStatus("TTSVOICE {}", speechVoiceName(next));
+  speakSpeechVoice();
+  speakValueOk();
+}
+
+// Default, gene, female, default again.
+void stepBank9Voice() {
+  printKeypadAction("TTSVOICE NEXT");
+  stepVoice(1);
+}
+
+void stepBank9VoiceFocus(int8_t dir, bool) {
+  printKeypadAction("TTSVOICE {}", dir > 0 ? "NEXT" : "PREV");
+  stepVoice(dir);
 }
 
 void resetBank9Profile() {

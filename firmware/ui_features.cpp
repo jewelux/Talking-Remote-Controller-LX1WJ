@@ -255,7 +255,7 @@ String dcsText(uint16_t code) {
 void speakDcs(uint16_t code) {
   if (!g_speechEnabled) return;
   speakLabel("dcs");
-  speakDigitsAndPoint(dcsDigits(code));
+  speakCode(dcsDigits(code));
 }
 
 const char* rptShiftName(RptShift shift) {

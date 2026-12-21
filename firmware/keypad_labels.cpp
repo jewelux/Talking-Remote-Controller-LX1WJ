@@ -6,10 +6,10 @@ namespace {
 
 struct SpokenLabel {
   const char* label;  // trace label without '?'
-  const char* words;  // clip tokens
+  const char* words;  // tokens of speech_text.cpp
 };
 
-// check_voice_tokens.py checks that every word here has a clip.
+// check_voice_tokens.py checks that every word here is in that table.
 constexpr SpokenLabel kSpokenLabels[] = {
   {"A/B", "vfo a b"},
   {"A=B", "a equals b"},
@@ -129,6 +129,7 @@ constexpr SpokenLabel kSpokenLabels[] = {
   {"VFOB", "vfo b"},
   {"VFOB FREQ", "vfo b frequency"},
   {"VFOB MODE", "vfo b mode"},
+  {"VOICE", "voice"},
   {"VOLUME", "volume"},
   {"VOX", "vox"},
   {"VOXDELAY", "voxdelay"},

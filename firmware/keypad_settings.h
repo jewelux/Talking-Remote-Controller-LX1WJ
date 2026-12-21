@@ -89,6 +89,7 @@ enum class Setting : uint8_t {
   // Bank 9
   Profile,
   SpeechSpeed,
+  SpeechVoice,
   Volume,
   Count
 };

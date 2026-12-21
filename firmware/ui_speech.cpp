@@ -6,15 +6,14 @@
 #endif
 
 #include "driver/i2s_std.h"
-#include "audio_stretch.h"
 #include "radio_catalog.h"
-#include "voice_fallback.h"
-#include "voice_pack.h"
+#include "speech_text.h"
+#include "tts_espeak.h"
 
 static float g_speechVolume = 0.45f;
 uint8_t g_volumeLevel = 1;
 
-// Input samples per output sample for each SpeechSpeed, set by ear on the device.
+// The factor on the speaking rate for each SpeechSpeed.
 static constexpr float kSpeechSpeedFactors[SPEECH_SPEED_COUNT] = {0.8f, 1.0f, 1.3f};
 SpeechSpeed g_speechSpeed = SpeechSpeed::Normal;
 // Read by the audio task at the start of each item.
@@ -40,28 +39,38 @@ static byte kpRowPins[KP_ROWS] = {KP_ROW_PINS[0], KP_ROW_PINS[1], KP_ROW_PINS[2]
 static byte kpColPins[KP_COLS] = {KP_COL_PINS[0], KP_COL_PINS[1], KP_COL_PINS[2], KP_COL_PINS[3]};
 Keypad keypad = Keypad(makeKeymap(kpKeys), kpRowPins, kpColPins, KP_ROWS, KP_COLS);
 
-// The DMA ring holds I2S_DMA_BUF_COUNT * I2S_DMA_BUF_LEN samples (96 ms at 8 kHz).
+// The DMA ring holds I2S_DMA_BUF_COUNT * I2S_DMA_BUF_LEN samples (70 ms at 22.05 kHz).
 // A key press stops the output and refills the ring with silence, so its length
 // is the delay before the answer to the key starts.
+static_assert(I2S_SAMPLE_RATE == TTS_SAMPLE_RATE, "the I2S plays the synthesizer's samples as they are");
 static constexpr int I2S_DMA_BUF_COUNT = 6;
-static constexpr int I2S_DMA_BUF_LEN = 128;
+static constexpr int I2S_DMA_BUF_LEN = 256;
 static constexpr size_t I2S_DMA_BUF_BYTES = I2S_DMA_BUF_LEN * sizeof(int16_t);
 static i2s_chan_handle_t s_i2sTx = nullptr;
 // Bytes written into the DMA buffer being filled, 0 at a buffer boundary.
 static size_t s_dmaBufFill = 0;
 
-// The clips carry no silence around the word; this gap follows each one.
-static constexpr int CLIP_GAP_MS = 60;
+// Speech carries no silence around it; this gap follows each utterance.
+static constexpr int SPEECH_GAP_MS = 60;
+// Words no further apart than this are spoken as one utterance.
+static constexpr uint16_t JOIN_MAX_SILENCE_MS = 120;
+// The gap of playNameGap, on top of SPEECH_GAP_MS. The synthesizer adds about 100 ms
+// before the value's first sound.
+static constexpr uint16_t NAME_GAP_MS = 15;
+// How long a phrase waits for its next word before it is spoken.
+static constexpr uint32_t JOIN_WAIT_MS = 10;
+// One utterance is one sentence for the synthesizer, which takes up to 160 phonemes.
+static constexpr size_t UTTERANCE_MAX = 144;
 
-// AUDIO_CLIP is a spoken word, followed by CLIP_GAP_MS; AUDIO_TONE (the beep) is not.
-enum AudioItemType : uint8_t { AUDIO_CLIP = 0, AUDIO_SILENCE = 1, AUDIO_TONE = 2 };
+// AUDIO_TEXT is spoken, followed by SPEECH_GAP_MS; AUDIO_TONE is the beep. AUDIO_NAME_GAP is
+// a silence that words are never joined across.
+enum AudioItemType : uint8_t { AUDIO_TEXT = 0, AUDIO_SILENCE = 1, AUDIO_TONE = 2, AUDIO_NAME_GAP = 3 };
 
 struct AudioItem {
   AudioItemType type;
-  const uint8_t* data;
-  size_t len;
   uint16_t silenceMs;
   uint32_t tuningId;  // 0 for ordinary speech, otherwise the tuning announcement it belongs to
+  char text[SPEECH_TEXT_MAX];
 };
 
 // The main loop adds items and aborts (clears the queue), the audio task takes them. Both touch
@@ -136,12 +145,43 @@ static bool audioQueueFrontTuningId(uint32_t& idOut) {
   portEXIT_CRITICAL(&s_audioQueueLock);
   return any;
 }
-static bool audioEnqueueClip(AudioItemType type, const uint8_t* data, size_t len) {
-  if (!data || !len) return false;
-  return audioQueuePush({type, data, len, 0, g_enqueueTuningId});
+enum class JoinResult : uint8_t { Joined, QueueEnded, PhraseEnded };
+// Takes the next word out of the queue when it belongs to the same phrase: the same tuning id,
+// and at most a short silence before it. QueueEnded: nothing against it, but no word there yet.
+static JoinResult audioQueueJoinNext(uint32_t tuningId, char* utterance, size_t size) {
+  const size_t used = strlen(utterance);
+  JoinResult result = JoinResult::QueueEnded;
+  portENTER_CRITICAL(&s_audioQueueLock);
+  uint32_t silenceMs = 0;
+  // As in audioQueuePop: a word queued after an abort stays there until the abort is taken.
+  if (g_audioAbortReq) result = JoinResult::PhraseEnded;
+  for (int i = g_aqHead; result == JoinResult::QueueEnded && i != g_aqTail; i = (i + 1) % AUDIO_QUEUE_LEN) {
+    const AudioItem& item = g_audioQ[i];
+    if (item.type == AUDIO_SILENCE && item.tuningId == tuningId) {
+      silenceMs += item.silenceMs;
+      if (silenceMs <= JOIN_MAX_SILENCE_MS) continue;
+    }
+    const size_t len = strnlen(item.text, sizeof(item.text));
+    if (item.type != AUDIO_TEXT || item.tuningId != tuningId || used + 1 + len >= size) {
+      result = JoinResult::PhraseEnded;
+      break;
+    }
+    utterance[used] = ' ';
+    memcpy(utterance + used + 1, item.text, len);
+    utterance[used + 1 + len] = '\0';
+    g_aqHead = (i + 1) % AUDIO_QUEUE_LEN;
+    result = JoinResult::Joined;
+  }
+  portEXIT_CRITICAL(&s_audioQueueLock);
+  return result;
+}
+static bool audioEnqueueText(const char* text) {
+  AudioItem item = {AUDIO_TEXT, 0, g_enqueueTuningId, {}};
+  strlcpy(item.text, text, sizeof(item.text));
+  return audioQueuePush(item);
 }
 static bool audioEnqueueSilence(uint16_t ms) {
-  return audioQueuePush({AUDIO_SILENCE, nullptr, 0, ms, g_enqueueTuningId});
+  return audioQueuePush({AUDIO_SILENCE, ms, g_enqueueTuningId, {}});
 }
 
 static inline float volumeLevelToGain(uint8_t lvl) {
@@ -159,49 +199,13 @@ static inline float volumeLevelToGain(uint8_t lvl) {
   }
 }
 
-struct VoiceAlias {
-  const char* token;
-  const char* parts[5];
-  uint8_t count;
-};
-
-// Only consulted when no clip matches, so a token here must not also be a clip.
-static const VoiceAlias kVoiceAliases[] = {
-  {"rtty_r", {"rttyr"}, 1},
-  {"gt", {"g", "t"}, 2},
-  {"id", {"i", "d"}, 2},
-  {"if", {"i", "f"}, 2},
-  {"pa", {"p", "a"}, 2},
-  {"ps", {"p", "s"}, 2},
-  {"notchfilter", {"notch", "filter"}, 2},
-  {"vfoa", {"vfo", "a"}, 2},
-  {"vfob", {"vfo", "b"}, 2},
-  {"pbt1", {"pbt", "one"}, 2},
-  {"pbt2", {"pbt", "two"}, 2},
-  {"filshape", {"filtershape"}, 1},
-  {"filwidth", {"filterwidth"}, 1},
-};
-
-static bool playClip(const uint8_t* data, size_t length, AudioItemType type = AUDIO_CLIP) {
+// token must already be normalized (trimmed, lowercase, '_') by speakToken(). One that
+// is not in the table is spoken as it is written.
+static bool speakTextToken(const char* token) {
   if (!g_speechEnabled) return false;
-  return audioEnqueueClip(type, data, length);
-}
-
-// token must already be normalized (trimmed, lowercase) by speakToken().
-static bool speakClipToken(const char* token) {
-  VoiceClip c;
-  if (!voicePackFindClip(token, &c)) return false;
-  return playClip(c.data, c.len);
-}
-
-bool speakTokens(const char* const* tokens, size_t count, uint16_t gapMs) {
-  if (!g_speechEnabled) return false;
-  bool ok = true;
-  for (size_t i = 0; i < count; ++i) {
-    ok = speakToken(tokens[i]) && ok;
-    if (i + 1 < count) playSilenceMs((int)gapMs);
-  }
-  return ok;
+  if (const char* text = speechTextFind(token)) return audioEnqueueText(text);
+  char text[SPEECH_TEXT_MAX];
+  return speechTextClean(token, text, sizeof(text)) && audioEnqueueText(text);
 }
 
 void audioAmpOn() { if (AMP_SD_PIN >= 0) digitalWrite(AMP_SD_PIN, HIGH); }
@@ -253,7 +257,7 @@ bool tuningSpeechActive() {
 uint32_t tuningSpeechEndedMs() { return g_tuningEndMs; }
 
 // Short tone for key presses that do nothing. Generated once into RAM and played
-// through the clip queue, so it gets the volume, speech gate and key-press abort.
+// through the speech queue, so it gets the volume, speech gate and key-press abort.
 static constexpr int BEEP_FREQ_HZ = 660;
 static constexpr int BEEP_MS = 70;
 static constexpr int BEEP_FADE_MS = 5;
@@ -296,21 +300,20 @@ static bool writeAll(const void* data, size_t bytes) {
   return !audioStopRequested();
 }
 
-// data is PCM16 (clips in the pack are 4-byte aligned); speed 1 plays it as it is.
-static bool playClipBlocking(const uint8_t* data, size_t length, float speed) {
-  static AudioStretch stretch;
-  static int16_t block[I2S_DMA_BUF_LEN];
-  stretchBegin(stretch, (const int16_t*)data, length / sizeof(int16_t), speed);
-  for (size_t n; (n = stretchNext(stretch, block, I2S_DMA_BUF_LEN)) > 0;) {
-    for (size_t i = 0; i < n; ++i) {
-      int32_t v = (int32_t)(block[i] * g_speechVolume);
-      if (v > 32767) v = 32767;
-      if (v < -32768) v = -32768;
-      block[i] = (int16_t)v;
-    }
-    if (!writeAll(block, n * sizeof(int16_t))) return false;
+// Plays PCM16 samples with the volume applied; they are changed in place.
+static bool playSamples(int16_t* samples, size_t count) {
+  for (size_t i = 0; i < count; ++i) samples[i] = (int16_t)(samples[i] * g_speechVolume);
+  return writeAll(samples, count * sizeof(int16_t));
+}
+
+static void playBeepBlocking() {
+  int16_t block[I2S_DMA_BUF_LEN];
+  for (size_t done = 0; done < BEEP_SAMPLES;) {
+    const size_t n = min((size_t)BEEP_SAMPLES - done, (size_t)I2S_DMA_BUF_LEN);
+    memcpy(block, s_beepPcm + done, n * sizeof(int16_t));
+    if (!playSamples(block, n)) return;
+    done += n;
   }
-  return true;
 }
 
 static void writeSilenceBytes(size_t bytes) {
@@ -348,6 +351,35 @@ static void i2sDropBufferedAudio() {
   s_dmaBufFill = 0;
 }
 
+static TaskHandle_t s_audioTask = nullptr;
+static constexpr uint32_t AUDIO_TASK_STACK = 8192;
+
+// Speaks the word and the rest of its phrase, as far as it is queued. The tts task
+// synthesizes while this plays what it has made so far.
+static bool speakPhraseBlocking(const AudioItem& first, float speed) {
+  static char utterance[UTTERANCE_MAX];
+  strlcpy(utterance, first.text, sizeof(utterance));
+  const uint32_t waitStart = millis();
+  for (;;) {
+    const JoinResult r = audioQueueJoinNext(first.tuningId, utterance, sizeof(utterance));
+    if (r == JoinResult::PhraseEnded) break;
+    if (r == JoinResult::QueueEnded) {
+      if (millis() - waitStart >= JOIN_WAIT_MS) break;
+      vTaskDelay(1);
+    }
+  }
+  if (audioStopRequested() || !ttsStart(utterance, speed)) return false;
+  int16_t block[I2S_DMA_BUF_LEN];
+  while (ttsActive()) {
+    const size_t n = ttsRead(block, I2S_DMA_BUF_LEN, 5);
+    if (n > 0 ? !playSamples(block, n) : audioStopRequested()) {
+      ttsStop();
+      return false;
+    }
+  }
+  return true;
+}
+
 static void audioTask(void* pv) {
   (void)pv;
   for (;;) {
@@ -374,12 +406,12 @@ static void audioTask(void* pv) {
     if (!tuningIdCancelled(it.tuningId)) {
       g_playingTuningId = it.tuningId;
       const float speed = g_speechSpeedFactor;
-      if (it.type == AUDIO_SILENCE) {
+      if (it.type == AUDIO_SILENCE || it.type == AUDIO_NAME_GAP) {
         playSilenceMsBlocking((int)lrintf(it.silenceMs / speed));
       } else if (it.type == AUDIO_TONE) {
-        (void)playClipBlocking(it.data, it.len, 1.0f);
-      } else if (playClipBlocking(it.data, it.len, speed)) {
-        playSilenceMsBlocking((int)lrintf(CLIP_GAP_MS / speed));
+        playBeepBlocking();
+      } else if (speakPhraseBlocking(it, speed)) {
+        playSilenceMsBlocking((int)lrintf(SPEECH_GAP_MS / speed));
       }
       g_playingTuningId = 0;
     }
@@ -394,7 +426,6 @@ static void audioTask(void* pv) {
 
 void initSpeech() {
   if (AMP_SD_PIN >= 0) pinMode(AMP_SD_PIN, OUTPUT);
-  voicePackInit();
 
   i2s_chan_config_t chanCfg = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_0, I2S_ROLE_MASTER);
   chanCfg.dma_desc_num = I2S_DMA_BUF_COUNT;
@@ -419,9 +450,11 @@ void initSpeech() {
   i2s_channel_init_std_mode(s_i2sTx, &stdCfg);
   i2s_channel_enable(s_i2sTx);
 
-  xTaskCreatePinnedToCore(audioTask, "audioTask", 4096, nullptr, 2, nullptr, 1);
   applyVolumeLevel(DEFAULT_VOLUME_LEVEL);
   initBeep();
+  if (!ttsInit()) Serial.println("SPEECH: the synthesizer did not start");
+  // On core 0 with the synthesis task, away from the main loop on core 1.
+  xTaskCreatePinnedToCore(audioTask, "audioTask", AUDIO_TASK_STACK, nullptr, 2, &s_audioTask, 0);
 }
 
 void playSilenceMs(int ms) {
@@ -429,19 +462,68 @@ void playSilenceMs(int ms) {
   (void)audioEnqueueSilence((uint16_t)ms);
 }
 
+void playNameGap() { (void)audioQueuePush({AUDIO_NAME_GAP, NAME_GAP_MS, g_enqueueTuningId, {}}); }
+
 void playDigit(int d) {
   static const char* const kDigits[] = {"zero", "one", "two", "three", "four",
                                         "five", "six", "seven", "eight", "nine"};
-  if (d >= 0 && d <= 9) speakClipToken(kDigits[d]);
+  if (d >= 0 && d <= 9) speakTextToken(kDigits[d]);
+}
+
+static inline bool isDigitChar(char c) { return c >= '0' && c <= '9'; }
+
+// Queues words that may be longer than one queue item, cut at spaces.
+static void enqueueWords(const char* words) {
+  while (*words) {
+    size_t n = strlen(words);
+    if (n >= SPEECH_TEXT_MAX) {
+      n = SPEECH_TEXT_MAX - 1;
+      while (n > 0 && words[n] != ' ') --n;
+      if (n == 0) return;
+    }
+    char part[SPEECH_TEXT_MAX];
+    memcpy(part, words, n);
+    part[n] = '\0';
+    (void)audioEnqueueText(part);
+    words += n;
+    while (*words == ' ') ++words;
+  }
 }
 
 void speakNumber(const String& s) {
-  for (size_t i = 0; i < s.length(); ++i) {
-    char c = s[i];
-    if (c >= '0' && c <= '9') playDigit(c - '0');
-    else if (c == '.' || c == ',') speakClipToken("point");
-    else if (c == ' ') playSilenceMs(60);
+  if (!g_speechEnabled) return;
+  bool decimals = false;
+  for (size_t i = 0; i < s.length();) {
+    const char c = s[i];
+    if (!isDigitChar(c)) {
+      if (c == '.' || c == ',') {
+        speakTextToken("point");
+        decimals = true;
+      } else if (c == ' ') {
+        playSilenceMs(60);
+        decimals = false;
+      }
+      ++i;
+      continue;
+    }
+    size_t end = i;
+    while (end < s.length() && isDigitChar(s[end])) ++end;
+    char words[SPEECH_NUMBER_MAX];
+    const bool whole = !decimals && end - i <= 9 && (c != '0' || end - i == 1);
+    if (whole && speechNumberText((uint32_t)s.substring(i, end).toInt(), words, sizeof(words))) {
+      enqueueWords(words);
+    } else {
+      for (size_t d = i; d < end; ++d) playDigit(s[d] - '0');
+    }
+    i = end;
   }
+}
+
+void speakCode(const String& digits) {
+  for (size_t i = 0; i < digits.length(); ++i) {
+    if (isDigitChar(digits[i])) playDigit(digits[i] - '0');
+  }
+  playSilenceMs(250);
 }
 
 void speakDigitsAndPoint(const String& s) {
@@ -449,11 +531,11 @@ void speakDigitsAndPoint(const String& s) {
   playSilenceMs(250);
 }
 
-// Plays "ten".."sixty"; false if tens is out of range or the clip is missing.
+// Plays "ten".."sixty"; false if tens is out of range.
 static bool playTens(int tens) {
   static const char* const kTens[] = {"ten", "twenty", "thirty", "forty", "fifty", "sixty"};
   if (tens < 1 || tens > 6) return false;
-  return speakClipToken(kTens[tens - 1]);
+  return speakTextToken(kTens[tens - 1]);
 }
 
 void speakSValue(const SMeterReading& reading) {
@@ -500,16 +582,7 @@ bool speakToken(const String& token) {
     return ok;
   }
 
-  if (speakClipToken(normalized.c_str())) return true;
-
-  for (size_t i = 0; i < sizeof(kVoiceAliases) / sizeof(kVoiceAliases[0]); ++i) {
-    if (normalized.equals(kVoiceAliases[i].token)) {
-      return speakTokens(kVoiceAliases[i].parts, kVoiceAliases[i].count, 60);
-    }
-  }
-
-  speakClipToken("error");
-  return false;
+  return speakTextToken(normalized.c_str());
 }
 
 static LabelMode s_labelMode = LabelMode::Verbose;
@@ -531,7 +604,7 @@ bool labelSpoken() {
 bool speakLabel(const String& token) {
   if (!g_speechEnabled || !labelSpoken()) return true;
   bool ok = speakToken(token);
-  playSilenceMs(60);
+  playNameGap();
   return ok;
 }
 
@@ -566,7 +639,7 @@ void speakError() { speakToken("error"); }
 void speakTimeout() { speakToken("timeout"); }
 void speakNotAvailable() { speakToken("notavailable"); }
 void speakLimit(bool atMax) { speakToken(atMax ? "maximum" : "minimum"); }
-void playBeep() { (void)playClip((const uint8_t*)s_beepPcm, sizeof(s_beepPcm), AUDIO_TONE); }
+void playBeep() { if (g_speechEnabled) (void)audioQueuePush({AUDIO_TONE, 0, g_enqueueTuningId, {}}); }
 
 void applyVolumeLevel(uint8_t lvl) {
   if (lvl < 1) lvl = 1;
@@ -582,6 +655,37 @@ void speakVolumeLevel(uint8_t lvl) {
 }
 
 static const char* const kSpeechSpeedNames[SPEECH_SPEED_COUNT] = {"SLOW", "NORMAL", "FAST"};
+static_assert(SPEECH_VOICE_COUNT == TTS_VOICE_COUNT, "a name for every synthesizer voice");
+static const char* const kSpeechVoiceNames[SPEECH_VOICE_COUNT] = {"DEFAULT", "GENE", "FEMALE"};
+SpeechVoice g_speechVoice = SpeechVoice::Default;
+
+void applySpeechVoice(SpeechVoice voice) {
+  if ((uint8_t)voice >= SPEECH_VOICE_COUNT) voice = SpeechVoice::Default;
+  g_speechVoice = voice;
+  ttsSetVoice((uint8_t)voice);
+}
+
+const char* speechVoiceName(SpeechVoice voice) {
+  return (uint8_t)voice < SPEECH_VOICE_COUNT ? kSpeechVoiceNames[(uint8_t)voice] : "DEFAULT";
+}
+
+bool parseSpeechVoice(const String& word, SpeechVoice& out) {
+  String w = word;
+  w.trim();
+  for (uint8_t i = 0; i < SPEECH_VOICE_COUNT; ++i) {
+    if (w.equalsIgnoreCase(kSpeechVoiceNames[i])) {
+      out = (SpeechVoice)i;
+      return true;
+    }
+  }
+  return false;
+}
+
+void speakSpeechVoice() {
+  if (!g_speechEnabled) return;
+  speakLabel("voice");
+  speakToken(speechVoiceName(g_speechVoice));
+}
 
 void applySpeechSpeed(SpeechSpeed speed) {
   if ((uint8_t)speed >= SPEECH_SPEED_COUNT) speed = SpeechSpeed::Normal;
@@ -623,51 +727,54 @@ void speakProfileIdentityFromSlot(uint8_t id, bool withOk) {
   if (!sp || !g_speechEnabled) return;
 
   switch (sp->vendor) {
-    case VoiceVendor::Icom: speakClipToken("icom"); break;
-    case VoiceVendor::Yaesu: speakClipToken("yaesu"); break;
-    case VoiceVendor::Kenwood: speakClipToken("kenwood"); break;
-    case VoiceVendor::Elecraft: speakClipToken("elecraft"); break;
-    case VoiceVendor::Xiegu: speakClipToken("xiegu"); break;
+    case VoiceVendor::Icom: speakTextToken("icom"); break;
+    case VoiceVendor::Yaesu: speakTextToken("yaesu"); break;
+    case VoiceVendor::Kenwood: speakTextToken("kenwood"); break;
+    case VoiceVendor::Elecraft: speakTextToken("elecraft"); break;
+    case VoiceVendor::Xiegu: speakTextToken("xiegu"); break;
   }
 
   playSilenceMs(80);
   playDigitsFromCString(sp->voiceDigits);
   if (withOk) {
     playSilenceMs(60);
-    speakClipToken("ok");
+    speakTextToken("ok");
   }
 }
 
 void speakBootProfile() {
-  if (!voicePackReady()) {
-    (void)playClip((const uint8_t*)kVoicePackMissingPcm, sizeof(kVoicePackMissingPcm));
-    return;
-  }
   speakProfileIdentityFromSlot(g_profileId, true);
 }
 
 void listVoices() {
-  VoiceClip c;
-  for (size_t i = 0; voicePackClipAt(i, &c); ++i) Serial.println(c.name);
+  SpeechText t;
+  for (size_t i = 0; speechTextAt(i, &t); ++i) Serial.println(t.token);
 }
 
 bool playNamedVoice(const String& token) {
   return speakToken(token);
 }
 
-// Plays the clips from the calling task, so the audio task must be done first:
-// both would write to I2S and share playClipBlocking's buffers. Only the main
-// loop queues speech, and it is busy here, so nothing new starts meanwhile.
+// Waits for each word, so that the console shows what is spoken now.
 void voiceTest() {
-  while (!audioQueueIsEmpty() || g_audioPlaying) delay(5);
   Serial.println("Voice TEST...");
-  VoiceClip c;
-  for (size_t i = 0; voicePackClipAt(i, &c); ++i) {
+  SpeechText t;
+  for (size_t i = 0; speechTextAt(i, &t); ++i) {
+    while (!audioQueueIsEmpty() || g_audioPlaying) delay(5);
     Serial.print("  ");
-    Serial.println(c.name);
-    playClipBlocking(c.data, c.len, g_speechSpeedFactor);
-    playSilenceMsBlocking(CLIP_GAP_MS + 120);
+    Serial.println(t.token);
+    (void)audioEnqueueText(t.text);
   }
-  padToDmaBufferBoundary();
   Serial.println("Voice TEST done.");
+}
+
+void printTtsStatus() {
+  const TtsStats t = ttsLastStats();
+  Serial.printf("TTS: first block %lu ms, %lu silent, first sound %lu ms, late %lu ms, "
+                "synthesis %lu ms, speech %lu ms, stack free %lu B, heap free %u B\n",
+                (unsigned long)(t.firstBlockUs / 1000),
+                (unsigned long)t.silentBlocks, (unsigned long)(t.firstSoundUs / 1000),
+                (unsigned long)(t.lateUs / 1000), (unsigned long)(t.synthUs / 1000),
+                (unsigned long)(t.samples * 1000ull / TTS_SAMPLE_RATE), (unsigned long)t.stackFree,
+                (unsigned)ESP.getFreeHeap());
 }

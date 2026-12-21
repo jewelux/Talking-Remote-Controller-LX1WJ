@@ -433,9 +433,12 @@ The same on every radio.
 | `7` long | volume entry |
 | `8` short | speech speed |
 | `8` long | next speech speed (slow, normal, fast) |
-| `A` `B` `C` | focus: the profile, until `7` or `8` moves it to the volume or speech speed; `1` brings it back |
+| `9` short | voice |
+| `9` long | next voice (default, gene, female) |
+| `A` `B` `C` | focus: the profile, until `7`, `8` or `9` moves it to the volume, speech speed or voice; `1` brings it back |
 
 With the profile as the focus: `A` short profile, `A` long profile select, `A` double reset the
 profile's baud rate and CI-V address to its defaults, `B` next profile, `C` previous profile.
 
-`2`, `3`, `6` and `9` are free. `B` and `C` step the volume once `7` has made it the focus.
+`2`, `3` and `6` are free. `B` and `C` step the volume once `7` has made it the focus. With the
+voice as the focus, `B` and `C` go round the voices: after female comes default again.

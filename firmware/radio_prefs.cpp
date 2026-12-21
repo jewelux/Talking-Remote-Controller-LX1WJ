@@ -80,6 +80,21 @@ void saveSpeechSpeedToNvs(uint8_t speed) {
   prefs.end();
 }
 
+uint8_t loadSpeechVoiceFromNvs(uint8_t fallback) {
+  Preferences prefs;
+  if (!prefs.begin("talkingrc", false)) return fallback;
+  uint8_t v = prefs.getUChar("ttsvoice", fallback);
+  prefs.end();
+  return v;
+}
+
+void saveSpeechVoiceToNvs(uint8_t voice) {
+  Preferences prefs;
+  if (!prefs.begin("talkingrc", false)) return;
+  prefs.putUChar("ttsvoice", voice);
+  prefs.end();
+}
+
 ToneDir loadToneDirFromNvs(ToneDir fallback) {
   Preferences prefs;
   if (!prefs.begin("talkingrc", false)) return fallback;

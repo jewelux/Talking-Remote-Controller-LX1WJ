@@ -76,6 +76,7 @@ constexpr SettingInfo kSettings[] = {
     {S::Ft8x7Row,      K::Number, false, "ROW"},
     {S::Profile,       K::List,   true,  "PROFILE"},
     {S::SpeechSpeed,   K::List,   true,  "SPEED"},
+    {S::SpeechVoice,   K::List,   true,  "VOICE"},
     {S::Volume,        K::Number, false, "VOLUME"},
 };
 

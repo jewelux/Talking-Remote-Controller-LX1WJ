@@ -64,6 +64,8 @@
 //   queryBank9Volume        "VOLUME?", speaks the volume
 //   queryBank9Speed         "SPEED?", says the speech speed
 //   stepBank9Speed          "SPEED NEXT", the next speech speed
+//   queryBank9Voice         "TTSVOICE?", says the synthesizer's voice
+//   stepBank9Voice          "TTSVOICE NEXT", the next voice
 //   focusSay, focusEntry, focusCentre, focusStep(dir), focusBigStep(dir)
 //                           A, B and C on the bank's focus; the rows give the
 //                           home focus (Bank 5 RITOFFSET, Bank 9 PROFILE)
@@ -325,6 +327,7 @@ KEYMAP_ROW(ALL,             9, '4', "queryBank9TuningSpeech", "toggleBank9Tuning
 KEYMAP_ROW(ALL,             9, '5', "queryBank9Verbose",     "toggleBank9Verbose",     "-", "none", "-")
 KEYMAP_ROW(ALL,             9, '7', "queryBank9Volume",      "settingEntry(VOLUME)",   "-", "none", "VOLUME")
 KEYMAP_ROW(ALL,             9, '8', "queryBank9Speed",       "stepBank9Speed",         "-", "none", "SPEED")
+KEYMAP_ROW(ALL,             9, '9', "queryBank9Voice",       "stepBank9Voice",         "-", "none", "VOICE")
 // fixed: A, B and C were the profile's alone; the profile is now the home focus.
 KEYMAP_ROW(ALL,             9, 'A', "focusSay",              "focusEntry",             "focusCentre", "none", "-")
 KEYMAP_ROW(ALL,             9, 'B', "focusStep(1)",          "focusBigStep(1)",        "-", "none", "-")

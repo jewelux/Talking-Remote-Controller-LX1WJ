@@ -13,6 +13,9 @@ void saveVolumeToNvs(uint8_t level);
 // The SpeechSpeed as its number; applySpeechSpeed() checks the range.
 uint8_t loadSpeechSpeedFromNvs(uint8_t fallback);
 void saveSpeechSpeedToNvs(uint8_t speed);
+// The SpeechVoice as its number; applySpeechVoice() checks the range.
+uint8_t loadSpeechVoiceFromNvs(uint8_t fallback);
+void saveSpeechVoiceToNvs(uint8_t voice);
 ToneDir loadToneDirFromNvs(ToneDir fallback);
 void saveToneDirToNvs(ToneDir dir);
 // The CI-V address and baud the user picked for the profile in slot id. Leaves
