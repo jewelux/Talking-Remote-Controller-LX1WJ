@@ -7,7 +7,7 @@
 
 #include <stddef.h>
 
-// The clip tokens for label, with or without its trailing '?', or nullptr when
+// The spoken tokens for label, with or without its trailing '?', or nullptr when
 // the table has no row for it.
 const char* spokenLabelWords(const char* label);
 

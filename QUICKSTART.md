@@ -8,14 +8,11 @@ This is the shortest technical path for the current firmware line **V3.5.8**.
 chip; on the Mini marked "PC"), 115200 baud. The native USB socket ("TRX") is reserved
 for USB radios in a later firmware version; do not connect the computer there.
 
-1. Open `firmware/TalkingRemoteControllerLX1WJ_V3_5_8.ino` in Arduino IDE.
-2. Build for the intended ESP32-S3 target with the ESP32 Arduino core 3.x or newer
+1. Copy the speech synthesizer library, the folder `firmware/espeak/EspeakTTS`, into the
+   `libraries` folder of your Arduino sketchbook (once, and again when it changes).
+2. Open `firmware/TalkingRemoteControllerLX1WJ_V3_5_8.ino` in Arduino IDE.
+3. Build for the intended ESP32-S3 target with the ESP32 Arduino core 3.x or newer
    (Boards Manager: esp32 by Espressif Systems).
-3. Flash the voice pack (the spoken words) once, and again after the clips change or after an
-   upload with "Erase all flash" enabled:
-   `python firmware/voice_assets/build_voice_pack.py`, then
-   `esptool --chip esp32s3 -p <port> write-flash 0x810000 firmware/voice_assets/voices.bin`.
-   Without it the controller says "voice pack missing" at power on.
 
 The radio profiles are built into the firmware; no SD card is needed.
 

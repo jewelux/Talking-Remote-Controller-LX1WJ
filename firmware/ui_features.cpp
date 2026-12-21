@@ -901,7 +901,7 @@ void speakFt8x7Setting(const Ft8x7SettingState& state) {
     speakTokenState("am fm dial", state.on);
     return;
   }
-  // No "shift" clip yet: printed only.
+  // No "shift" word yet: printed only.
   if (state.setting == Ft8x7Setting::IfShift) return;
   if (speakFt8x7CwSetting(state)) return;
   if (state.setting == Ft8x7Setting::Agc) {

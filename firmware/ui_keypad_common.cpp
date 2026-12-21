@@ -221,7 +221,7 @@ void speakHexNibble(char c) {
     playDigit(c - '0');
     return;
   }
-  speakToken(String(c));  // A-F: the letter clip
+  speakToken(String(c));  // A-F: the letter
 }
 
 void speakCivAddressValue(uint8_t addr, bool ok) {

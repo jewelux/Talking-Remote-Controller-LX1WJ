@@ -22,7 +22,7 @@ A missing entry fails the check; unused ones are only listed.
 Only the standard library is used, so CI can run it without a venv.
 
 Usage:
-  python check_voice_tokens.py
+  python firmware/tools/check_speech_tokens.py
 """
 
 from __future__ import annotations

@@ -9,7 +9,7 @@ struct SpokenLabel {
   const char* words;  // tokens of speech_text.cpp
 };
 
-// check_voice_tokens.py checks that every word here is in that table.
+// check_speech_tokens.py checks that every word here is in that table.
 constexpr SpokenLabel kSpokenLabels[] = {
   {"A/B", "vfo a b"},
   {"A=B", "a equals b"},

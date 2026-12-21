@@ -4,21 +4,8 @@
 
 #include <string.h>
 
-#include <filesystem>
 #include <set>
 #include <string>
-
-TEST(speech_text_covers_every_recorded_clip) {
-  size_t clips = 0;
-  for (const auto &f : std::filesystem::directory_iterator("../../firmware/voice_assets/voice_clips")) {
-    const std::string name = f.path().stem().string();
-    if (name.rfind("voice_", 0) != 0) continue;
-    ++clips;
-    if (!speechTextFind(name.substr(6).c_str())) printf("no text for %s\n", name.c_str());
-    CHECK(speechTextFind(name.substr(6).c_str()) != nullptr);
-  }
-  CHECK(clips > 150);
-}
 
 TEST(speech_text_tokens_are_unique_and_fit) {
   std::set<std::string> seen;

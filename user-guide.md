@@ -233,8 +233,6 @@ Keep the first field test simple:
   profile lacks says "not available", for example the tuner keys on an FT-817 or keys hidden on
   FTDX10. With verbose on, the function's name comes first: "tuner not available", "split
   timeout", "frequency error".
-- "voice pack missing" at power on: the spoken words are a separate part of the firmware and are
-  not installed. Run the online update again; it installs both.
 
 ## More Help
 

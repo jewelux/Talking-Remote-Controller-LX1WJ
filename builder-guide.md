@@ -53,13 +53,10 @@ and attaches it to a GitHub Release when a `v*` tag is pushed. It contains:
 - `hamtrc-<version>.factory.bin`: bootloader, partition table, boot_app0 and app
   merged for offset `0x0`, not padded; saved settings (NVS) are reset on
   purpose, so a new version never starts from settings written by an older one
-- `hamtrc-<version>.voices.bin`: the voice pack (all spoken words) for the
-  `voices` partition at `0x810000`
-- `manifest.json`: ESP Web Tools manifest (`ESP32-S3`, factory image at offset 0,
-  voice pack at offset `0x810000`)
+- `manifest.json`: ESP Web Tools manifest (`ESP32-S3`, factory image at offset 0)
 - `SHA256SUMS`
 
-Upload `manifest.json`, the factory image and the voice pack to the updater site.
+Upload `manifest.json` and the factory image to the updater site.
 
 The same workflow also publishes the package to GitHub Pages (branch `gh-pages`),
 so a flash page can load it directly without manual uploads:
