@@ -90,15 +90,15 @@ bool parseSpeechSpeed(const String& word, SpeechSpeed& out);
 // "speed fast"; verbose off says only "fast".
 void speakSpeechSpeed();
 
-// The synthesizer's voice: espeak-ng's default voice or one of its variants.
-enum class SpeechVoice : uint8_t { Default = 0, Gene = 1, Female = 2 };
+// The synthesizer's voice: espeak-ng's own, or a measured one from the voices partition.
+enum class SpeechVoice : uint8_t { Espeak = 0, Male = 1, Female = 2 };
 static constexpr uint8_t SPEECH_VOICE_COUNT = 3;
 extern SpeechVoice g_speechVoice;
 void applySpeechVoice(SpeechVoice voice);
-// "DEFAULT", "GENE", "FEMALE": the console word, and the spoken one in lower case.
+// "ESPEAK", "MALE", "FEMALE": the console word, and the spoken one in lower case.
 const char* speechVoiceName(SpeechVoice voice);
 bool parseSpeechVoice(const String& word, SpeechVoice& out);
-// "voice gene"; verbose off says only "gene".
+// "voice male"; verbose off says only "male".
 void speakSpeechVoice();
 void listVoices();
 bool playNamedVoice(const String& token);

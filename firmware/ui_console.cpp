@@ -1093,7 +1093,7 @@ void printHelp(const String& topicArg) {
   helpLine("SWT <nn> | SWH <nn>");
   helpLine("TEST");
   helpLine("TTS?");
-  helpLine("TTSVOICE? | TTSVOICE DEFAULT | GENE | FEMALE");
+  helpLine("TTSVOICE? | TTSVOICE ESPEAK | MALE | FEMALE");
   helpLine("TUNINGSPEECH? | TUNINGSPEECH OFF | ON | TOGGLE");
   helpLine("VERBOSE? | VERBOSE OFF | ON | TOGGLE");
   helpLine("VOICE <text>");
@@ -1664,7 +1664,7 @@ static bool cmdTtsVoiceQuery(const ConsoleInput&) {
 static bool cmdTtsVoiceArg(const ConsoleInput& in) {
   SpeechVoice voice;
   if (!parseSpeechVoice(in.upper.substring(9), voice)) {
-    Serial.println("TTSVOICE -> invalid (use DEFAULT, GENE or FEMALE)");
+    Serial.println("TTSVOICE -> invalid (use ESPEAK, MALE or FEMALE)");
     speakError();
     return true;
   }

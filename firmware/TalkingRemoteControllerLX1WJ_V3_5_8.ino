@@ -44,7 +44,7 @@ void setup() {
   initSpeech();
   applyVolumeLevel(loadVolumeFromNvs(DEFAULT_VOLUME_LEVEL));
   applySpeechSpeed((SpeechSpeed)loadSpeechSpeedFromNvs((uint8_t)SpeechSpeed::Normal));
-  applySpeechVoice((SpeechVoice)loadSpeechVoiceFromNvs((uint8_t)SpeechVoice::Default));
+  applySpeechVoice((SpeechVoice)loadSpeechVoiceFromNvs((uint8_t)SpeechVoice::Espeak));
 
   g_profileId = loadProfileFromNvs(g_profileId);
   g_tuningSpeakEnabled = loadTuningSpeakFromNvs(true);

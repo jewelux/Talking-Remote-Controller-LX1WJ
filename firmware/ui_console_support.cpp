@@ -43,7 +43,7 @@ void printStatusSummary() {
   Serial.println((int)g_volumeLevel);
   Serial.print("  speed: ");
   Serial.println(speechSpeedName(g_speechSpeed));
-  Serial.println("  speech engine: espeak-ng");
+  Serial.println("  speech engine: WrenTTS");
   if (live.freqValid) {
     Serial.print("  last freq: ");
     Serial.print(hzToMHzString3(live.freqHz));

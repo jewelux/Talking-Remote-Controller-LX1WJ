@@ -45,7 +45,7 @@ static const SpeechText kSpeechTexts[] = {
   {"timeout", "time out"}, {"up", "up"}, {"verbose", "verbose"}, {"voice", "voice"}, {"volume", "volume"}, {"watts", "watts"},
 
   // Synthesizer voices
-  {"default", "default"}, {"gene", "gene"}, {"female", "female"},
+  {"espeak", "espeak"}, {"male", "male"}, {"female", "female"},
 
   // Radio operating words
   {"antenna", "antenna"}, {"attenuator", "attenuator"}, {"dial", "dial"}, {"digi", "didgy"},
@@ -70,7 +70,7 @@ static const SpeechText kSpeechTexts[] = {
 
   // Vendors
   {"elecraft", "ellacraft"}, {"icom", "eye com"}, {"kenwood", "kenwood"}, {"xiegu", "shi egu"},
-  {"yaesu", "yay soo"},
+  {"yaesu", "yaysoo"},
 };
 
 static constexpr size_t kSpeechTextCount = sizeof(kSpeechTexts) / sizeof(kSpeechTexts[0]);

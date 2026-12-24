@@ -400,7 +400,7 @@ constexpr SettingOps kOps[] = {
     {Setting::SpeechSpeed, always, speedLimits, speedRead, speedWrite, speedText, speakSpeed, nullptr,
      (int32_t)SpeechSpeed::Normal},
     {Setting::SpeechVoice, always, voiceLimits, voiceRead, voiceWrite, voiceText, speakVoice, nullptr,
-     (int32_t)SpeechVoice::Default},
+     (int32_t)SpeechVoice::Espeak},
 };
 
 }  // namespace

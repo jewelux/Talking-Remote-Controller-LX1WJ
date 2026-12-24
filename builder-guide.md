@@ -53,6 +53,8 @@ and attaches it to a GitHub Release when a `v*` tag is pushed. It contains:
 - `hamtrc-<version>.factory.bin`: bootloader, partition table, boot_app0 and app
   merged for offset `0x0`, not padded; saved settings (NVS) are reset on
   purpose, so a new version never starts from settings written by an older one
+- `WrenTTS.bin`: the male and female voice for the `voices` partition at `0x810000`,
+  written once (see the QUICKSTART). It is not in the manifest: updates keep the voices
 - `manifest.json`: ESP Web Tools manifest (`ESP32-S3`, factory image at offset 0)
 - `SHA256SUMS`
 

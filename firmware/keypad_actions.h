@@ -198,8 +198,8 @@ void toggleBank9Experimental();  // not saved, off after a restart
 void queryBank9Volume();   // "VOLUME?", speaks the volume
 void queryBank9Speed();    // "SPEED?", says "speed normal"
 void stepBank9Speed();     // "SPEED NEXT": slow, normal, fast, slow again
-void queryBank9Voice();    // "TTSVOICE?", says "voice default"
-void stepBank9Voice();     // "TTSVOICE NEXT": default, gene, female, default again
+void queryBank9Voice();    // "TTSVOICE?", says "voice espeak"
+void stepBank9Voice();     // "TTSVOICE NEXT": espeak, male, female, espeak again
 // B and C on the voice focus: next or previous voice, round the list (long the same).
 void stepBank9VoiceFocus(int8_t dir, bool big);
 void queryBank9Profile();  // "PROFILE?", speaks the profile

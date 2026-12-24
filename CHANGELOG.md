@@ -137,7 +137,8 @@
   short says "verbose on" or "verbose off", `5` long switches it; console `VERBOSE?` and
   `VERBOSE ON | OFF | TOGGLE`. Verbose is on by default and kept after power off
 - any key press stops what is being spoken, so answers no longer queue up behind earlier ones
-- new voice (Piper `en_US-lessac-medium`) for all clips
+- the words are synthesized on the device instead of played from clips. Three voices: "espeak",
+  "male" and "female", on Bank 9 `9` or with the console command `TTSVOICE`
 - "timeout" when the radio does not answer, and "not available" for features the radio or profile
   cannot provide (e.g. keys hidden on FTDX10, an empty profile slot); both used to say "error" or
   nothing
@@ -156,7 +157,7 @@
 - the S-meter says dB over S9 as a word ("S meter nine plus twenty")
 - WFM is said as "wfm" instead of being spelled out
 - break-in and the keyer are said as words ("break in semi", "keyer on") instead of being spelled
-  "b k" and "k y r". This needs the new voice pack
+  "b k" and "k y r"
 - the RX/TX query (Bank 1 `1`, and Bank 3 `6` on radios other than the FT-8x7 and FTDX10) says
   "transceiver rx" or "transceiver tx" instead of "transceiver off" or "on"
 - Bank 9 says what a value is: the volume keys say "volume five" (plus "ok" after a change), the
@@ -543,8 +544,8 @@
   on the native socket and no terminal open
 - every push builds the firmware as a factory image with a manifest for the online updater;
   version tags attach them to a GitHub release
-- the spoken words are a separate voice pack, installed by the online update; without it the
-  controller says "voice pack missing"
+- the male and female voice are a separate file, `WrenTTS.bin`, written once to flash address
+  `0x810000`; firmware updates keep it. Without it the controller speaks with espeak's own voices
 
 ### For testers: serial trace
 
@@ -565,10 +566,8 @@
   card loader and its ini files are gone. The host unit tests build as C++20
 - the FT-8x7 CAT fields and EEPROM map (`firmware/ft8x7_*`) are plain C++ with host unit tests in
   `tests/ft8x7`; the on/off settings each model keeps in its EEPROM are one table per model
-- `generate_voices.py`, `say.py` and `setup_venv.ps1` default to `en_US-lessac-medium` with both
-  noise scales at 0, so regenerating the clips gives identical files
-- `voice_data.h` is replaced by `voices.bin` (`build_voice_pack.py`), flashed to the `voices`
-  partition at `0x810000`
+- speech comes from the [WrenTTS](https://github.com/HegrJan/WrenTTS) library, which building the
+  firmware needs. The voice clips, `voice_data.h` and the scripts that made them are gone
 
 ## V3.5.8 FTDX10 and Keypad Refinement
 

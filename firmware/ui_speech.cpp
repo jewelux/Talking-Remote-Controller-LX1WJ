@@ -54,8 +54,7 @@ static size_t s_dmaBufFill = 0;
 static constexpr int SPEECH_GAP_MS = 60;
 // Words no further apart than this are spoken as one utterance.
 static constexpr uint16_t JOIN_MAX_SILENCE_MS = 120;
-// The gap of playNameGap, on top of SPEECH_GAP_MS. The synthesizer adds about 100 ms
-// before the value's first sound.
+// The gap of playNameGap, on top of SPEECH_GAP_MS and the time to the value's first sound.
 static constexpr uint16_t NAME_GAP_MS = 15;
 // How long a phrase waits for its next word before it is spoken.
 static constexpr uint32_t JOIN_WAIT_MS = 10;
@@ -656,17 +655,17 @@ void speakVolumeLevel(uint8_t lvl) {
 
 static const char* const kSpeechSpeedNames[SPEECH_SPEED_COUNT] = {"SLOW", "NORMAL", "FAST"};
 static_assert(SPEECH_VOICE_COUNT == TTS_VOICE_COUNT, "a name for every synthesizer voice");
-static const char* const kSpeechVoiceNames[SPEECH_VOICE_COUNT] = {"DEFAULT", "GENE", "FEMALE"};
-SpeechVoice g_speechVoice = SpeechVoice::Default;
+static const char* const kSpeechVoiceNames[SPEECH_VOICE_COUNT] = {"ESPEAK", "MALE", "FEMALE"};
+SpeechVoice g_speechVoice = SpeechVoice::Espeak;
 
 void applySpeechVoice(SpeechVoice voice) {
-  if ((uint8_t)voice >= SPEECH_VOICE_COUNT) voice = SpeechVoice::Default;
+  if ((uint8_t)voice >= SPEECH_VOICE_COUNT) voice = SpeechVoice::Espeak;
   g_speechVoice = voice;
   ttsSetVoice((uint8_t)voice);
 }
 
 const char* speechVoiceName(SpeechVoice voice) {
-  return (uint8_t)voice < SPEECH_VOICE_COUNT ? kSpeechVoiceNames[(uint8_t)voice] : "DEFAULT";
+  return (uint8_t)voice < SPEECH_VOICE_COUNT ? kSpeechVoiceNames[(uint8_t)voice] : "ESPEAK";
 }
 
 bool parseSpeechVoice(const String& word, SpeechVoice& out) {
@@ -771,10 +770,11 @@ void voiceTest() {
 void printTtsStatus() {
   const TtsStats t = ttsLastStats();
   Serial.printf("TTS: first block %lu ms, %lu silent, first sound %lu ms, late %lu ms, "
-                "synthesis %lu ms, speech %lu ms, stack free %lu B, heap free %u B\n",
+                "synthesis %lu ms (%lu waiting), speech %lu ms, stack free %lu B, heap free %u B\n",
                 (unsigned long)(t.firstBlockUs / 1000),
                 (unsigned long)t.silentBlocks, (unsigned long)(t.firstSoundUs / 1000),
                 (unsigned long)(t.lateUs / 1000), (unsigned long)(t.synthUs / 1000),
+                (unsigned long)(t.waitUs / 1000),
                 (unsigned long)(t.samples * 1000ull / TTS_SAMPLE_RATE), (unsigned long)t.stackFree,
                 (unsigned)ESP.getFreeHeap());
 }

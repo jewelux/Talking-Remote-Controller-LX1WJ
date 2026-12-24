@@ -142,7 +142,7 @@ static void stepVoice(int8_t dir) {
   speakValueOk();
 }
 
-// Default, gene, female, default again.
+// Espeak, male, female, espeak again.
 void stepBank9Voice() {
   printKeypadAction("TTSVOICE NEXT");
   stepVoice(1);
