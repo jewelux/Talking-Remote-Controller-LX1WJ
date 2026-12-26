@@ -1,0 +1,20 @@
+{
+  "name": "HAMTRC",
+  "version": "V3.5.8 usb-host 640b489 2026-12-21",
+  "new_install_prompt_erase": false,
+  "builds": [
+    {
+      "chipFamily": "ESP32-S3",
+      "parts": [
+        {
+          "path": "hamtrc-v3-5-8-640b489.factory.bin",
+          "offset": 0
+        },
+        {
+          "path": "hamtrc-v3-5-8-640b489.voices.bin",
+          "offset": 8454144
+        }
+      ]
+    }
+  ]
+}

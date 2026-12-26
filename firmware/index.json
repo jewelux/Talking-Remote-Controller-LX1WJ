@@ -1,0 +1,20 @@
+[
+  {
+    "channel": "development",
+    "ref": "development",
+    "version": "V3.5.8",
+    "label": "V3.5.8 development 73c2d3d 2026-12-26",
+    "commit": "73c2d3dc8b3518053b667b7e5cc92d161380c3de",
+    "date": "2026-12-26",
+    "manifest": "manifest.json"
+  },
+  {
+    "channel": "usb-host",
+    "ref": "usb-host",
+    "version": "V3.5.8",
+    "label": "V3.5.8 usb-host 640b489 2026-12-21",
+    "commit": "640b4892ba889c6c8cf56ec1a5ae51630a6983e6",
+    "date": "2026-12-21",
+    "manifest": "manifest.json"
+  }
+]

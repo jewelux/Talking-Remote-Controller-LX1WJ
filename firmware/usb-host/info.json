@@ -1,0 +1,9 @@
+{
+  "channel": "usb-host",
+  "ref": "usb-host",
+  "version": "V3.5.8",
+  "label": "V3.5.8 usb-host 640b489 2026-12-21",
+  "commit": "640b4892ba889c6c8cf56ec1a5ae51630a6983e6",
+  "date": "2026-12-21",
+  "manifest": "manifest.json"
+}
