@@ -539,6 +539,8 @@ constexpr SettingEncodings kFtdx101Settings = [] {
   return settings;
 }();
 
+// No setVfo: its CAT manual has no VS and Hamlib gives it none. SV swaps the two instead, and FA is always
+// the VFO in use (flrig).
 constexpr RadioCapabilities kFt891Caps = {
     .getFreq = true, .setFreq = true, .getMode = true, .setMode = true,
     .getSmeter = true, .getPower = true, .getRfPower = true, .setRfPower = true, .getSwr = true,
@@ -550,7 +552,7 @@ constexpr RadioCapabilities kFt891Caps = {
     .getMonitor = true, .setMonitor = true, .getMonitorLevel = true, .setMonitorLevel = true,
     .getSidetone = true, .setSidetone = true,
     .getTuner = true, .setTuner = true, .startTune = true,
-    .getVfo = true, .setVfo = true,
+    .getVfo = true,
     .getSplit = true, .setSplit = true, .getRit = true, .setRit = true, .copyVfo = true, .swapVfo = true,
     .getAgc = true, .setAgc = true,
     .getAtt = true, .setAtt = true, .getPreamp = true, .setPreamp = true, .getRfGain = true, .setRfGain = true,
@@ -631,7 +633,7 @@ constexpr AsciiCommandSet kFt891Commands = {
     .nbGet = "NB0;", .nbOnCmd = "NB01;", .nbOffCmd = "NB00;",
     .tunerGet = "AC;", .tunerOnCmd = "AC001;", .tunerOffCmd = "AC000;", .tuneStartCmd = "AC002;",
     .splitGet = "ST;", .splitOnCmd = "ST1;", .splitOffCmd = "ST0;",
-    .vfoGet = "VS;", .vfoACmd = "VS0;", .vfoBCmd = "VS1;", .vfoSwapCmd = "SV;", .vfoCopyCmd = "AB;",
+    .vfoSwapCmd = "SV;", .vfoCopyCmd = "AB;",
     .ritOnCmd = "CF010;", .ritOffCmd = "CF000;",
     .notchGet = "BP00;", .notchOnCmd = "BP00001;", .notchOffCmd = "BP00000;",
     .autoNotchGet = "BC0;", .autoNotchOnCmd = "BC01;", .autoNotchOffCmd = "BC00;",
@@ -640,7 +642,7 @@ constexpr AsciiCommandSet kFt891Commands = {
     .idReplyPrefix = "ID", .omReplyPrefix = "OM", .smeterReplyPrefix = "SM0",
     .powerReplyPrefix = "RM5", .swrReplyPrefix = "RM6", .nrReplyPrefix = "NR0",
     .nbReplyPrefix = "NB0", .tunerReplyPrefix = "AC",
-    .splitReplyPrefix = "ST", .vfoReplyPrefix = "VS", .notchReplyPrefix = "BP00",
+    .splitReplyPrefix = "ST", .notchReplyPrefix = "BP00",
     .autoNotchReplyPrefix = "BC0", .lockReplyPrefix = "LK",
 };
 

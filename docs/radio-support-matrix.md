@@ -168,7 +168,8 @@ general. The IC-7100's codes are not confirmed, so its band only reads.
 A band stack also brings back the data mode, on `BAND` and on `BSTACK`: the byte after the filter, on the
 IC-7300 and IC-7760 its upper digit, the lower one being the tone type (CI-V guides, CHIRP). On the FTDX10
 and FTDX101 the band is that of the VFO in use (`VS`), which `BS` changes (Hamlib); on the FT-891 that VFO
-is always the one in `FA` (flrig).
+is always the one in `FA` (flrig), and VFO A or B cannot be selected, only swapped: its CAT manual has no
+`VS`.
 
 `RIT` on the FTDX10, FTDX101 and FT-891 is the RX clarifier: read from `IF`, the offset set with `RC` and
 `RU` or `RD`, on and off with `RT`, ±9990 Hz (the CAT manuals, Hamlib). The FT-891 has `CF` for on and

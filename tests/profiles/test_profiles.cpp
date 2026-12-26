@@ -307,6 +307,19 @@ TEST(ascii_vfo_rit_and_band) {
   }
 }
 
+// The FT-891 cannot be told which VFO to use, nor say which one it uses.
+TEST(yaesu_vfo_select) {
+  for (size_t i = 0; i < profileCount(); ++i) {
+    const RadioProfile& p = profileAt(i);
+    if (p.protocol != PROTO_YAESU_FTDX_ASCII) continue;
+    const bool selects = p.settings.band != RadioBandEncoding::YaesuFt891;
+    CHECK(p.caps.setVfo == selects);
+    CHECK((p.commands->vfoGet[0] != 0) == selects);
+    CHECK((p.commands->vfoACmd[0] != 0) == selects);
+    CHECK((p.commands->vfoBCmd[0] != 0) == selects);
+  }
+}
+
 // An ASCII radio's copy, swap and Yaesu clarifier caps come with their commands, and the Icom band
 // stack with its codes.
 TEST(every_vfo_and_band_cap_has_its_command) {

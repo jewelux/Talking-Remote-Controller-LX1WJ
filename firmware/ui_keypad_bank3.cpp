@@ -105,6 +105,7 @@ void selectBank3VfoA() {
     answer.done();
     return;
   }
+  refreshModeAfterVfoChange();
   queryBank3VfoA();
 }
 
@@ -120,6 +121,8 @@ void toggleBank3Ft8x7Vfo() {
   const char which = ft8x7CurrentVfoLabel();
   printKeypadStatus("VFO{}", which);
   speakVfoLabel(which);
+  delay(YAESU_CAT_VFO_SETTLE_MS);
+  refreshModeAfterVfoChange();
 }
 
 void beginBank3VfoAFrequencySet() {
@@ -174,6 +177,7 @@ void selectBank3VfoB() {
     answer.done();
     return;
   }
+  refreshModeAfterVfoChange();
   queryBank3VfoB();
 }
 
@@ -241,6 +245,7 @@ void selectBank3Ft817ActiveVfoA() {
     yaesuCatToggleVfo();
     rememberActiveVfo(true);
     delay(YAESU_CAT_VFO_SETTLE_MS);
+    refreshModeAfterVfoChange();
   }
   printKeypadStatus("VFO A");
   answer.done();
@@ -255,6 +260,7 @@ void selectBank3Ft817ActiveVfoB() {
     yaesuCatToggleVfo();
     rememberActiveVfo(false);
     delay(YAESU_CAT_VFO_SETTLE_MS);
+    refreshModeAfterVfoChange();
   }
   printKeypadStatus("VFO B");
   answer.done();

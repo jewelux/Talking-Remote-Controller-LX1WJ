@@ -1005,6 +1005,19 @@ static void printVfoCopyHelp() {
   if (caps.swapVfo) helpLine("VFO SWAP");
 }
 
+static void printVfoHelp(bool mainSub) {
+  const RadioCapabilities& caps = currentProfile().caps;
+  if (caps.setVfo) helpLine("VFO A | B");
+  printVfoCopyHelp();
+  const bool modes = caps.setVfoMode;
+  if (mainSub) {
+    helpLine(modes ? "MAIN? | MAIN <kHz> | MAIN MODE? | MAIN MODE <n>" : "MAIN? | MAIN <kHz>");
+    helpLine(modes ? "SUB? | SUB <kHz> | SUB MODE? | SUB MODE <n>" : "SUB? | SUB <kHz>");
+  }
+  helpLine(modes ? "VFOA? | VFOA <kHz> | VFOA MODE? | VFOA MODE <n>" : "VFOA? | VFOA <kHz>");
+  helpLine(modes ? "VFOB? | VFOB <kHz> | VFOB MODE? | VFOB MODE <n>" : "VFOB? | VFOB <kHz>");
+}
+
 static void printHelpIndex() {
   Serial.println("HELP GENERAL   bank, profile, speech, volume, frequency, mode");
   Serial.print("HELP RADIO     commands for ");
@@ -1096,19 +1109,13 @@ void printHelp(const String& topicArg) {
     helpLine("TRANSCEIVE? | TRANSCEIVE OFF | ON | TOGGLE");
     helpLine("TUNER? | TUNER OFF | ON | TOGGLE");
     helpLine("TXFREQ?");
-    helpLine("VFO A | B");
-    printVfoCopyHelp();
-    helpLine("MAIN? | MAIN <kHz> | MAIN MODE? | MAIN MODE <n>");
-    helpLine("SUB? | SUB <kHz> | SUB MODE? | SUB MODE <n>");
-    helpLine("VFOA? | VFOA <kHz> | VFOA MODE? | VFOA MODE <n>");
-    helpLine("VFOB? | VFOB <kHz> | VFOB MODE? | VFOB MODE <n>");
+    printVfoHelp(true);
     helpHeading(HELP_RADIO, "ASCII / Yaesu extensions:");
     helpLine("VOL? | SQL?");
     helpLine("PS? | PS OFF | ON");
     helpLine("PTT OFF | ON");
     helpLine("SM?");
     helpLine("SWR?");
-    helpLine("VFO TOGGLE | A | B");
     helpLine("YPOWER OFF | ON");
   } else if (ft847) {
     printFt847ConsoleHelp();
@@ -1201,10 +1208,7 @@ void printHelp(const String& topicArg) {
     helpLine("TUNE");
     helpLine("TUNER? | TUNER OFF | ON | TOGGLE");
     helpLine("TXFREQ?");
-    helpLine("VFO A | B");
-    printVfoCopyHelp();
-    helpLine("VFOA? | VFOA <kHz> | VFOA MODE? | VFOA MODE <n>");
-    helpLine("VFOB? | VFOB <kHz> | VFOB MODE? | VFOB MODE <n>");
+    printVfoHelp(false);
     helpLine("PS? | PS OFF | ON");
     helpLine("SM?");
     helpLine("SWR?");
@@ -2938,6 +2942,8 @@ static bool cmdFt8x7SqlQuery(const ConsoleInput&) {
 static bool cmdFt8x7VfoToggle(const ConsoleInput&) {
   yaesuCatToggleVfo();
   Serial.println("VFO TOGGLE");
+  delay(YAESU_CAT_VFO_SETTLE_MS);
+  refreshModeAfterVfoChange();
   return true;
 }
 
@@ -2965,6 +2971,8 @@ static bool cmdFt8x7VfoA(const ConsoleInput&) {
   }
   yaesuCatSelectVfoA();
   Serial.println("VFO A");
+  delay(YAESU_CAT_VFO_SETTLE_MS);
+  refreshModeAfterVfoChange();
   return true;
 }
 
@@ -2975,6 +2983,8 @@ static bool cmdFt8x7VfoB(const ConsoleInput&) {
   }
   yaesuCatSelectVfoB();
   Serial.println("VFO B");
+  delay(YAESU_CAT_VFO_SETTLE_MS);
+  refreshModeAfterVfoChange();
   return true;
 }
 
@@ -3854,6 +3864,7 @@ static bool cmdBandArg(const ConsoleInput& in) {
 
 static bool cmdVfoA(const ConsoleInput&) {
   if (!selectVfoA()) { reportCommandFailure("VFO A", "failed"); return true; }
+  refreshModeAfterVfoChange();
   Serial.println("VFO A");
   speakDone("vfo a");
   return true;
@@ -3861,6 +3872,7 @@ static bool cmdVfoA(const ConsoleInput&) {
 
 static bool cmdVfoB(const ConsoleInput&) {
   if (!selectVfoB()) { reportCommandFailure("VFO B", "failed"); return true; }
+  refreshModeAfterVfoChange();
   Serial.println("VFO B");
   speakDone("vfo b");
   return true;
@@ -3909,7 +3921,7 @@ static bool cmdSubModeQuery(const ConsoleInput&) {
 static bool cmdMainModeArg(const ConsoleInput& in) {
   const String& line = in.line;
   uint8_t mode = 0xFF;
-  if (!parseConsoleModeToken(line.substring(10), mode) || !setVfoMode(true, mode, 1)) { reportCommandFailure("MAIN MODE", "failed"); return true; }
+  if (!parseConsoleModeToken(line.substring(10), mode) || !applyVfoModeAndTrack(true, mode, 1)) { reportCommandFailure("MAIN MODE", "failed"); return true; }
   Serial.println("MAIN MODE -> command sent");
   return true;
 }
@@ -3917,7 +3929,7 @@ static bool cmdMainModeArg(const ConsoleInput& in) {
 static bool cmdSubModeArg(const ConsoleInput& in) {
   const String& line = in.line;
   uint8_t mode = 0xFF;
-  if (!parseConsoleModeToken(line.substring(9), mode) || !setVfoMode(false, mode, 1)) { reportCommandFailure("SUB MODE", "failed"); return true; }
+  if (!parseConsoleModeToken(line.substring(9), mode) || !applyVfoModeAndTrack(false, mode, 1)) { reportCommandFailure("SUB MODE", "failed"); return true; }
   Serial.println("SUB MODE -> command sent");
   return true;
 }
@@ -3979,7 +3991,7 @@ static bool cmdVfobModeQuery(const ConsoleInput&) {
 static bool cmdVfoaModeArg(const ConsoleInput& in) {
   const String& line = in.line;
   uint8_t mode = 0xFF;
-  if (!parseConsoleModeToken(line.substring(10), mode) || !setVfoMode(true, mode, 1)) { reportCommandFailure("VFOA MODE", "failed"); return true; }
+  if (!parseConsoleModeToken(line.substring(10), mode) || !applyVfoModeAndTrack(true, mode, 1)) { reportCommandFailure("VFOA MODE", "failed"); return true; }
   Serial.println("VFOA MODE -> command sent");
   return true;
 }
@@ -3987,7 +3999,7 @@ static bool cmdVfoaModeArg(const ConsoleInput& in) {
 static bool cmdVfobModeArg(const ConsoleInput& in) {
   const String& line = in.line;
   uint8_t mode = 0xFF;
-  if (!parseConsoleModeToken(line.substring(10), mode) || !setVfoMode(false, mode, 1)) { reportCommandFailure("VFOB MODE", "failed"); return true; }
+  if (!parseConsoleModeToken(line.substring(10), mode) || !applyVfoModeAndTrack(false, mode, 1)) { reportCommandFailure("VFOB MODE", "failed"); return true; }
   Serial.println("VFOB MODE -> command sent");
   return true;
 }

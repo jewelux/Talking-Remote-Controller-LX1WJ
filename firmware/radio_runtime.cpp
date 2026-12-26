@@ -18,11 +18,15 @@ bool refreshLiveMode() {
   return true;
 }
 
-bool refreshTuningAfterOwnChange() {
+void refreshModeAfterVfoChange() {
   live.modeValid = false;
+  (void)refreshLiveMode();
+}
+
+bool refreshTuningAfterOwnChange() {
   const bool ok = refreshLiveFrequency();
   if (ok) rememberAnnouncedFrequency(live.freqHz);
-  (void)refreshLiveMode();
+  refreshModeAfterVfoChange();
   return ok;
 }
 
@@ -90,6 +94,12 @@ bool applyFrequencyAndTrack(uint64_t hz, bool suppressSpeechWindow) {
 bool applyModeAndTrack(uint8_t mode, uint8_t filter) {
   if (!setMode(mode, filter)) return false;
   rememberLiveMode(mode, millis());
+  return true;
+}
+
+bool applyVfoModeAndTrack(bool targetVfoA, uint8_t mode, uint8_t filter) {
+  if (!setVfoMode(targetVfoA, mode, filter)) return false;
+  refreshModeAfterVfoChange();
   return true;
 }
 

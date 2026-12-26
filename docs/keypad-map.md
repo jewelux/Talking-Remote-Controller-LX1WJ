@@ -206,17 +206,17 @@ On the FT-817 and FT-857/897, `1` is the VFO in use and `2` the other one.
 | `0` long | split on/off | split on/off | split on/off | split on/off | split on/off |
 | `0` double | TX frequency | TX frequency | TX frequency | the frequency when split is off, otherwise not available | the frequency when split is off, otherwise not available |
 | `1` short | VFO A frequency | VFO A frequency | VFO A frequency | current VFO frequency | current VFO frequency |
-| `1` long | select VFO A | select VFO A | select VFO A; KX2: not available | switch VFO A/B | switch VFO A/B |
+| `1` long | select VFO A | select VFO A | select VFO A; FT-891 and KX2: not available | switch VFO A/B | switch VFO A/B |
 | `1` double | VFO A frequency entry | VFO A frequency entry | VFO A frequency entry | current VFO frequency entry | current VFO frequency entry |
 | `2` short | VFO B frequency | VFO B frequency | VFO B frequency | other VFO frequency | other VFO frequency |
-| `2` long | select VFO B | select VFO B | select VFO B; KX2: not available | copy to the other VFO (A=B) | not available |
+| `2` long | select VFO B | select VFO B | select VFO B; FT-891 and KX2: not available | copy to the other VFO (A=B) | not available |
 | `2` double | VFO B frequency entry | VFO B frequency entry | VFO B frequency entry | other VFO frequency entry | other VFO frequency entry |
 | `3` short | band | band | band | VFO A mode | free |
 | `3` long | band entry | band entry | band entry | VFO A mode select | free |
-| `4` short | VFO A mode | VFO A mode | VFO A mode; Kenwood and Elecraft: not available | sync: VFO A is in use | free |
-| `4` long | VFO A mode select | VFO A mode select | VFO A mode select; Kenwood and Elecraft: not available | sync: VFO B is in use | free |
-| `5` short | VFO B mode | VFO B mode | VFO B mode; Kenwood and Elecraft: not available | RIT | RIT |
-| `5` long | VFO B mode select | VFO B mode select | VFO B mode select; Kenwood and Elecraft: not available | RIT on/off | RIT on/off |
+| `4` short | VFO A mode | VFO A mode | VFO A mode; FT-891, Kenwood and Elecraft: not available | sync: VFO A is in use | free |
+| `4` long | VFO A mode select | VFO A mode select | VFO A mode select; FT-891, Kenwood and Elecraft: not available | sync: VFO B is in use | free |
+| `5` short | VFO B mode | VFO B mode | VFO B mode; FT-891, Kenwood and Elecraft: not available | RIT | RIT |
+| `5` long | VFO B mode select | VFO B mode select | VFO B mode select; FT-891, Kenwood and Elecraft: not available | RIT on/off | RIT on/off |
 | `6` short | RX or TX | RX or TX | RX or TX | select VFO A | PTT off (receive) |
 | `6` long | A=B | A=B | A=B; KX2: free | select VFO B | PTT on (transmit) |
 | `6` double | swap VFO A and B; IC-7110: free | swap VFO A and B | swap VFO A and B; Kenwood and KX2: free | free | free |

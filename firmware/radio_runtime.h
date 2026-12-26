@@ -17,6 +17,8 @@ bool retryBadReply(Query query) {
 
 bool refreshLiveFrequency();
 bool refreshLiveMode();
+// After HamTRC changed the VFO in use: reads the mode, and forgets the old one when that fails.
+void refreshModeAfterVfoChange();
 // After HamTRC changed the VFO's frequency and mode by one command: reads both, the frequency as already
 // announced. False without the frequency; without the mode, it is forgotten.
 bool refreshTuningAfterOwnChange();
@@ -29,6 +31,8 @@ bool refreshLiveNotch();
 bool refreshLiveNotchWidth();
 bool applyFrequencyAndTrack(uint64_t hz, bool suppressSpeechWindow);
 bool applyModeAndTrack(uint8_t mode, uint8_t filter);
+// Sets the mode of VFO A or B, then reads that of the VFO in use, which may be the one set.
+bool applyVfoModeAndTrack(bool targetVfoA, uint8_t mode, uint8_t filter);
 bool applyNrAndTrack(bool on);
 bool applyNbAndTrack(bool on);
 bool applyNotchAndTrack(bool on);

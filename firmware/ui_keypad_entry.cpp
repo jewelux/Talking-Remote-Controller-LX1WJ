@@ -201,8 +201,8 @@ static void commitMode(uint8_t mode, TargetVfo targetVfo) {
   else if (targetVfo == TargetVfo::B) printKeypadCommand("ENTER -> VFOB MODE");
   else printKeypadCommand("ENTER -> MODE");
   bool ok = false;
-  if (targetVfo == TargetVfo::A) ok = setVfoMode(true, mode, 1);
-  else if (targetVfo == TargetVfo::B) ok = setVfoMode(false, mode, 1);
+  if (targetVfo == TargetVfo::A) ok = applyVfoModeAndTrack(true, mode, 1);
+  else if (targetVfo == TargetVfo::B) ok = applyVfoModeAndTrack(false, mode, 1);
   else ok = applyModeAndTrack(mode, 1);
   if (ok) {
     if (targetVfo == TargetVfo::A) printKeypadStatus("VFOA MODE: {}", modeToString(mode));

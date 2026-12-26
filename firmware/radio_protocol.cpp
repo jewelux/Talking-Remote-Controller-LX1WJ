@@ -18,9 +18,9 @@ static bool isYaesuFtdxAsciiProfile(const RadioProfile& sp) {
   return sp.protocol == PROTO_YAESU_FTDX_ASCII;
 }
 
-static bool ensureYaesuFtdxActiveVfoKnown(const RadioProfile& sp, uint32_t timeoutMs) {
+// Asked every time: A/B on the radio's panel changes it unseen.
+static bool readYaesuFtdxActiveVfo(const RadioProfile& sp, uint32_t timeoutMs) {
   if (!isYaesuFtdxAsciiProfile(sp)) return false;
-  if (live.activeVfoKnown) return true;
   bool activeVfoA = true;
   if (!asciiQueryActiveVfoA(sp, activeVfoA, timeoutMs)) return false;
   rememberActiveVfo(activeVfoA);
@@ -119,7 +119,7 @@ static bool ftdxQueryTxFrequency(const RadioProfile& sp, uint64_t& hzOut, uint32
 static bool ftdxQueryVfoMode(const RadioProfile& sp, bool targetVfoA, uint8_t& modeOut, uint8_t& filterOut,
                              uint32_t timeoutMs) {
   if (!sp.caps.getVfoMode) return false;
-  if (!ensureYaesuFtdxActiveVfoKnown(sp, timeoutMs)) return false;
+  if (!readYaesuFtdxActiveVfo(sp, timeoutMs)) return false;
   const bool priorVfoA = live.activeVfoA;
   if (priorVfoA != targetVfoA && !selectYaesuFtdxVfo(sp, targetVfoA)) return false;
   delay(40);
@@ -136,7 +136,7 @@ static bool ftdxQueryVfoMode(const RadioProfile& sp, bool targetVfoA, uint8_t& m
 
 static bool ftdxSetVfoMode(const RadioProfile& sp, bool targetVfoA, uint8_t mode, uint8_t) {
   if (!sp.caps.setVfoMode) return false;
-  if (!ensureYaesuFtdxActiveVfoKnown(sp, kCatReplyTimeoutMs)) return false;
+  if (!readYaesuFtdxActiveVfo(sp, kCatReplyTimeoutMs)) return false;
   const bool priorVfoA = live.activeVfoA;
   if (priorVfoA != targetVfoA && !selectYaesuFtdxVfo(sp, targetVfoA)) return false;
   delay(40);
