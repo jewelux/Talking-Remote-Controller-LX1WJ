@@ -16,12 +16,14 @@
 
 // The profile's cap, and a read HamTRC has for the radio. The ASCII radios read PR, PL, MG, VX,
 // VG and VD; the profile's caps say which of them has the commands.
-static bool procSupported(const RadioCapabilities& caps) {
+static bool procLevelSupported(const RadioCapabilities& caps) {
   if (!caps.getProc) return false;
   return currentProtocolType() == PROTO_CIV || isAsciiRadio() || currentFt8x7Model() == Ft8x7Model::Ft857;
 }
 
-bool procSupported() { return procSupported(currentProfile().caps); }
+bool procSupported() { return procLevelSupported() && currentProfile().settings.procSwitch; }
+bool procLevelSupported() { return procLevelSupported(currentProfile().caps); }
+uint8_t procLevelMax() { return currentProfile().settings.procLevelMax; }
 
 // ---- RF power ----
 
@@ -224,6 +226,39 @@ bool keyerCanSet() { return keyerCanSet(currentProfile().caps); }
 
 FeatureStatus keyerWriteAccess() {
   return writeAccess([](const RadioCapabilities& caps) { return keyerCanSet(caps); });
+}
+
+// ---- XIT, the COMP meter and the transmit bandwidth ----
+
+FeatureStatus xitQuery(bool& on) {
+  if (!protocolSupportsXit()) return FeatureStatus::Unsupported;
+  return readStatus(queryXitEnabled(on, kCatReplyTimeoutMs));
+}
+
+FeatureStatus xitSet(bool on) {
+  if (!protocolSupportsXit() || !currentProfile().caps.setXit) return FeatureStatus::Unsupported;
+  return writeStatus(setXitEnabled(on));
+}
+
+FeatureStatus xitToggle(bool& on) { return toggleSwitch(xitQuery, xitSet, on); }
+
+FeatureStatus compQuery(uint8_t& dbOut) {
+  const RadioProfile& sp = currentProfile();
+  if (!sp.caps.getComp || sp.compScale.empty()) return FeatureStatus::Unsupported;
+  uint16_t raw = 0;
+  const FeatureStatus status = readStatus(civQueryCompRaw(sp, raw, kCatReplyTimeoutMs));
+  if (status == FeatureStatus::Ok) dbOut = compDbFromRaw(sp.compScale, raw);
+  return status;
+}
+
+FeatureStatus txBandwidthQuery(TxBandwidth& out) {
+  if (!isCiv() || !currentProfile().caps.getTxBandwidth) return FeatureStatus::Unsupported;
+  return readStatus(civQueryTxBandwidth(currentProfile(), out, kCatReplyTimeoutMs));
+}
+
+FeatureStatus txBandwidthSet(TxBandwidth width) {
+  if (!isCiv() || !currentProfile().caps.setTxBandwidth) return FeatureStatus::Unsupported;
+  return writeStatus(civSetTxBandwidth(currentProfile(), width));
 }
 
 // ---- ALC ----
@@ -462,7 +497,7 @@ FeatureStatus procQuery(bool& on) {
 }
 
 FeatureStatus procLevelQuery(uint8_t& level) {
-  if (!procSupported()) return FeatureStatus::Unsupported;
+  if (!procLevelSupported()) return FeatureStatus::Unsupported;
   const RadioProfile& sp = currentProfile();
   bool ok = false;
   if (currentProtocolType() == PROTO_CIV) {
@@ -591,11 +626,6 @@ static TxWrite txWriteTarget(bool readable, bool capSet, bool ft8x7, const Radio
   return ft8x7 && caps.setRadioMenu ? TxWrite::Ft8x7 : TxWrite::None;
 }
 
-// A CAT write, which reads the setting back.
-static FeatureStatus catWriteStatus(bool ok) {
-  return ok ? FeatureStatus::Ok : failure(FeatureStatus::Failed);
-}
-
 // Sets a CAT level of 0..100 percent: CI-V scaled to 0..255, Yaesu ASCII as it is. levelOut is the
 // level set.
 template <typename CivSet, typename AsciiSet>
@@ -620,24 +650,32 @@ static FeatureStatus catLevelStep(TxWrite target, int delta, Query query, CivSet
   return catLevelSet(target, stepped > max ? max : stepped, civSet, asciiSet, levelOut);
 }
 
-static TxWrite procWriteTarget(const RadioCapabilities& caps) {
-  return txWriteTarget(procSupported(caps), caps.setProc, currentIsFt857Family(), caps);
+static TxWrite procLevelWriteTarget(const RadioCapabilities& caps) {
+  return txWriteTarget(procLevelSupported(caps), caps.setProc, currentIsFt857Family(), caps);
 }
 
-static TxWrite procWriteTarget() { return procWriteTarget(currentProfile().caps); }
+static TxWrite procLevelWriteTarget() { return procLevelWriteTarget(currentProfile().caps); }
 
-bool procCanSet() { return procWriteTarget() != TxWrite::None; }
+static TxWrite procWriteTarget() {
+  return currentProfile().settings.procSwitch ? procLevelWriteTarget() : TxWrite::None;
+}
+
+bool procLevelCanSet() { return procLevelWriteTarget() != TxWrite::None; }
+
+FeatureStatus procLevelWriteAccess() {
+  return writeAccess([](const RadioCapabilities& caps) { return procLevelWriteTarget(caps) != TxWrite::None; });
+}
 
 FeatureStatus procWriteAccess() {
-  return writeAccess([](const RadioCapabilities& caps) { return procWriteTarget(caps) != TxWrite::None; });
+  return currentProfile().settings.procSwitch ? procLevelWriteAccess() : FeatureStatus::Unsupported;
 }
 
 FeatureStatus procSet(bool on) {
   const RadioProfile& sp = currentProfile();
   switch (procWriteTarget()) {
     case TxWrite::None: return procWriteAccess();
-    case TxWrite::Civ: return catWriteStatus(civSetProc(sp, on));
-    case TxWrite::Ascii: return catWriteStatus(asciiSetProc(sp, on));
+    case TxWrite::Civ: return writeStatus(civSetProc(sp, on));
+    case TxWrite::Ascii: return writeStatus(asciiSetProc(sp, on));
     case TxWrite::Ft8x7: break;
   }
   return eepromWriteStatus(yaesuFt8x7SetFlag(Ft8x7Flag::Proc, on, kFt8x7TimeoutMs));
@@ -656,8 +694,9 @@ FeatureStatus procToggle(bool& on) {
 }
 
 FeatureStatus procLevelSet(uint8_t level, uint8_t& levelOut) {
-  const TxWrite target = procWriteTarget();
-  if (target == TxWrite::None) return procWriteAccess();
+  const TxWrite target = procLevelWriteTarget();
+  if (target == TxWrite::None) return procLevelWriteAccess();
+  if (level > procLevelMax()) return FeatureStatus::Invalid;
   if (target != TxWrite::Ft8x7) return catLevelSet(target, level, civSetProcLevel, asciiSetProcLevel, levelOut);
   uint16_t read = 0;
   const FeatureStatus status =
@@ -667,10 +706,10 @@ FeatureStatus procLevelSet(uint8_t level, uint8_t& levelOut) {
 }
 
 FeatureStatus procLevelStep(int delta, uint8_t& levelOut) {
-  const TxWrite target = procWriteTarget();
-  if (target == TxWrite::None) return procWriteAccess();
+  const TxWrite target = procLevelWriteTarget();
+  if (target == TxWrite::None) return procLevelWriteAccess();
   if (target != TxWrite::Ft8x7) {
-    return catLevelStep(target, delta, procLevelQuery, civSetProcLevel, asciiSetProcLevel, levelOut);
+    return catLevelStep(target, delta, procLevelQuery, civSetProcLevel, asciiSetProcLevel, levelOut, procLevelMax());
   }
   uint16_t read = 0;
   const FeatureStatus status =
@@ -736,8 +775,8 @@ FeatureStatus voxSet(bool on) {
   const RadioProfile& sp = currentProfile();
   switch (voxWriteTarget()) {
     case TxWrite::None: return voxWriteAccess();
-    case TxWrite::Civ: return catWriteStatus(civSetVox(sp, on));
-    case TxWrite::Ascii: return catWriteStatus(asciiSetVox(sp, on));
+    case TxWrite::Civ: return writeStatus(civSetVox(sp, on));
+    case TxWrite::Ascii: return writeStatus(asciiSetVox(sp, on));
     case TxWrite::Ft8x7: break;
   }
   return eepromWriteStatus(yaesuFt8x7SetFlag(Ft8x7Flag::Vox, on, kFt8x7TimeoutMs));

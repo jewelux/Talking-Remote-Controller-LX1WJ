@@ -111,12 +111,15 @@ bool steppedLevelSetRange(RxLevel level, uint16_t& minOut, uint16_t& maxOut) {
   return asciiRxLevelRange(currentProfile(), level, true, minOut, maxOut);
 }
 
-// The Elecraft ML is the level of the mode the radio is in: the sidetone only in CW and CW-R.
+// The Elecraft ML is the level of the mode the radio is in: the sidetone in CW and CW-R, the monitor level
+// in the others.
 static FeatureStatus steppedLevelModeReady(RxLevel level) {
-  if (level != RxLevel::Sidetone || currentProtocolType() != PROTO_ELECRAFT_ASCII) return FeatureStatus::Ok;
+  if (currentProtocolType() != PROTO_ELECRAFT_ASCII) return FeatureStatus::Ok;
+  if (level != RxLevel::Sidetone && level != RxLevel::Monitor) return FeatureStatus::Ok;
   uint8_t mode = 0;
   if (!queryMode(mode, kCatReplyTimeoutMs)) return failure(FeatureStatus::NoReply);
-  return mode == 0x03 || mode == 0x07 ? FeatureStatus::Ok : FeatureStatus::Unsupported;
+  const bool cw = mode == 0x03 || mode == 0x07;
+  return cw == (level == RxLevel::Sidetone) ? FeatureStatus::Ok : FeatureStatus::Unsupported;
 }
 
 FeatureStatus steppedLevelQuery(RxLevel level, uint16_t& valueOut) {
@@ -318,6 +321,64 @@ FeatureStatus panelLockToggle(bool& on) {
 }
 
 // ---- Data mode, roofing filter, antenna ----
+
+FeatureStatus tuningLockQuery(bool& on) {
+  if (!currentProfile().caps.getTuningLock || currentRadioModel() != RadioModel::Ts480) return FeatureStatus::Unsupported;
+  return readStatus(kenwoodQueryTuningLock(currentProfile(), on, kCatReplyTimeoutMs));
+}
+
+FeatureStatus fineTuningQuery(bool& on) {
+  if (!currentProfile().caps.getFineTuning || currentProtocolType() != PROTO_KENWOOD_ASCII) return FeatureStatus::Unsupported;
+  return readStatus(kenwoodQueryFineTuning(currentProfile(), on, kCatReplyTimeoutMs));
+}
+
+FeatureStatus fineTuningSet(bool on) {
+  if (!currentProfile().caps.setFineTuning || currentProtocolType() != PROTO_KENWOOD_ASCII) return FeatureStatus::Unsupported;
+  return writeStatus(kenwoodSetFineTuning(currentProfile(), on));
+}
+
+FeatureStatus fineTuningToggle(bool& on) { return toggleSwitch(fineTuningQuery, fineTuningSet, on); }
+
+static bool hasSatellite() {
+  return currentProfile().caps.getSatellite && currentRadioModel() == RadioModel::Ts2000;
+}
+
+FeatureStatus satelliteQuery(KenwoodSatellite& out) {
+  if (!hasSatellite()) return FeatureStatus::Unsupported;
+  return readStatus(kenwoodQuerySatellite(currentProfile(), out, kCatReplyTimeoutMs));
+}
+
+FeatureStatus bandsQuery(KenwoodBands& out) {
+  if (!hasSatellite()) return FeatureStatus::Unsupported;
+  return readStatus(kenwoodQueryBands(currentProfile(), out, kCatReplyTimeoutMs));
+}
+
+// ---- Yaesu menu items ----
+
+FeatureStatus menuItemQuery(const char* item, MenuItemValue& out) {
+  switch (yaesuMenuAccess(currentProfile().settings.menu, item)) {
+    case YaesuMenuAccess::Invalid: return FeatureStatus::Invalid;
+    case YaesuMenuAccess::Blocked: return FeatureStatus::Unsupported;
+    case YaesuMenuAccess::ReadOnly:
+    case YaesuMenuAccess::ReadWrite: break;
+  }
+  return readStatus(yaesuQueryMenuItem(currentProfile(), item, out.text, sizeof(out.text), kCatReplyTimeoutMs));
+}
+
+// The number of digits and the sign differ from item to item, so the value read says how to write it.
+FeatureStatus menuItemSet(const char* item, int32_t value, MenuItemValue& out) {
+  const YaesuMenuAccess access = yaesuMenuAccess(currentProfile().settings.menu, item);
+  if (access == YaesuMenuAccess::Invalid) return FeatureStatus::Invalid;
+  if (access != YaesuMenuAccess::ReadWrite) return FeatureStatus::Unsupported;
+  MenuItemValue now;
+  const FeatureStatus status = menuItemQuery(item, now);
+  if (status != FeatureStatus::Ok) return status;
+  MenuItemValue wanted;
+  if (!yaesuMenuValueEncode(now.text, value, wanted.text, sizeof(wanted.text))) return FeatureStatus::Invalid;
+  if (!yaesuSetMenuItem(currentProfile(), item, wanted.text)) return failure(FeatureStatus::Failed);
+  out = wanted;
+  return FeatureStatus::Ok;
+}
 
 FeatureStatus dataModeQuery(uint8_t& mode) {
   if (!currentProfile().settings.dataModes) return FeatureStatus::Unsupported;

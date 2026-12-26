@@ -294,6 +294,10 @@
   time. Not yet tested on a radio
 - new `RFGAIN` (`?`, `<0..100>`, `STEP <+-n>`): the RF gain in percent on the IC-7300, IC-705,
   IC-7760, FTDX10, FTDX101D/MP, FT-891, TS-480 and KX2. Not yet tested on these radios
+- SWR watch: says the SWR as it changes while you transmit
+- FTDX10, FTDX101 and FT-891: read and set menu items by number
+- KX2: display, decoded text, filter shift, and processor, monitor and noise blanker levels
+- XIT on the KX2, TS-480 and TS-2000
 
 ### Radio profiles
 

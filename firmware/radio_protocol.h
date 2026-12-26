@@ -9,6 +9,7 @@ bool protocolSupportsMonitor();
 bool protocolSupportsTransceive();
 bool protocolSupportsBandStack();
 bool protocolSupportsRit();
+bool protocolSupportsXit();
 
 bool queryFrequency(uint64_t& hzOut, uint32_t timeoutMs = kCatReplyTimeoutMs);
 bool setFrequency(uint64_t hz);
@@ -96,3 +97,6 @@ bool setRitEnabled(bool on);
 bool toggleRitEnabled(bool& onOut, uint32_t timeoutMs = kCatReplyTimeoutMs);
 bool queryRitOffsetHz(int32_t& hzOut, uint32_t timeoutMs = kCatReplyTimeoutMs);
 bool setRitOffsetHz(int32_t hz);
+// XIT, the transmit offset; its Hz are RIT's.
+bool queryXitEnabled(bool& onOut, uint32_t timeoutMs);
+bool setXitEnabled(bool on);

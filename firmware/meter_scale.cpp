@@ -56,3 +56,8 @@ uint16_t swrTenthsFromRaw(const MeterScale& scale, int32_t raw) {
   const int32_t tenths = roundedDiv(swr.num, 10 * swr.den);
   return (uint16_t)(tenths < 10 ? 10 : tenths);
 }
+
+uint8_t compDbFromRaw(const MeterScale& scale, int32_t raw) {
+  const ExactValue db = interpolate(scale, raw, 0);
+  return (uint8_t)roundedDiv(db.num, db.den);
+}

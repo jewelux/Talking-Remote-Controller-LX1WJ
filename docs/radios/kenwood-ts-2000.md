@@ -73,15 +73,19 @@ Also as the TS-480: frequency (`FA`), mode (`MD`, 1 LSB … 9 FSK-R, no DIGI), R
   so HamTRC switches RIT on for a moment to set it while RIT is off.
 - Antenna tuner on/off and tune (`AC`), TX monitor and its level (`ML`,
   0 off, 1–9), NR level (`RL` 0–9, with NR1 0 is automatic) and NB level (`NL` 1–10).
-- RX or TX, split and RIT are read from the status answer (`IF`).
+- RX or TX, split, RIT and XIT are read from the status answer (`IF`). `XIT ON | OFF` is `XT`; XIT has
+  RIT's offset.
+- fine tuning (`FINE`, `FS`), console only
+
+Not on the TS-480, console only: reading the satellite mode (`SAT?`, `SA`) and which receiver has the controls and which transmits (`CTRL?`, `DC`).
 
 ## Not yet
 
 - The offset itself (`OF`) and the 1750 Hz burst (`TN39`).
-- **Sub receiver** (VFO C, `FC`, `SM1` 0–15) and the satellite mode.
+- **Sub receiver** (VFO C, `FC`, `SM1` 0–15) and setting the satellite mode.
 - **The frequency key and `FREQ` with VFO B selected**: they read and set VFO A. Use the VFO B keys
   on Bank 3.
-- **Mode of VFO A or B** on its own (`MD` is the mode in use) and **XIT**.
+- **Mode of VFO A or B** on its own (`MD` is the mode in use).
 - **ALC meter** (`RM3`): the manual's scale goes to 30, Hamlib's to 20.
 - **Menus** (`EX`): see the discussion of templates instead of a menu browser.
 

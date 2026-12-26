@@ -4,6 +4,7 @@
 // reference, the TS-2000 command table, Hamlib ts480.c, ts2000.c and kenwood.c). Every set but
 // the start of a tune is read back. Not yet tested on a radio.
 
+#include "kenwood_codec.h"
 #include "radio_globals.h"
 
 // FR and FT pick the VFO that receives and the one that transmits; split is two different ones.
@@ -44,6 +45,20 @@ bool kenwoodSetAutoBeatCancel(const RadioProfile& sp, bool on);
 // whose LK has no such lock.
 bool kenwoodQueryPanelLock(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs);
 bool kenwoodSetPanelLock(const RadioProfile& sp, bool on);
+// The second digit of LK, the TS-480's tuning control lock (its PC command reference, Hamlib).
+bool kenwoodQueryTuningLock(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs);
+
+// FS, the fine tuning (the TS-2000 command table, Hamlib kenwood.c, the HamPod Kenwood firmware).
+bool kenwoodQueryFineTuning(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs);
+bool kenwoodSetFineTuning(const RadioProfile& sp, bool on);
+
+// SA and DC, the TS-2000's satellite mode and its transmit and control bands (caps.getSatellite).
+bool kenwoodQuerySatellite(const RadioProfile& sp, KenwoodSatellite& out, uint32_t timeoutMs);
+bool kenwoodQueryBands(const RadioProfile& sp, KenwoodBands& out, uint32_t timeoutMs);
+
+// XT, the transmit offset (the TS-2000 command table, Hamlib kenwood.c); its Hz are RIT's.
+bool kenwoodQueryXitEnabled(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs);
+bool kenwoodSetXitEnabled(const RadioProfile& sp, bool on);
 
 // QC, the TS-2000's DCS code (caps.getDcs, setDcs), sent as its place among the 104 standard codes:
 // 000 is 023, 103 is 754 (the command table, Hamlib ts2000.c). DCS on and off is asciiSetToneCode.

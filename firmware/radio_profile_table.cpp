@@ -40,7 +40,8 @@ constexpr MeterCalPoint kIc706SMeter[] = {
 constexpr RadioCapabilities kIc7300Caps = {
     .getFreq = true, .setFreq = true, .getMode = true, .setMode = true,
     .getSmeter = true, .getPower = true, .getRfPower = true, .setRfPower = true,
-    .getSwr = true, .getAlc = true, .getRxTx = true, .getTxFreq = true,
+    .getSwr = true, .getAlc = true, .getComp = true, .getTxBandwidth = true, .setTxBandwidth = true,
+    .getRxTx = true, .getTxFreq = true,
     .getNr = true, .setNr = true, .getNrLevel = true, .setNrLevel = true,
     .getNb = true, .setNb = true, .getNbLevel = true, .setNbLevel = true,
     .getNotch = true, .setNotch = true, .getNotchWidth = true, .setNotchWidth = true,
@@ -113,10 +114,13 @@ constexpr RadioCapabilities kIc7760Caps = [] {
 // without selecting), and no 1C 03 (TX frequency), so RIT, the VFO reads and TXFREQ are off; without
 // 25 the VFO copy and swap could not be checked. The band stacking register (1A 01) is in the table,
 // but in the IC-7100's own band codes (2 m and 70 cm too): off until checked on a radio. 1C 01 drives an
-// external tuner (AH-4). It has the
+// external tuner (AH-4). It has no 15 14 and 16 58 (COMP meter, SSB transmit bandwidth) either. It has the
 // repeater shift (0F 10..12) on 144 and 430 MHz, as the IC-705.
 constexpr RadioCapabilities kIc7100Caps = [] {
   RadioCapabilities caps = kIc7300Caps;
+  caps.getComp = false;
+  caps.getTxBandwidth = false;
+  caps.setTxBandwidth = false;
   caps.getTxFreq = false;
   caps.getRit = false;
   caps.setRit = false;
@@ -170,6 +174,12 @@ constexpr SettingEncodings kIc7760Settings = {.preampLevels = 2, .attLevels = 3,
 // IC-7760 CI-V guides); 240 = 6.0 is Hamlib's (IC7300_SWR_CAL, IC705_SWR_CAL, IC7760_SWR_CAL).
 constexpr MeterCalPoint kIcomSwr[] = {{0, 100}, {48, 150}, {80, 200}, {120, 300}, {240, 600}};
 
+// The COMP meter (15 14): 0 = 0 dB, 130 = 15 dB, 241 = 30 dB (the IC-7300 manual, the IC-7760 CI-V
+// guide, Hamlib IC7300_COMP_CAL); the IC-705's guide ends at 210 = 25.5 dB, which is on it. The IC-7110's
+// guide has 210 = 30 dB.
+constexpr MeterCalPoint kIcomComp[] = {{0, 0}, {130, 15}, {241, 30}};
+constexpr MeterCalPoint kIc7110Comp[] = {{0, 0}, {130, 15}, {210, 30}};
+
 // --- Elecraft ---------------------------------------------------------------
 
 // MENU:RS232 offers 4800 to 38400; 4800 is the factory default.
@@ -179,12 +189,15 @@ constexpr RadioCapabilities kKx2Caps = {
     .getFreq = true, .setFreq = true, .getMode = true, .setMode = true,
     .getSmeter = true, .getPower = true, .getRfPower = true, .setRfPower = true, .getSwr = true,
     .getRxTx = true, .getTxFreq = true,
-    .getNb = true, .setNb = true, .getDialLock = true, .setDialLock = true,
-    .getSidetone = true, .setSidetone = true,
-    .getSplit = true, .setSplit = true, .getRit = true, .setRit = true,
+    .getNb = true, .setNb = true, .getNbLevel = true, .setNbLevel = true,
+    .getDialLock = true, .setDialLock = true,
+    .getDisplay = true, .getDecodedText = true, .getIfCenter = true, .setIfCenter = true,
+    .getMonitorLevel = true, .setMonitorLevel = true, .getSidetone = true, .setSidetone = true,
+    .getSplit = true, .setSplit = true, .getRit = true, .setRit = true, .getXit = true, .setXit = true,
     .getAgc = true, .setAgc = true,
     .getAtt = true, .setAtt = true, .getPreamp = true, .setPreamp = true, .getRfGain = true, .setRfGain = true,
-    .getCwSpeed = true, .setCwSpeed = true, .getMicGain = true, .setMicGain = true, .getVox = true,
+    .getCwSpeed = true, .setCwSpeed = true, .getProc = true, .setProc = true,
+    .getMicGain = true, .setMicGain = true, .getVox = true,
     .getRxWidth = true, .setRxWidth = true,
 };
 
@@ -196,9 +209,10 @@ constexpr RadioCapabilities kKx2Caps = {
 // kx3_set_level and flrig KX3 agree); the K3's 000..250 is not the KX2's. BWnnnn the width in 10 Hz
 // units and BNnn the band (the reference; Hamlib has BW, the HamPod K3 firmware BN). MGnnn the mic
 // gain, 000..060 (the reference and flrig; Hamlib's KX3 code sends up to 080). VX the VOX state of the
-// current mode, read only on the KX2, which has VOX, its gain and its delay in its menu.
+// current mode, read only on the KX2, which has VOX, its gain and its delay in its menu. CPnnn the
+// speech compression, 000..040, with no switch of its own (the reference, Hamlib k3.c).
 constexpr SettingEncodings kKx2Settings = {
-    .voxGainMax = 0, .micGainMax = 60,
+    .voxGainMax = 0, .micGainMax = 60, .procLevelMax = 40, .procSwitch = false,
     .agc = AgcEncoding::ElecraftGt, .frontEnd = FrontEndEncoding::Kenwood, .preampLevels = 1,
     .attLevels = 1, .attDb = {10}, .rfGain = RfGainEncoding::ElecraftRg, .rfPower = RfPowerEncoding::PcWatts,
     .cwSpeedMinWpm = 8, .cwSpeedMaxWpm = 50, .rxFilter = RxFilterEncoding::ElecraftBw,
@@ -258,10 +272,12 @@ constexpr RadioCapabilities kTs480Caps = {
     .getAutoNotch = true, .setAutoNotch = true,
     .getTone = true, .setTone = true, .getCtcss = true, .setCtcss = true,
     .getDialLock = true, .setDialLock = true,
+    .getTuningLock = true, .getFineTuning = true, .setFineTuning = true,
     .getMonitor = true, .setMonitor = true, .getMonitorLevel = true, .setMonitorLevel = true,
     .getSidetone = true, .setSidetone = true,
     .getTuner = true, .setTuner = true, .startTune = true,
     .getVfo = true, .setVfo = true, .getSplit = true, .setSplit = true, .getRit = true, .setRit = true,
+    .getXit = true, .setXit = true,
     .copyVfo = true, .getAgc = true, .setAgc = true,
     .getAtt = true, .setAtt = true, .getPreamp = true, .setPreamp = true, .getRfGain = true, .setRfGain = true,
     .getCwSpeed = true, .setCwSpeed = true, .getCwPitch = true, .setCwPitch = true,
@@ -360,6 +376,9 @@ constexpr RadioCapabilities kTs2000Caps = [] {
   // LK2, Lock All; LOCK is LK1, its frequency lock (the command table).
   caps.getPanelLock = true;
   caps.setPanelLock = true;
+  // Its LK has the lock of an RC-2000 panel where the TS-480's has the tuning control.
+  caps.getTuningLock = false;
+  caps.getSatellite = true;
   // No pitch: Hamlib has menu 31, which no second source confirms.
   caps.getCwPitch = false;
   caps.setCwPitch = false;
@@ -522,7 +541,7 @@ constexpr SettingEncodings kFtdx10Settings = {
     .rfPowerMinWatts = 5,
     .cwSpeedMinWpm = 4, .cwSpeedMaxWpm = 60, .cwPitch = CwPitchEncoding::YaesuKp, .cwDelay = VoxDelayEncoding::YaesuSteps,
     .cwDelayMinMs = 30, .cwDelayMaxMs = 3000, .rxFilter = RxFilterEncoding::YaesuFtdx10,
-    .procOneIsOff = true, .band = RadioBandEncoding::YaesuFtdx10,
+    .procOneIsOff = true, .band = RadioBandEncoding::YaesuFtdx10, .menu = YaesuMenu::Ftdx10,
 };
 
 // The FTDX101's SD is 0030..3000 ms, four digits (its CAT manual and HamPod; Hamlib sends the
@@ -533,6 +552,7 @@ constexpr SettingEncodings kFtdx101Settings = [] {
   settings.cwDelayStepMs = 10;
   settings.rxFilter = RxFilterEncoding::YaesuFtdx101;
   settings.band = RadioBandEncoding::YaesuFtdx101;
+  settings.menu = YaesuMenu::Ftdx101;
   settings.roofingHz[2] = 1200;
   settings.roofingHz[3] = 600;
   settings.antennas = 3;
@@ -580,6 +600,7 @@ constexpr SettingEncodings kFt891Settings = {
     .cwSpeedMinWpm = 4, .cwSpeedMaxWpm = 60,
     .cwPitch = CwPitchEncoding::YaesuKp, .cwDelay = VoxDelayEncoding::Ms4, .cwDelayMinMs = 30, .cwDelayMaxMs = 3000,
     .cwDelayStepMs = 10, .rxFilter = RxFilterEncoding::YaesuFt891, .band = RadioBandEncoding::YaesuFt891,
+    .menu = YaesuMenu::Ft891,
 };
 
 constexpr AsciiCommandSet kFtdx10Commands = {
@@ -695,7 +716,7 @@ constexpr RadioProfile kProfiles[] = {
     {.slot = 1, .name = "Icom IC-7300", .vendor = VoiceVendor::Icom, .voiceDigits = "7300",
      .model = RadioModel::Ic7300, .protocol = PROTO_CIV,
      .link = {.port = RadioPort::CivJack, .baud = 9600, .bauds = kCivBauds, .civAddr = 0x94},
-     .caps = kIc7300Caps, .settings = kIc7300Settings, .swrScale = kIcomSwr},
+     .caps = kIc7300Caps, .settings = kIc7300Settings, .swrScale = kIcomSwr, .compScale = kIcomComp},
     {.slot = 2, .name = "Icom 706", .vendor = VoiceVendor::Icom, .voiceDigits = "706",
      .protocol = PROTO_CIV,
      .link = {.port = RadioPort::CivJack, .baud = 9600, .bauds = kCivBauds, .civAddr = 0x58},
@@ -703,7 +724,7 @@ constexpr RadioProfile kProfiles[] = {
     {.slot = 3, .name = "Icom 7300 rs232", .vendor = VoiceVendor::Icom, .voiceDigits = "7300232",
      .model = RadioModel::Ic7300, .protocol = PROTO_CIV,
      .link = {.port = RadioPort::Rs232, .baud = 9600, .bauds = kCivBauds, .civAddr = 0x94},
-     .caps = kIc7300Caps, .settings = kIc7300Settings, .swrScale = kIcomSwr},
+     .caps = kIc7300Caps, .settings = kIc7300Settings, .swrScale = kIcomSwr, .compScale = kIcomComp},
     {.slot = 4, .name = "Icom 706 rs232", .vendor = VoiceVendor::Icom, .voiceDigits = "706232",
      .protocol = PROTO_CIV,
      .link = {.port = RadioPort::Rs232, .baud = 9600, .bauds = kCivBauds, .civAddr = 0x58},
@@ -770,12 +791,12 @@ constexpr RadioProfile kProfiles[] = {
      .model = RadioModel::Ic705, .protocol = PROTO_CIV,
      .link = {.port = RadioPort::CivJack, .baud = 9600, .bauds = kCivBauds, .civAddr = 0xA4},
      .caps = kIc705Caps, .settings = kIc705Settings, .rfPowerMaxWatts = 10,
-     .swrScale = kIcomSwr},
+     .swrScale = kIcomSwr, .compScale = kIcomComp},
     {.slot = 18, .name = "Icom IC-7760", .vendor = VoiceVendor::Icom, .voiceDigits = "7760",
      .model = RadioModel::Ic7760, .protocol = PROTO_CIV,
      .link = {.port = RadioPort::CivJack, .baud = 19200, .bauds = kCivBauds, .civAddr = 0xB2},
      .caps = kIc7760Caps, .settings = kIc7760Settings, .rfPowerMaxWatts = 200,
-     .swrScale = kIcomSwr},
+     .swrScale = kIcomSwr, .compScale = kIcomComp},
     {.slot = 19, .name = "Kenwood TS-2000", .vendor = VoiceVendor::Kenwood, .voiceDigits = "2000",
      .model = RadioModel::Ts2000, .protocol = PROTO_KENWOOD_ASCII,
      .link = {.port = RadioPort::Rs232, .baud = 9600, .bauds = kTs2000Bauds},
@@ -792,7 +813,7 @@ constexpr RadioProfile kProfiles[] = {
     {.slot = 27, .name = "Icom IC-7110", .vendor = VoiceVendor::Icom, .voiceDigits = "7110",
      .model = RadioModel::Ic7110, .protocol = PROTO_CIV,
      .link = {.port = RadioPort::CivJack, .baud = 9600, .bauds = kCivBauds, .civAddr = 0xBA},
-     .caps = kIc7110Caps, .settings = kIc7110Settings, .swrScale = kIcomSwr},
+     .caps = kIc7110Caps, .settings = kIc7110Settings, .swrScale = kIcomSwr, .compScale = kIc7110Comp},
 };
 
 constexpr size_t kProfileCount = sizeof(kProfiles) / sizeof(kProfiles[0]);
@@ -842,7 +863,7 @@ constexpr bool codedRadiosHaveModeCodes() {
 // Interpolation on a meter scale needs ascending raw values.
 constexpr bool meterScalesAscend() {
   for (const RadioProfile& p : kProfiles) {
-    if (!p.smeterScale.ascends() || !p.swrScale.ascends()) return false;
+    if (!p.smeterScale.ascends() || !p.swrScale.ascends() || !p.compScale.ascends()) return false;
   }
   return true;
 }
@@ -851,6 +872,13 @@ constexpr bool meterScalesAscend() {
 constexpr bool swrRadiosHaveAScale() {
   for (const RadioProfile& p : kProfiles) {
     if (p.caps.getSwr && p.swrScale.empty()) return false;
+  }
+  return true;
+}
+
+constexpr bool compRadiosHaveAScale() {
+  for (const RadioProfile& p : kProfiles) {
+    if (p.caps.getComp && p.compScale.empty()) return false;
   }
   return true;
 }
@@ -884,6 +912,7 @@ static_assert(asciiRadiosHaveFreqAndModeCommands(), "kProfiles: an ASCII radio l
 static_assert(codedRadiosHaveModeCodes(), "kProfiles: an ASCII or FT-8x7 radio lacks mode codes");
 static_assert(meterScalesAscend(), "kProfiles: a meter scale is not in ascending order");
 static_assert(swrRadiosHaveAScale(), "kProfiles: a radio with getSwr has no swrScale");
+static_assert(compRadiosHaveAScale(), "kProfiles: a radio with getComp has no compScale");
 static_assert(kenwoodCtcssCapsHaveATable(), "kProfiles: a Kenwood with CTCSS caps has no kenwoodTone table");
 static_assert(rfGainCapsHaveAnEncoding(), "kProfiles: an RF gain cap without an encoding for its protocol");
 

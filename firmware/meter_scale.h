@@ -2,7 +2,7 @@
 
 // Meter scales as tables: a raw meter answer against the value it stands for, interpolated
 // between points and clamped to the ends. A radio profile carries one per meter
-// (RadioProfile::smeterScale, ::swrScale); the tables themselves sit with the profiles in
+// (RadioProfile::smeterScale, ::swrScale, ::compScale); the tables themselves sit with the profiles in
 // radio_profile_table.cpp. Without Arduino so the host tests can check it (tests/meters).
 
 #include <stddef.h>
@@ -12,7 +12,7 @@
 inline constexpr int16_t kSMeterDbRelS9AtS0 = -54;
 
 // value is in the unit of the scale it belongs to: dB relative to S9 on an S-meter scale
-// (-54 = S0, 0 = S9, 60 = S9+60 dB), SWR x 100 on an SWR scale (150 = 1.5).
+// (-54 = S0, 0 = S9, 60 = S9+60 dB), SWR x 100 on an SWR scale (150 = 1.5), dB on a COMP scale.
 struct MeterCalPoint {
   int32_t raw;
   int16_t value;
@@ -57,3 +57,8 @@ void smeterScaleDecode(const MeterScale& scale, int32_t raw, uint8_t& sUnitsOut,
 // SWR in tenths (15 = 1.5), rounded once from the interpolated value. 10 (1.0) on an empty
 // scale.
 uint16_t swrTenthsFromRaw(const MeterScale& scale, int32_t raw);
+
+// ---- Speech compression (value = dB) ----
+
+// The compression in dB. 0 on an empty scale.
+uint8_t compDbFromRaw(const MeterScale& scale, int32_t raw);

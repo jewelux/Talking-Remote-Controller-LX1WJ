@@ -217,6 +217,20 @@ void audioAbortNow() {
   g_tuningCancelUpTo = g_tuningSeq;
 }
 
+void speakCharacters(const char* text) {
+  if (!g_speechEnabled) return;
+  for (; *text; ++text) {
+    const char c = *text;
+    if (c == ' ') playSilenceMs(120);
+    else if (c == '.') speakToken("point");
+    else if (c == '+') speakToken("plus");
+    else if (c == '-') speakToken("minus");
+    else if (isalnum((unsigned char)c)) speakToken(String(c));
+  }
+}
+
+bool speechIdle() { return audioQueueIsEmpty() && !g_audioPlaying; }
+
 void beginTuningSpeech() {
   cancelTuningSpeech();
   g_enqueueTuningId = ++g_tuningSeq;

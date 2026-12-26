@@ -264,12 +264,14 @@ static bool rxLevelCap(const RadioCapabilities& caps, RxLevel level, bool set) {
   return false;
 }
 
-// How a radio's level command looks: its code, the digits of the value (1 to 3) and its range.
+// How a radio's level command looks: its code, the digits of the value (1 to 3), its range, and the digits
+// of another setting after it, which a set keeps as they are.
 struct RxLevelCommand {
   const char* code;
   uint8_t digits;
   uint16_t min;
   uint16_t max;
+  uint8_t tailDigits = 0;
 };
 
 // Yaesu: the FTDX10, FTDX101 (its main band) and FT-891 CAT manuals, Hamlib newcat. Kenwood: the
@@ -279,11 +281,13 @@ struct RxLevelCommand {
 // sidetone with MONI LEVEL, the FT-891 Advance Manual with MONITOR). Kenwood menu 13, TX sidetone
 // volume, 0 off, 1..9: EX P1 (013) P2 (00) P3 (0) P4 (0) P5 (the TS-480 PC command reference,
 // Hamlib ts2000.c). Elecraft ML, 000..060, the level of the current mode, the sidetone in CW (the
-// K3S/K3/KX3/KX2 programmer's reference), so radio_features reads and sets it in CW only.
+// K3S/K3/KX3/KX2 programmer's reference), so radio_features has it as the sidetone in CW and as the
+// monitor level in the other modes. Elecraft NL, the DSP blanker 00..21 and the IF blanker, which only the
+// K3 has (the reference, Hamlib k3.c).
 static bool rxLevelCommand(const RadioProfile& sp, RxLevel level, RxLevelCommand& out) {
   if (sp.protocol == PROTO_ELECRAFT_ASCII) {
-    if (level != RxLevel::Sidetone) return false;
-    out = RxLevelCommand{"ML", 3, 0, 60};
+    if (level == RxLevel::Nr) return false;
+    out = level == RxLevel::Nb ? RxLevelCommand{"NL", 2, 0, 21, 2} : RxLevelCommand{"ML", 3, 0, 60};
     return true;
   }
   const bool kenwood = sp.protocol == PROTO_KENWOOD_ASCII;
@@ -309,26 +313,47 @@ bool asciiRxLevelRange(const RadioProfile& sp, RxLevel level, bool set, uint16_t
   return true;
 }
 
-bool asciiQueryRxLevel(const RadioProfile& sp, RxLevel level, uint16_t& valueOut, uint32_t timeoutMs) {
-  RxLevelCommand command;
-  if (!rxLevelCap(sp.caps, level, false) || !rxLevelCommand(sp, level, command)) return false;
+static uint16_t tailScale(const RxLevelCommand& command) {
+  uint16_t scale = 1;
+  for (uint8_t i = 0; i < command.tailDigits; ++i) scale *= 10;
+  return scale;
+}
+
+// The value and, after it, the setting a set keeps.
+static bool queryRxLevelCommand(const RxLevelCommand& command, uint16_t& valueOut, uint16_t& tailOut,
+                                uint32_t timeoutMs) {
   char cmd[16];
   snprintf(cmd, sizeof(cmd), "%s;", command.code);
   AsciiReply line;
-  uint16_t value = 0;
-  if (!transactAsciiCommand(cmd, line, command.code, timeoutMs)) return false;
-  if (!asciiDigitsDecode(line.c_str() + strlen(command.code), command.digits, value)) return false;
+  uint16_t digits = 0;
+  if (!transactAsciiCommand(cmd, line, command.code, timeoutMs) ||
+      !asciiDigitsDecode(line.c_str() + strlen(command.code), command.digits + command.tailDigits, digits)) {
+    return false;
+  }
+  const uint16_t value = digits / tailScale(command);
   if (value < command.min || value > command.max) return false;
   valueOut = value;
+  tailOut = digits % tailScale(command);
   return true;
+}
+
+bool asciiQueryRxLevel(const RadioProfile& sp, RxLevel level, uint16_t& valueOut, uint32_t timeoutMs) {
+  RxLevelCommand command;
+  uint16_t tail = 0;
+  return rxLevelCap(sp.caps, level, false) && rxLevelCommand(sp, level, command) &&
+         queryRxLevelCommand(command, valueOut, tail, timeoutMs);
 }
 
 bool asciiSetRxLevel(const RadioProfile& sp, RxLevel level, uint16_t value) {
   RxLevelCommand command;
   if (!rxLevelCap(sp.caps, level, true) || !rxLevelCommand(sp, level, command)) return false;
   if (value < command.min || value > command.max) return false;
+  uint16_t before = 0;
+  uint16_t tail = 0;
+  if (command.tailDigits && !queryRxLevelCommand(command, before, tail, kCatReplyTimeoutMs)) return false;
   char cmd[16];
-  const int len = snprintf(cmd, sizeof(cmd), "%s%0*u;", command.code, (int)command.digits, (unsigned)value);
+  const int len = snprintf(cmd, sizeof(cmd), "%s%0*u;", command.code, command.digits + command.tailDigits,
+                           (unsigned)(value * tailScale(command) + tail));
   if (len < 0 || (size_t)len >= sizeof(cmd) || !asciiSendSimpleCommand(cmd)) return false;
   uint16_t readBack = 0;
   return asciiQueryRxLevel(sp, level, readBack, kCatReplyTimeoutMs) && readBack == value;
@@ -754,16 +779,16 @@ static bool isKenwood(const RadioProfile& sp) {
   return sp.protocol == PROTO_KENWOOD_ASCII;
 }
 
-// PR and PL: not on an Elecraft, whatever the caps (EXPERIMENTAL ON has them all).
-static bool asciiHasProc(const RadioProfile& sp, bool cap) {
-  return asciiHasTxSetting(sp, cap) && sp.protocol != PROTO_ELECRAFT_ASCII;
+// PR: not on an Elecraft, whatever the caps (EXPERIMENTAL ON has them all).
+static bool asciiHasProcSwitch(const RadioProfile& sp, bool cap) {
+  return asciiHasTxSetting(sp, cap) && sp.settings.procSwitch;
 }
 
 // The FTDX10, FTDX101 and FT-891 manuals say 1 = off and 2 = on. The HamPod Yaesu firmware does so on
 // the FTDX10 and FTDX101 (settings.procOneIsOff); Hamlib has 0 = off and 1 = on for all three, and
 // flrig reads the FT-891 so. The TS-480 answers PR0 or PR1.
 bool asciiQueryProc(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs) {
-  if (!asciiHasProc(sp, sp.caps.getProc)) return false;
+  if (!asciiHasProcSwitch(sp, sp.caps.getProc)) return false;
   const char* prefix = isKenwood(sp) ? "PR" : "PR0";
   AsciiReply line;
   if (!transactAsciiCommand(isKenwood(sp) ? "PR;" : "PR0;", line, prefix, timeoutMs)) return false;
@@ -784,20 +809,6 @@ static bool kenwoodQueryProcLevels(uint8_t& inputOut, uint8_t& outputOut, uint32
   return kenwoodProcLevelsDecode(line.c_str() + 2, inputOut, outputOut);
 }
 
-bool asciiQueryProcLevel(const RadioProfile& sp, uint8_t& levelOut, uint32_t timeoutMs) {
-  if (!asciiHasProc(sp, sp.caps.getProc)) return false;
-  if (isKenwood(sp)) {
-    uint8_t output = 0;
-    return kenwoodQueryProcLevels(levelOut, output, timeoutMs);
-  }
-  AsciiReply line;
-  if (!transactAsciiCommand("PL;", line, "PL", timeoutMs)) return false;
-  uint64_t value = 0;
-  if (!parseAsciiUnsignedResponse(line, "PL", value) || value > 100) return false;
-  levelOut = (uint8_t)value;
-  return true;
-}
-
 // Reads "<code><level>;", 0..max.
 static bool asciiQueryLevel(const char* code, uint8_t max, uint8_t& levelOut, uint32_t timeoutMs) {
   char cmd[6];
@@ -808,6 +819,20 @@ static bool asciiQueryLevel(const char* code, uint8_t max, uint8_t& levelOut, ui
   if (!parseAsciiUnsignedResponse(line, code, value) || value > max) return false;
   levelOut = (uint8_t)value;
   return true;
+}
+
+// The processor level of a radio with only one: the Yaesu PL, the Elecraft CP.
+static const char* procLevelCode(const RadioProfile& sp) {
+  return sp.protocol == PROTO_ELECRAFT_ASCII ? "CP" : "PL";
+}
+
+bool asciiQueryProcLevel(const RadioProfile& sp, uint8_t& levelOut, uint32_t timeoutMs) {
+  if (!asciiHasTxSetting(sp, sp.caps.getProc)) return false;
+  if (isKenwood(sp)) {
+    uint8_t output = 0;
+    return kenwoodQueryProcLevels(levelOut, output, timeoutMs);
+  }
+  return asciiQueryLevel(procLevelCode(sp), sp.settings.procLevelMax, levelOut, timeoutMs);
 }
 
 // Up to 100 whatever settings.micGainMax: a KX2 set above 60 at its knob is read as it is.
@@ -857,7 +882,7 @@ static bool asciiSetLevel(const RadioProfile& sp, const char* code, uint8_t leve
 // FTDX10 and FTDX101: PR02 / PR01. FT-891: PR01 / PR00 as Hamlib and flrig send; its manual's 2 = on is
 // tried when 1 does not read back as on. TS-480: PR1 / PR0.
 bool asciiSetProc(const RadioProfile& sp, bool on) {
-  if (!asciiHasProc(sp, sp.caps.setProc)) return false;
+  if (!asciiHasProcSwitch(sp, sp.caps.setProc)) return false;
   if (isKenwood(sp)) return asciiSendAndVerify(sp, on ? "PR1;" : "PR0;", asciiQueryProc, on);
   if (sp.settings.procOneIsOff) return asciiSendAndVerify(sp, on ? "PR02;" : "PR01;", asciiQueryProc, on);
   if (asciiSendAndVerify(sp, on ? "PR01;" : "PR00;", asciiQueryProc, on)) return true;
@@ -867,8 +892,10 @@ bool asciiSetProc(const RadioProfile& sp, bool on) {
 // The TS-480 sets the input level and keeps the output level it has (Hamlib sets both to the
 // one value).
 bool asciiSetProcLevel(const RadioProfile& sp, uint8_t level) {
-  if (!asciiHasProc(sp, sp.caps.setProc)) return false;
-  if (!isKenwood(sp)) return asciiSetLevel(sp, "PL", level, 100, asciiQueryProcLevel);
+  if (!asciiHasTxSetting(sp, sp.caps.setProc)) return false;
+  if (!isKenwood(sp)) {
+    return asciiSetLevel(sp, procLevelCode(sp), level, sp.settings.procLevelMax, asciiQueryProcLevel);
+  }
   if (level > 100) return false;
   uint8_t input = 0;
   uint8_t output = 0;

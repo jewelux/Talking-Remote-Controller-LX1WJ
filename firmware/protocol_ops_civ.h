@@ -89,6 +89,11 @@ bool civQueryRptShift(const RadioProfile& sp, RptShift& out, uint32_t timeoutMs)
 bool civSetRptShift(const RadioProfile& sp, RptShift shift);
 // 15 13, the ALC meter, 0..120 = 0..100 % (caps.getAlc).
 bool civQueryAlcRaw(const RadioProfile& sp, uint16_t& rawOut, uint32_t timeoutMs);
+// The COMP meter, on the profile's compScale.
+bool civQueryCompRaw(const RadioProfile& sp, uint16_t& rawOut, uint32_t timeoutMs);
+// The width SSB is transmitted with.
+bool civQueryTxBandwidth(const RadioProfile& sp, TxBandwidth& out, uint32_t timeoutMs);
+bool civSetTxBandwidth(const RadioProfile& sp, TxBandwidth width);
 bool civSetCwPitchHz(const RadioProfile& sp, uint16_t hz);
 bool civQueryPbtInner(const RadioProfile& sp, uint16_t& valueOut, uint32_t timeoutMs);
 bool civSetPbtInner(const RadioProfile& sp, uint16_t value);

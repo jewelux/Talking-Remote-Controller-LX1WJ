@@ -45,7 +45,7 @@ them in its EEPROM: see the FT-8x7 pages.
 | FT-891 | off, fast, mid, slow, auto | IPO, AMP | on | `RG0` 0–30 | 5–100 W | `PR0`, `PL` 0–100 | 0–100 | 0–100 | 30–3000 ms | CAT manual, Hamlib, flrig |
 | TS-2000 | off, fast, mid, slow | on | on | `RG` 0–255 | 5–100 W | `PR`, `PL` input 0–100 | 0–100 | `VG` 0–9 | 0–3000 ms, 150 ms steps | PC control command table, Hamlib |
 | TS-480 | off, fast, slow | on | on | `RG` 0–100 | 5–100 W | `PR`, `PL` input 0–100 | 0–100 | `VG` 0–9 | 0–3000 ms, 150 ms steps | PC command reference, Hamlib |
-| KX2 | fast, slow | on | 10 dB | `RG` 190–250 | 0–15 W | – | 0–60 | `VOX?` only | – | programmer's reference, Hamlib; mic gain range reference, flrig |
+| KX2 | fast, slow | on | 10 dB | `RG` 190–250 | 0–15 W | `PROCLEVEL` only, `CP` 0–40 | 0–60 | `VOX?` only | – | programmer's reference, Hamlib; mic gain range reference, flrig |
 
 A Yaesu set to auto reads back as auto, whichever speed the radio picked. The TS-480 has no AGC
 setting in FM. The TS-2000 AGC is a time constant, 0–20: HamTRC sets 0, 5, 10 and 20, as Hamlib, and
@@ -72,7 +72,8 @@ None of these sets is tested on a radio yet.
 
 `NRLEVEL` and `NBLEVEL` are in percent on the Icoms (`14 06`, `14 12`), in the radio's own steps on
 the FTDX10, FTDX101 and FT-891 (`RL0` 1–15, `NL0` 0–10, their CAT manuals and Hamlib) and on the
-TS-480 and TS-2000 (`RL` 0–9, `NL` 1–10), and the menu values on the FT-857/897. With NR1, `RL` 0 is
+TS-480 and TS-2000 (`RL` 0–9, `NL` 1–10), and the menu values on the FT-857/897. The KX2 has the noise
+blanker level alone, `NL` 0–21 (the programmer's reference, Hamlib). With NR1, `RL` 0 is
 the Kenwoods' automatic level.
 
 On the TS-480 and TS-2000 (the PC command reference, the PC control command table, Hamlib):
@@ -90,7 +91,8 @@ On the TS-480 and TS-2000 (the PC command reference, the PC control command tabl
 
 `NR` and `NB` on the FTDX10, FTDX101 and FT-891 are `NR0` and `NB0`, 0 off and 1 on, and `RXTX?` is
 `TX`, 1 and 2 transmitting (their CAT manuals, Hamlib). `MONITOR` is `ML0`, 000 off and 001 on, and
-`MONLEVEL` `ML1`, 0–100 (the same sources).
+`MONLEVEL` `ML1`, 0–100 (the same sources). On the KX2 `MONLEVEL` is `ML` 0–60, in every mode but CW,
+where `ML` is the sidetone.
 
 `ANOTCH?` and `ANOTCH OFF | ON | TOGGLE` (Bank 2 `3`) read and set the auto notch, not the
 manual notch of `NOTCH`: Icom `16 41` and Yaesu `BC0`, 0 off and 1 on (the CI-V guides and CAT
@@ -141,7 +143,7 @@ Bank 7 `3`, short says it, long opens the entry. Not yet tested on these radios.
 | KX2 | `ML` | 0–60, in CW and CW-R only | K3S/K3/KX3/KX2 programmer's reference |
 
 The KX2 keeps `ML` for each mode, so in another mode `SIDETONE` says "not available" and leaves its
-voice monitor alone. The IC-706, G106 and FT-847 have no sidetone level over CAT; the FT-817/818 and
+voice monitor alone; that is `MONLEVEL`. The IC-706, G106 and FT-847 have no sidetone level over CAT; the FT-817/818 and
 FT-857/897 have it in their EEPROM (`docs/radios/yaesu-ft8x7-status.md`). The IC-7300 MK2, not a
 profile yet, keeps it at `1A 05 0218`.
 
@@ -215,11 +217,14 @@ repeater offset items sit where those manuals put them. The FTDX101 is set for i
 TS-480 cuts are as with menu 45 (the data filter) off, which HamTRC cannot read.
 
 Left out: the FT-891 width (which widths it takes depends on `NA`, and its two manual editions
-differ); the KX2 shift (`IS`: the steps the radio takes are not documented, and Hamlib has none; it
-also rounds the width to its own steps, so HamTRC says the width it read back); the TS-480 IF shift (no unit in the reference,
+differ); the TS-480 IF shift (no unit in the reference,
 not in Hamlib); the Icom manual notch position `14 0D` (no Hz scale from Icom); the IC-706 and
 G106 (no such commands); contour level and width and the Yaesu APF width (menu settings). None of
 this is tested on a radio yet.
+
+The KX2 shift (`IS`) is not an offset but the audio center frequency of the filter, so it is
+`IFCENTER? | <Hz> | RESET | STEP <+-Hz>` (console only; the programmer's reference, HamPod firmware).
+The radio rounds it, and the width, to its own steps: HamTRC says what it read back.
 
 The IC-7760 APF is one setting, off or on with its width (its CI-V guide): `APF TOGGLE` goes to
 the next of off, wide, mid and narrow, and so does Bank 7 `6` held.
@@ -249,6 +254,35 @@ Icoms `15 13`, 0–120 (their CI-V guides and Hamlib), on the FTDX10, FTDX101 an
 0–255 (their CAT manuals; flrig scales it so, Hamlib reads the same command). The FT-8x7 says its
 own 0–15 meter, from the undocumented `BD`. The TS-480 and TS-2000 have an ALC meter (`RM3`), but
 their manuals and Hamlib give it different full scales, so it is left out.
+
+`SWRWATCH ON` says and prints the SWR while the radio transmits, at the start and whenever it changes,
+until `SWRWATCH OFF` or a restart: for tuning an antenna by ear. It only reads, about twice a second, and
+never makes the radio transmit. On every radio with `SWR?`; on the TS-2000 the radio's meter switches
+to SWR, as for `SWR?`.
+
+### Console-only settings and status
+
+None of this is tested on a radio yet. Each set is read back.
+
+| Command | Radios | CAT | Sources |
+|---|---|---|---|
+| `COMP?`, speech compression in dB while transmitting | IC-7300, IC-705, IC-7110, IC-7760 | `15 14` | CI-V guides, Hamlib |
+| `TXBW? \| WIDE \| MID \| NAR`, the SSB transmit bandwidth | the same | `16 58` | CI-V guides, Hamlib, HamPod firmware |
+| `XIT? \| OFF \| ON \| TOGGLE`; its offset is that of `RIT` | KX2, TS-480, TS-2000 | `XT` | programmer's reference, Hamlib; TS-2000 command table |
+| `TUNINGLOCK?` | TS-480 | `LK`, second digit | PC command reference, HamPod firmware |
+| `FINE? \| OFF \| ON \| TOGGLE`, fine tuning | TS-480, TS-2000 | `FS` | HamPod firmware; TS-2000 command table |
+| `SAT?`, satellite mode; `CTRL?`, which receiver has the controls and which transmits | TS-2000 | `SA`, `DC` | command table, HamPod firmware |
+| `DISPLAY?`, what the radio shows | KX2 | `DS`, `DB` | programmer's reference, HamPod firmware |
+| `TEXT? \| OFF \| ON`, decoded CW or data text, printed; `ON` prints it as it comes | KX2 | `TB` | programmer's reference, HamPod firmware |
+| `MENUITEM? <item>`, `MENUITEM <item> <value>` | FTDX10, FTDX101, FT-891 | `EX` | CAT manuals, HamPod firmware |
+
+`COMP?` and `TXBW` are not in the IC-7100's command table.
+
+`MENUITEM` takes the item number of the radio's CAT manual, six digits on the FTDX10 and FTDX101
+(`030107`), four on the FT-891 (`0501` or `05-01`), and the value the manual lists. The value is written
+with the digits and sign the radio answers with; an item with text, such as the call sign, is only read.
+Never sent: the FTDX group 05 and the FT-891 group 17, which are resets, SD card and service actions.
+Only read: the baud rate and RTS items, which would cut the CAT link, and the FT-891 versions.
 
 ### CW
 

@@ -142,6 +142,11 @@ bool yaesuQueryRoofing(const RadioProfile& sp, uint16_t& hzOut, uint32_t timeout
 bool yaesuSetRoofing(const RadioProfile& sp, uint16_t hz);
 bool yaesuQueryAntenna(const RadioProfile& sp, uint8_t& numberOut, uint32_t timeoutMs);
 bool yaesuSetAntenna(const RadioProfile& sp, uint8_t number);
+// The value of a menu item (EX) as the radio writes it. Items yaesuMenuAccess (yaesu_menu_codec.h) does
+// not let through are not sent. valueOut holds kYaesuMenuValueMaxChars and the end.
+bool yaesuQueryMenuItem(const RadioProfile& sp, const char* item, char* valueOut, size_t size, uint32_t timeoutMs);
+// Sends value as it is; true when the radio reads it back.
+bool yaesuSetMenuItem(const RadioProfile& sp, const char* item, const char* value);
 // The Yaesu clarifier and the Elecraft RIT (caps.getRit, setRit), its offset -9999..9999 Hz; the radio
 // may round it to its 10 Hz steps. Setting the offset leaves RIT on or off as it was.
 bool yaesuQueryRitEnabled(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs);
@@ -152,6 +157,8 @@ bool elecraftQueryRitEnabled(const RadioProfile& sp, bool& onOut, uint32_t timeo
 bool elecraftSetRitEnabled(const RadioProfile& sp, bool on);
 bool elecraftQueryRitOffsetHz(const RadioProfile& sp, int32_t& hzOut, uint32_t timeoutMs);
 bool elecraftSetRitOffsetHz(const RadioProfile& sp, int32_t hz);
+bool elecraftQueryXitEnabled(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs);
+bool elecraftSetXitEnabled(const RadioProfile& sp, bool on);
 bool elecraftQueryRxTxStatus(const RadioProfile& sp, bool& txOut, uint32_t timeoutMs);
 bool elecraftQueryTxFrequency(const RadioProfile& sp, uint64_t& hzOut, uint32_t timeoutMs);
 bool asciiQueryVfoFrequency(const RadioProfile& sp, bool targetVfoA, uint64_t& hzOut, uint32_t timeoutMs);

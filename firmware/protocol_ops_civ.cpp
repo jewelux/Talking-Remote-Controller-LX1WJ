@@ -277,6 +277,10 @@ bool civQuerySWRRaw(const RadioProfile& sp, int32_t& rawOut, uint32_t timeoutMs)
   return true;
 }
 
+bool civQueryCompRaw(const RadioProfile& sp, uint16_t& rawOut, uint32_t timeoutMs) {
+  return sp.protocol == PROTO_CIV && sp.caps.getComp && civQuerySubLevel(0x15, 0x14, rawOut, timeoutMs);
+}
+
 // 15 13: 0000 minimum, 0120 maximum (the IC-7300 manual, the IC-705 and IC-7760 CI-V guides;
 // Hamlib's ALC table).
 bool civQueryAlcRaw(const RadioProfile& sp, uint16_t& rawOut, uint32_t timeoutMs) {
@@ -630,6 +634,21 @@ bool civSetApfWidth(const RadioProfile& sp, ApfWidth width) {
   if (sp.protocol != PROTO_CIV || !sp.caps.setApfWidth) return false;
   if (!civSetSubByte(0x16, 0x32, (uint8_t)width)) return false;
   return civSettleAndVerify(sp, civQueryApfWidth, width);
+}
+
+// 16 58: 00 wide, 01 mid, 02 narrow (the IC-7300 manual, the IC-705, IC-7110 and IC-7760 CI-V guides;
+// Hamlib and the HamPod Icom firmware have the command).
+bool civQueryTxBandwidth(const RadioProfile& sp, TxBandwidth& out, uint32_t timeoutMs) {
+  if (sp.protocol != PROTO_CIV || !sp.caps.getTxBandwidth) return false;
+  uint8_t raw = 0;
+  if (!civQuerySubByte(0x16, 0x58, raw, timeoutMs) || raw > (uint8_t)TxBandwidth::Narrow) return false;
+  out = (TxBandwidth)raw;
+  return true;
+}
+
+bool civSetTxBandwidth(const RadioProfile& sp, TxBandwidth width) {
+  if (sp.protocol != PROTO_CIV || !sp.caps.setTxBandwidth) return false;
+  return civSetSubByte(0x16, 0x58, (uint8_t)width) && civSettleAndVerify(sp, civQueryTxBandwidth, width);
 }
 
 // 14 0F: 0000 = 2.0 dots, 0255 = 13.0 dots (the IC-7300, IC-705, IC-7760, IC-7100 and IC-7110 CI-V

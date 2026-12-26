@@ -10,8 +10,12 @@
 #include "protocol_civ.h"
 #include "ui_console_ft847.h"
 #include "ui_console_internal.h"
+#include "ui_console_kenwood.h"
+#include "ui_console_kx2.h"
+#include "ui_console_menu_item.h"
 #include "ui_console_rf_gain.h"
 #include "ui_console_rx_filter.h"
+#include "ui_console_tx_state.h"
 #include "protocol_ops_ascii.h"
 #include "protocol_ops_yaesu.h"
 #include "protocol_yaesu_cat.h"
@@ -252,14 +256,14 @@ bool reportFeatureFailure(FeatureStatus status, const char* label) {
   }
 }
 
-// The reply to a feature command: the failure, or value printed with text and spoken with speak.
-// value is read after the operation that filled it. Always true (the command is handled).
-template <typename T, typename TextFn, typename SpeakFn>
-static bool replyFeature(FeatureStatus status, const char* label, const T& value, TextFn text, SpeakFn speak) {
-  if (reportFeatureFailure(status, label)) return true;
-  Serial.println(text(value));
-  speak(value);
-  return true;
+SwitchCommand parseSwitchCommand(const String& upper, const char* name) {
+  if (!upper.startsWith(name)) return SwitchCommand::None;
+  const String rest = upper.substring(strlen(name));
+  if (rest == "?") return SwitchCommand::Query;
+  if (rest == " OFF") return SwitchCommand::Off;
+  if (rest == " ON") return SwitchCommand::On;
+  if (rest == " TOGGLE") return SwitchCommand::Toggle;
+  return SwitchCommand::None;
 }
 
 // "<name> -> invalid (use min..max)".
@@ -475,9 +479,9 @@ static bool cmdSplittoneQuery(const ConsoleInput& in) {
 }
 
 
-static void speakRitStateAndOffset(bool on, int32_t offset) {
+void speakOffsetState(const char* token, bool on, int32_t offset) {
   if (!g_speechEnabled) return;
-  speakTokenState("rit", on);
+  speakTokenState(token, on);
   if (offset == 0) return;
   playSilenceMs(60);
   if (offset > 0) {
@@ -956,8 +960,12 @@ static void printRfPowerHelp() {
 static void printTxSettingsHelp() {
   const RadioCapabilities& caps = currentProfile().caps;
   if (caps.getProc) {
-    helpLine(caps.setProc ? "PROC? | PROC OFF | ON | TOGGLE  (speech processor)" : "PROC?  (speech processor)");
-    helpLine(caps.setProc ? "PROCLEVEL? | PROCLEVEL <0..100> | PROCLEVEL STEP <+-n>" : "PROCLEVEL?");
+    if (currentProfile().settings.procSwitch) {
+      helpLine(caps.setProc ? "PROC? | PROC OFF | ON | TOGGLE  (speech processor)" : "PROC?  (speech processor)");
+    }
+    char proc[64];
+    snprintf(proc, sizeof(proc), "PROCLEVEL? | PROCLEVEL <0..%u> | PROCLEVEL STEP <+-n>", (unsigned)procLevelMax());
+    helpLine(caps.setProc ? proc : "PROCLEVEL?");
   }
   if (caps.getMicGain) {
     char mic[64];
@@ -985,7 +993,8 @@ static void printTxSettingsHelp() {
 }
 
 // The CAT settings the profile has: AGC, front end, RF gain, RF power, CW, tone, receive filter,
-// ALC, PROC, mic gain, VOX.
+// ALC, COMP, the transmit bandwidth, XIT, PROC, mic gain, VOX, what only the Kenwoods, the KX2 or the Yaesu
+// CAT radios have.
 static void printCatSettingsHelp() {
   printAgcHelp();
   printFrontEndHelp();
@@ -996,7 +1005,11 @@ static void printCatSettingsHelp() {
   printCatToneHelp();
   printRxFilterHelp();
   if (currentProfile().caps.getAlc) helpLine("ALC?  (while transmitting, percent of full scale)");
+  printTxStateHelp();
   printTxSettingsHelp();
+  printKenwoodStatusHelp();
+  printKx2Help();
+  printMenuItemHelp();
 }
 
 static void printVfoCopyHelp() {
@@ -1115,7 +1128,7 @@ void printHelp(const String& topicArg) {
     helpLine("PS? | PS OFF | ON");
     helpLine("PTT OFF | ON");
     helpLine("SM?");
-    helpLine("SWR?");
+    helpLine("SWR? | SWRWATCH? | SWRWATCH OFF | ON  (says the SWR as it changes while you transmit)");
     helpLine("YPOWER OFF | ON");
   } else if (ft847) {
     printFt847ConsoleHelp();
@@ -1125,7 +1138,7 @@ void printHelp(const String& topicArg) {
     helpLine("SPLIT? | SPLIT OFF | ON | TOGGLE");
     helpLine("PTT OFF | ON");
     helpLine("SM?");
-    helpLine("SWR?");
+    helpLine("SWR? | SWRWATCH? | SWRWATCH OFF | ON  (says the SWR as it changes while you transmit)");
     helpLine("RIT OFFSET <8 hex digits>");
     if (ft817 || ft857Family) helpLine("IFSHIFT?  (IF shift on or off, which CAT cannot switch; not spoken)");
     if (ft817 || ft857Family) helpLine("RIT? | RIT OFF | ON | TOGGLE");
@@ -1211,7 +1224,7 @@ void printHelp(const String& topicArg) {
     printVfoHelp(false);
     helpLine("PS? | PS OFF | ON");
     helpLine("SM?");
-    helpLine("SWR?");
+    helpLine("SWR? | SWRWATCH? | SWRWATCH OFF | ON  (says the SWR as it changes while you transmit)");
   }
 
   helpHeading(HELP_DIAG, "Diagnostics:");
@@ -1709,8 +1722,7 @@ static String printSwr(int32_t raw, bool highSwr) {
   return swr;
 }
 
-// TX meters read nothing in receive: say "<meter> tx only".
-static void reportMeterInReceive(const char* label, const char* meterToken) {
+void reportMeterInReceive(const char* label, const char* meterToken) {
   Serial.print(label);
   Serial.println(": TX only (not transmitting)");
   if (!g_speechEnabled) return;
@@ -2392,6 +2404,8 @@ static bool handleConsoleTxAudioSet(const String& line, const String& upper) {
       uint8_t gainLo = 0;
       uint8_t gainHi = 100;
       if (voxGainRange(gainLo, gainHi)) lo = gainLo, hi = gainHi;
+    } else if (level == Level::Proc) {
+      hi = procLevelMax();
     } else if (level == Level::Mic) {
       hi = micGainMax();
     } else if (level == Level::VoxDelay) {
@@ -3419,7 +3433,7 @@ static bool cmdRitStep(const ConsoleInput& in) {
   Serial.print("RIT ");
   Serial.print(hz);
   Serial.println(" Hz");
-  speakRitStateAndOffset(true, hz);
+  speakOffsetState("rit", true, hz);
   return true;
 }
 
@@ -4068,7 +4082,7 @@ static bool cmdRitQuery(const ConsoleInput&) {
   Serial.print(on ? "RIT ON " : "RIT OFF ");
   Serial.print(offset);
   Serial.println(" Hz");
-  speakRitStateAndOffset(on, offset);
+  speakOffsetState("rit", on, offset);
   return true;
 }
 
@@ -4094,7 +4108,7 @@ static bool cmdRitArg(const ConsoleInput& in) {
   Serial.print("RIT ");
   Serial.print(hz);
   Serial.println(" Hz");
-  speakRitStateAndOffset(true, hz);
+  speakOffsetState("rit", true, hz);
   return true;
 }
 

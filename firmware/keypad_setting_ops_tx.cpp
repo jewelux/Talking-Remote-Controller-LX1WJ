@@ -41,8 +41,8 @@ String procText(int32_t value) { return procStateText(value != 0); }
 void speakProc(int32_t value) { speakProcState(value != 0); }
 
 FeatureStatus procLevelLimits(ValueSpec& spec) {
-  if (!procCanSet()) return procWriteAccess();
-  return levelSettingLimits(spec, 0, 100);
+  if (!procLevelCanSet()) return procLevelWriteAccess();
+  return levelSettingLimits(spec, 0, procLevelMax());
 }
 
 FeatureStatus procLevelRead(int32_t& value) {
@@ -337,7 +337,7 @@ void speakVoxDelayOf(int32_t value) { speakVoxDelay((uint16_t)value); }
 
 constexpr SettingOps kTxOps[] = {
     {Setting::Proc, procSupported, procLimits, procRead, procWrite, procText, speakProc},
-    {Setting::ProcLevel, procSupported, procLevelLimits, procLevelRead, procLevelWrite,
+    {Setting::ProcLevel, procLevelSupported, procLevelLimits, procLevelRead, procLevelWrite,
      procLevelTextOf, speakProcLevelOf, isFt8x7},
     {Setting::Vox, voxSupported, voxLimits, voxRead, voxWrite, voxText, speakVox},
     {Setting::VoxGain, voxGainSupported, voxGainLimits, voxGainRead, voxGainWrite, voxGainTextOf,

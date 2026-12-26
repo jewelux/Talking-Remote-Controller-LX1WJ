@@ -144,6 +144,19 @@ bool kenwoodSetRitOffsetHz(const RadioProfile& sp, int32_t hz) {
   return moved && restored;
 }
 
+// ---- XIT ----
+
+bool kenwoodQueryXitEnabled(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs) {
+  KenwoodStatus status;
+  if (!sp.caps.getXit || !queryStatus(status, timeoutMs)) return false;
+  onOut = status.xitOn;
+  return true;
+}
+
+bool kenwoodSetXitEnabled(const RadioProfile& sp, bool on) {
+  return sp.caps.setXit && asciiSendAndVerify(sp, on ? "XT1;" : "XT0;", kenwoodQueryXitEnabled, on);
+}
+
 // ---- TX monitor ----
 
 bool kenwoodQueryMonitorEnabled(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs) {
@@ -163,7 +176,7 @@ bool kenwoodSetMonitorEnabled(const RadioProfile& sp, bool on) {
   return true;
 }
 
-// ---- Panel lock ----
+// ---- Panel and tuning control lock ----
 
 // LK P1 P2 (the TS-2000's PC control command table): P1 0 off, 1 F.LOCK, 2 A.LOCK (Lock All); P2 the
 // lock of an RC-2000 panel, set along with it, as Hamlib does for the frequency lock.
@@ -185,6 +198,44 @@ bool kenwoodSetPanelLock(const RadioProfile& sp, bool on) {
   // Nothing to send; LK00 would switch a frequency lock off.
   if (isOn == on) return true;
   return asciiSendAndVerify(sp, on ? "LK21;" : "LK00;", kenwoodQueryPanelLock, on);
+}
+
+bool kenwoodQueryTuningLock(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs) {
+  if (!sp.caps.getTuningLock || sp.model != RadioModel::Ts480) return false;
+  AsciiReply line;
+  return transactAsciiCommand("LK;", line, "LK", timeoutMs) && line.length() > 3 &&
+         asciiOnOffDigitDecode(line.c_str() + 3, onOut);
+}
+
+// ---- Fine tuning ----
+
+bool kenwoodQueryFineTuning(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs) {
+  if (sp.protocol != PROTO_KENWOOD_ASCII || !sp.caps.getFineTuning) return false;
+  AsciiReply line;
+  return transactAsciiCommand("FS;", line, "FS", timeoutMs) && asciiOnOffDigitDecode(line.c_str() + 2, onOut);
+}
+
+bool kenwoodSetFineTuning(const RadioProfile& sp, bool on) {
+  if (sp.protocol != PROTO_KENWOOD_ASCII || !sp.caps.setFineTuning) return false;
+  return asciiSendAndVerify(sp, on ? "FS1;" : "FS0;", kenwoodQueryFineTuning, on);
+}
+
+// ---- Satellite mode and bands ----
+
+static bool hasSatellite(const RadioProfile& sp) {
+  return sp.caps.getSatellite && sp.model == RadioModel::Ts2000;
+}
+
+bool kenwoodQuerySatellite(const RadioProfile& sp, KenwoodSatellite& out, uint32_t timeoutMs) {
+  AsciiReply line;
+  return hasSatellite(sp) && transactAsciiCommand("SA;", line, "SA", timeoutMs) &&
+         kenwoodSatelliteDecode(line.c_str() + 2, out);
+}
+
+bool kenwoodQueryBands(const RadioProfile& sp, KenwoodBands& out, uint32_t timeoutMs) {
+  AsciiReply line;
+  return hasSatellite(sp) && transactAsciiCommand("DC;", line, "DC", timeoutMs) &&
+         kenwoodBandsDecode(line.c_str() + 2, out);
 }
 
 // ---- Beat cancel and manual notch ----

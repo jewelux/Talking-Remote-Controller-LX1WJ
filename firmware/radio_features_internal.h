@@ -13,6 +13,20 @@ inline FeatureStatus failure(FeatureStatus status) {
   return radioReplyTimedOut() ? FeatureStatus::Timeout : status;
 }
 
+// The status of a CAT read, and of a CAT write, which reads the setting back.
+inline FeatureStatus readStatus(bool ok) { return ok ? FeatureStatus::Ok : failure(FeatureStatus::NoReply); }
+inline FeatureStatus writeStatus(bool ok) { return ok ? FeatureStatus::Ok : failure(FeatureStatus::Failed); }
+
+// The switch that query reads, set with set to its other state, into on.
+template <typename Query, typename Set>
+FeatureStatus toggleSwitch(Query query, Set set, bool& on) {
+  bool now = false;
+  FeatureStatus status = query(now);
+  if (status == FeatureStatus::Ok) status = set(!now);
+  if (status == FeatureStatus::Ok) on = !now;
+  return status;
+}
+
 inline constexpr uint32_t kFt8x7TimeoutMs = YAESU_CAT_REPLY_TIMEOUT_MS;
 
 inline FeatureStatus eepromWriteStatus(YaesuEepromWrite result) {

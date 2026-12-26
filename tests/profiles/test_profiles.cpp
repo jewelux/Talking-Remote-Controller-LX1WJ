@@ -250,8 +250,12 @@ TEST(transmit_setting_caps) {
     CHECK(!slot(s).caps.getMicGain);
     CHECK(!slot(s).caps.getVox);
   }
-  // The KX2: the mic gain 0..60, and VOX read only, without its gain and delay.
-  CHECK(slot(6).caps.setMicGain && slot(6).caps.getVox && !slot(6).caps.setVox && !slot(6).caps.getProc);
+  // The KX2: the mic gain 0..60, the compression 0..40 without a switch, and VOX read only, without its gain
+  // and delay.
+  CHECK(slot(6).caps.setMicGain && slot(6).caps.getVox && !slot(6).caps.setVox && slot(6).caps.setProc);
+  CHECK(!slot(6).settings.procSwitch && slot(1).settings.procSwitch);
+  CHECK_EQ(slot(6).settings.procLevelMax, 40);
+  CHECK_EQ(slot(1).settings.procLevelMax, 100);
   CHECK_EQ(slot(6).settings.micGainMax, 60);
   CHECK_EQ(slot(6).settings.voxGainMax, 0);
   CHECK(slot(6).settings.voxDelay == VoxDelayEncoding::None);
@@ -626,8 +630,10 @@ TEST(monitor_caps) {
     const RadioCapabilities& c = slot(s).caps;
     CHECK(c.getMonitor && c.setMonitor && c.getMonitorLevel && c.setMonitorLevel);
   }
-  const uint8_t no[] = {2, 4, 5, 6, 8, 9, 10, 14, 16};
+  const uint8_t no[] = {2, 4, 5, 8, 9, 10, 14, 16};
   for (uint8_t s : no) CHECK(!slot(s).caps.getMonitor && !slot(s).caps.getMonitorLevel);
+  // The KX2 has the level (ML) alone.
+  CHECK(!slot(6).caps.getMonitor && slot(6).caps.getMonitorLevel && slot(6).caps.setMonitorLevel);
 }
 
 // NR and NB on and off, and RX or TX, are the same commands on every newcat radio.
@@ -655,8 +661,10 @@ TEST(nr_nb_level_caps) {
     const RadioCapabilities& c = slot(s).caps;
     CHECK(c.getNrLevel && c.setNrLevel && c.getNbLevel && c.setNbLevel);
   }
-  const uint8_t no[] = {2, 4, 5, 6, 8, 14, 16};
+  const uint8_t no[] = {2, 4, 5, 8, 14, 16};
   for (uint8_t s : no) CHECK(!slot(s).caps.getNrLevel && !slot(s).caps.getNbLevel);
+  // The KX2 has no noise reduction over CAT.
+  CHECK(!slot(6).caps.getNrLevel && slot(6).caps.getNbLevel && slot(6).caps.setNbLevel);
 }
 
 // Tone squelch and its CTCSS tone: the Icoms (16 42/43, 1B 00) and the Yaesu ASCII radios (CT0,
@@ -723,6 +731,34 @@ TEST(kx2_has_nb_and_no_rtty_code) {
   CHECK(slot(6).caps.setNb);
   CHECK_EQ(slot(6).modes->rtty, "");
   CHECK_EQ(slot(6).modes->rttyR, "9");
+}
+
+// What only some radios have, console only.
+TEST(xit_status_and_menu_item_caps) {
+  for (size_t i = 0; i < profileCount(); ++i) {
+    const RadioProfile& p = profileAt(i);
+    const RadioCapabilities& caps = p.caps;
+    const bool kx2 = p.slot == 6;
+    const bool kenwood = p.slot == 7 || p.slot == 19;
+    CHECK_EQ(caps.getXit, kx2 || kenwood);
+    CHECK_EQ(caps.setXit, caps.getXit);
+    CHECK_EQ(caps.getDisplay, kx2);
+    CHECK_EQ(caps.getDecodedText, kx2);
+    CHECK_EQ(caps.setIfCenter, kx2);
+    CHECK_EQ(caps.setFineTuning, kenwood);
+    CHECK_EQ(caps.getTuningLock, p.slot == 7);
+    CHECK_EQ(caps.getSatellite, p.slot == 19);
+    // The IC-7300, IC-705, IC-7760 and IC-7110; not in the IC-7100's command table.
+    const bool icom = p.slot == 1 || p.slot == 3 || p.slot == 17 || p.slot == 18 || p.slot == 27;
+    CHECK_EQ(caps.getComp, icom);
+    CHECK_EQ(caps.setTxBandwidth, icom);
+    CHECK_EQ(p.settings.menu != YaesuMenu::None, p.protocol == PROTO_YAESU_FTDX_ASCII);
+    // The SWR watch asks first whether the radio transmits.
+    if (caps.getSwr) CHECK(caps.getRxTx);
+  }
+  CHECK(slot(11).settings.menu == YaesuMenu::Ftdx10);
+  CHECK(slot(12).settings.menu == YaesuMenu::Ftdx101 && slot(13).settings.menu == YaesuMenu::Ftdx101);
+  CHECK(slot(15).settings.menu == YaesuMenu::Ft891);
 }
 
 TEST(ts480_model_and_nr) {

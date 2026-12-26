@@ -270,3 +270,21 @@ TEST(ft8x7_swr_per_bar) {
     CHECK_EQ(swrOfSlot(slot, 15), 100);
   }
 }
+
+// The IC-7300's scale, on which the IC-705's 210 = 25.5 dB lies, and the IC-7110's own.
+TEST(icom_compression) {
+  const auto db = [](uint8_t slot, int32_t raw) {
+    const RadioProfile* p = profileForSlot(slot);
+    return (int)compDbFromRaw(p->compScale, raw);
+  };
+  constexpr uint8_t kSlots[] = {1, 3, 17, 18};
+  for (const uint8_t slot : kSlots) {
+    CHECK_EQ(db(slot, 0), 0);
+    CHECK_EQ(db(slot, 130), 15);
+    CHECK_EQ(db(slot, 210), 26);
+    CHECK_EQ(db(slot, 241), 30);
+    CHECK_EQ(db(slot, 255), 30);
+  }
+  CHECK_EQ(db(27, 210), 30);
+  CHECK_EQ(db(25, 130), 0);  // the IC-7100 has none
+}

@@ -1,9 +1,12 @@
 #pragma once
 
+#include "elecraft_codec.h"
 #include "ft8x7_eeprom_map.h"
+#include "kenwood_codec.h"
 #include "protocol_ops_yaesu.h"
 #include "radio_setting_types.h"
 #include "radio_types.h"
+#include "yaesu_menu_codec.h"
 
 // Radio features the keypad and the console share. Each operation checks the
 // profile's capability, talks to the radio, keeps `live` up to date and says
@@ -164,6 +167,45 @@ FeatureStatus panelLockQuery(bool& on);
 FeatureStatus panelLockSet(bool on);
 FeatureStatus panelLockToggle(bool& on);
 
+// Kenwood: the TS-480's tuning control lock (LK), the fine tuning (FS), and the TS-2000's satellite mode (SA)
+// and transmit and control bands (DC).
+FeatureStatus tuningLockQuery(bool& on);
+FeatureStatus fineTuningQuery(bool& on);
+FeatureStatus fineTuningSet(bool on);
+FeatureStatus fineTuningToggle(bool& on);
+FeatureStatus satelliteQuery(KenwoodSatellite& out);
+FeatureStatus bandsQuery(KenwoodBands& out);
+
+// The KX2 (radio_features_kx2.cpp). What its display shows (caps.getDisplay): in a menu lineB is the entry
+// and lineA its value.
+struct RadioDisplay {
+  char lineA[kElecraftDisplayTextSize] = "";
+  char lineB[kElecraftDisplayTextSize] = "";
+};
+FeatureStatus displayQuery(RadioDisplay& out);
+// The CW or data text decoded since the last read (caps.getDecodedText), which reading takes out of the
+// radio; empty when there is none.
+struct DecodedText {
+  char text[kElecraftTextMaxChars + 1] = "";
+};
+FeatureStatus decodedTextQuery(DecodedText& out);
+// The audio center frequency of the passband (caps.getIfCenter). The radio takes a set to what the mode
+// allows; hzOut is what it took. Not in FM.
+FeatureStatus ifCenterQuery(uint16_t& hzOut);
+FeatureStatus ifCenterSet(uint16_t hz, uint16_t& hzOut);
+FeatureStatus ifCenterReset(uint16_t& hzOut);
+FeatureStatus ifCenterStep(int delta, uint16_t& hzOut);
+
+// The Yaesu CAT radios' menu items (settings.menu), item the digits of its number in the CAT manual:
+// which are read and set is yaesuMenuAccess (yaesu_menu_codec.h). Unsupported for one it does not let
+// through; Invalid for a number that is none, and for a value the item has no digits or no minus for or
+// that is text.
+struct MenuItemValue {
+  char text[kYaesuMenuValueMaxChars + 1] = "";
+};
+FeatureStatus menuItemQuery(const char* item, MenuItemValue& out);
+FeatureStatus menuItemSet(const char* item, int32_t value, MenuItemValue& out);
+
 // The Icom data mode (settings.dataModes): 0 off, 1 on or DATA1, 2 and 3 on the IC-7760.
 FeatureStatus dataModeQuery(uint8_t& mode);
 FeatureStatus dataModeSet(uint8_t mode);
@@ -293,6 +335,17 @@ bool keyerSupported();
 bool keyerCanSet();
 FeatureStatus keyerWriteAccess();
 
+// The transmit offset (caps.getXit): XT on the KX2 and the Kenwoods. Its Hz are RIT's.
+FeatureStatus xitQuery(bool& on);
+FeatureStatus xitSet(bool on);
+FeatureStatus xitToggle(bool& on);
+
+// The speech compression in dB (caps.getComp): Icom 15 14. 0 when not transmitting.
+FeatureStatus compQuery(uint8_t& dbOut);
+// The width SSB is transmitted with (caps.getTxBandwidth): Icom 16 58.
+FeatureStatus txBandwidthQuery(TxBandwidth& out);
+FeatureStatus txBandwidthSet(TxBandwidth width);
+
 // The ALC meter in percent of full scale (caps.getAlc): Icom 15 13, 0..120; Yaesu RM4, 0..255.
 // 0 when not transmitting. The FT-8x7 reads its own (ALC?, 0..15).
 FeatureStatus alcQuery(uint8_t& percentOut);
@@ -326,8 +379,13 @@ uint16_t cwPitchStepHz();
 // What these read, by the caps (no radio traffic), and where they can be set (the FT-8x7 only
 // experimentally).
 bool procSupported();
-bool procCanSet();
 FeatureStatus procWriteAccess();
+// The level alone on the KX2, whose processor has no switch.
+bool procLevelSupported();
+bool procLevelCanSet();
+FeatureStatus procLevelWriteAccess();
+// The highest level: 40 on the KX2, else 100.
+uint8_t procLevelMax();
 bool micGainSupported();
 bool micGainCanSet();
 // The highest mic gain a set takes: 60 on the KX2, else 100.
@@ -340,18 +398,18 @@ bool voxDelaySupported();
 // The VOX switch, its gain and (with settings.voxDelay on the ASCII radios) its delay.
 FeatureStatus voxWriteAccess();
 FeatureStatus procQuery(bool& on);
-// 0..100.
+// 0..procLevelMax.
 FeatureStatus procLevelQuery(uint8_t& level);
 // Writes: caps.setProc over CAT (IC-7300, IC-705, IC-7760, FTDX10, FT-891, TS-480), and
 // experimentally (caps.setRadioMenu) on the FT-857/897, in the EEPROM. Toggles start from the
 // radio's state.
-// levelOut holds the level set (on the FT-857/897 read back). Invalid above 100; Failed when the
+// levelOut holds the level set (on the FT-857/897 read back). Invalid above procLevelMax; Failed when the
 // radio does not take it, and on the FT-857/897 while transmitting; Unexpected when the stored
 // byte is out of range (nothing written).
 FeatureStatus procSet(bool on);
 FeatureStatus procToggle(bool& on);
 FeatureStatus procLevelSet(uint8_t level, uint8_t& levelOut);
-// The level read, plus delta, kept within 0..100.
+// The level read, plus delta, kept within 0..procLevelMax.
 FeatureStatus procLevelStep(int delta, uint8_t& levelOut);
 
 // Mic gain, 0..100: IC-7300, IC-705, IC-7760, FTDX10, FTDX101, FT-891, TS-480, KX2 (0..60), and on the

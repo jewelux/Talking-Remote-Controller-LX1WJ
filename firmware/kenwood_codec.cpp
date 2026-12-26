@@ -60,3 +60,24 @@ bool kenwoodTunerDecode(const char* digits, bool& onOut) {
   if (!isDigit(digits[0]) || !isDigit(digits[2])) return false;
   return flagDecode(digits[1], onOut);
 }
+
+bool kenwoodSatelliteDecode(const char* fields, KenwoodSatellite& out) {
+  // Through the MULTI/CH control; the name after it is not used.
+  if (!fields || strlen(fields) < 7) return false;
+  KenwoodSatellite satellite;
+  if (!flagDecode(fields[0], satellite.on)) return false;
+  if (satellite.on && (!flagDecode(fields[2], satellite.uplinkOnSub) || !flagDecode(fields[3], satellite.controlOnSub) ||
+                       !flagDecode(fields[4], satellite.trace) || !flagDecode(fields[5], satellite.traceReverse))) {
+    return false;
+  }
+  out = satellite;
+  return true;
+}
+
+bool kenwoodBandsDecode(const char* digits, KenwoodBands& out) {
+  if (!digits || strlen(digits) != 3 || digits[2] != ';') return false;
+  KenwoodBands bands;
+  if (!flagDecode(digits[0], bands.txOnSub) || !flagDecode(digits[1], bands.controlOnSub)) return false;
+  out = bands;
+  return true;
+}

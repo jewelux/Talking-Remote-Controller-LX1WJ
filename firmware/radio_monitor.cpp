@@ -119,6 +119,8 @@ void holdPollingForMs(uint32_t ms) {
   if (pollingHoldLeftMs(now) < ms) g_suspendPollingUntilMs = now + ms;
 }
 
+bool pollingHeld() { return pollingHoldLeftMs(millis()) > 0; }
+
 // Set while the poll is off, until the first reading after it is back on.
 static bool s_freqPollResyncPending = false;
 
@@ -141,8 +143,8 @@ void pollFrequencyIfDue() {
   const FreqPollPolicy policy = freqPollPolicyFor(currentProtocolType());
   const uint32_t intervalMs = (live.freqPollFailures >= FREQ_POLL_BACKOFF_AFTER_FAILURES) ? FREQ_POLL_BACKOFF_MS : policy.intervalMs;
 
+  if (pollingHeld()) return;
   const uint32_t now = millis();
-  if (pollingHoldLeftMs(now) > 0) return;
   if (now - live.lastFreqPollMs < intervalMs) return;
   live.lastFreqPollMs = now;
 
@@ -186,8 +188,8 @@ void handleSMeterRaw(int32_t raw) {
 
 void pollSMeterIfDue() {
   if (!SMETER_POLL_ENABLE) return;
+  if (pollingHeld()) return;
   const uint32_t now = millis();
-  if (pollingHoldLeftMs(now) > 0) return;
   if (now - live.lastSmPollMs < SMETER_POLL_MS) return;
   live.lastSmPollMs = now;
   int32_t raw = 0;

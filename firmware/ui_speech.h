@@ -11,6 +11,9 @@ void speakNumber(const String& s);
 // speakNumber and the 250 ms pause that ends a value: it keeps whatever is
 // said next (a mode after a frequency, the next announcement) apart from it.
 void speakDigitsAndPoint(const String& s);
+// Text a radio sent, character by character: letters, digits, + - and the decimal point, a pause for a
+// space. Others are left out.
+void speakCharacters(const char* text);
 void speakSValue(const SMeterReading& reading);
 bool speakToken(const String& token);
 bool speakTokens(const char* const* tokens, size_t count, uint16_t gapMs = 60);
@@ -55,6 +58,8 @@ void voiceTest();
 void speakProfileIdentityFromSlot(uint8_t id, bool withOk);
 void speakBootProfile();
 void audioAbortNow();
+// Nothing is being said or waits to be.
+bool speechIdle();
 // Speech queued between beginTuningSpeech() and endTuningSpeech() is a tuning
 // announcement: starting a new one or calling cancelTuningSpeech() drops it,
 // even mid-word, while other speech keeps playing.

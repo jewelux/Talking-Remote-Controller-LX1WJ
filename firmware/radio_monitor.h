@@ -13,6 +13,7 @@ bool frequencyPollEnabled();
 void pollFrequencyIfDue();
 // Pauses the background polls for at least ms from now; a longer pause already set is kept.
 void holdPollingForMs(uint32_t ms);
+bool pollingHeld();
 void pollSMeterIfDue();
 void handleSMeterRaw(int32_t raw);
 void handleObservedFrequency(uint64_t hz, bool verbose);

@@ -1,6 +1,6 @@
-// The band change, the VFO copy and swap, the antenna and RIT over ASCII CAT: the Yaesu newcat BS, AB, SV, AN and
-// clarifier, the Elecraft BN, RT, RO and TQ, the Kenwood BU, BD and VV. Every set is read back. Not
-// yet tested on a radio.
+// The band change, the VFO copy and swap, the antenna, RIT and XIT and the Yaesu menu items over ASCII CAT:
+// the Yaesu newcat BS, AB, SV, AN, clarifier and EX, the Elecraft BN, RT, XT, RO and TQ, the Kenwood BU, BD
+// and VV. Every set is read back. Not yet tested on a radio.
 
 #include "protocol_ops_ascii.h"
 
@@ -8,6 +8,7 @@
 #include "protocol_ascii.h"
 #include "protocol_ops_ascii_internal.h"
 #include "radio_band_codec.h"
+#include "yaesu_menu_codec.h"
 
 // ---- Band ----
 
@@ -118,6 +119,28 @@ bool yaesuSetAntenna(const RadioProfile& sp, uint8_t number) {
   return asciiSendAndVerify(sp, cmd, yaesuQueryAntenna, number);
 }
 
+// ---- The Yaesu menu items, EX ----
+
+bool yaesuQueryMenuItem(const RadioProfile& sp, const char* item, char* valueOut, size_t size, uint32_t timeoutMs) {
+  const YaesuMenuAccess access = yaesuMenuAccess(sp.settings.menu, item);
+  if (access != YaesuMenuAccess::ReadOnly && access != YaesuMenuAccess::ReadWrite) return false;
+  char prefix[2 + kYaesuMenuItemMaxDigits + 1];
+  char cmd[sizeof(prefix) + 1];
+  snprintf(prefix, sizeof(prefix), "EX%s", item);
+  snprintf(cmd, sizeof(cmd), "%s;", prefix);
+  AsciiReply line;
+  return transactAsciiCommand(cmd, line, prefix, timeoutMs) && line.field(strlen(prefix), valueOut, size);
+}
+
+bool yaesuSetMenuItem(const RadioProfile& sp, const char* item, const char* value) {
+  if (yaesuMenuAccess(sp.settings.menu, item) != YaesuMenuAccess::ReadWrite) return false;
+  char cmd[2 + kYaesuMenuItemMaxDigits + kYaesuMenuValueMaxChars + 2];
+  const int written = snprintf(cmd, sizeof(cmd), "EX%s%s;", item, value);
+  if (written < 0 || (size_t)written >= sizeof(cmd) || !asciiSendSimpleCommand(cmd)) return false;
+  char readBack[kYaesuMenuValueMaxChars + 1];
+  return yaesuQueryMenuItem(sp, item, readBack, sizeof(readBack), kCatReplyTimeoutMs) && strcmp(readBack, value) == 0;
+}
+
 // ---- The Yaesu clarifier (RIT): on and off by RT, on the FT-891 by CF, which only its manual has ----
 
 static bool queryClarifier(YaesuClarifier& out, uint32_t timeoutMs) {
@@ -161,7 +184,7 @@ bool yaesuSetRitOffsetHz(const RadioProfile& sp, int32_t hz) {
   return after.rxOn == before.rxOn || yaesuSetRitEnabled(sp, before.rxOn);
 }
 
-// ---- Elecraft: RT, RO and TQ (the K3S/K3/KX3/KX2 programmer's reference, Hamlib k3.c) ----
+// ---- Elecraft: RT, XT, RO and TQ (the K3S/K3/KX3/KX2 programmer's reference, Hamlib k3.c) ----
 
 static bool queryDigit(const char* cmd, const char* prefix, bool& onOut, uint32_t timeoutMs) {
   AsciiReply line;
@@ -186,6 +209,14 @@ bool elecraftQueryRitEnabled(const RadioProfile& sp, bool& onOut, uint32_t timeo
 
 bool elecraftSetRitEnabled(const RadioProfile& sp, bool on) {
   return sp.caps.setRit && asciiSendAndVerify(sp, on ? "RT1;" : "RT0;", elecraftQueryRitEnabled, on);
+}
+
+bool elecraftQueryXitEnabled(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs) {
+  return sp.caps.getXit && queryDigit("XT;", "XT", onOut, timeoutMs);
+}
+
+bool elecraftSetXitEnabled(const RadioProfile& sp, bool on) {
+  return sp.caps.setXit && asciiSendAndVerify(sp, on ? "XT1;" : "XT0;", elecraftQueryXitEnabled, on);
 }
 
 bool elecraftQueryRitOffsetHz(const RadioProfile& sp, int32_t& hzOut, uint32_t timeoutMs) {

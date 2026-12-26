@@ -37,6 +37,12 @@ enum class RxFilterSwitch : uint8_t { Narrow, Contour, Apf };
 // The IC-7760's APF, off or on with its width, in the order of its 16 32 codes 00..03.
 enum class ApfWidth : uint8_t { Off, Wide, Mid, Narrow };
 
+// The width an Icom transmits SSB with, in the order of its 16 58 codes 00..02.
+enum class TxBandwidth : uint8_t { Wide, Mid, Narrow };
+
+// Whose EX menu items a Yaesu CAT radio has (yaesu_menu_codec.h).
+enum class YaesuMenu : uint8_t { None, Ftdx10, Ftdx101, Ft891 };
+
 // How a radio sends the receive filter settings its caps name (rx_filter_codec.h).
 enum class RxFilterEncoding : uint8_t {
   None,

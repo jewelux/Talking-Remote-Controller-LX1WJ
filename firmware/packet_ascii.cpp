@@ -34,3 +34,33 @@ bool asciiPacketSendCommand(const char* cmd) {
   serialTransportFlushOutput();
   return true;
 }
+
+bool asciiPacketReadBytes(uint8_t* out, size_t n, uint32_t timeoutMs) {
+  clearRadioReplyTimeout();
+  const uint32_t start = millis();
+  size_t got = 0;
+  while (got < n) {
+    if (serialTransportAvailable()) {
+      out[got++] = (uint8_t)serialTransportRead();
+    } else if (millis() - start >= timeoutMs) {
+      markRadioReplyTimeout();
+      return false;
+    } else {
+      delay(1);
+    }
+  }
+  return true;
+}
+
+bool asciiPacketSkipTo(const char* prefix, uint32_t timeoutMs) {
+  const uint32_t start = millis();
+  const char* next = prefix;
+  while (*next) {
+    const uint32_t elapsed = millis() - start;
+    uint8_t c = 0;
+    if (!asciiPacketReadBytes(&c, 1, elapsed < timeoutMs ? timeoutMs - elapsed : 0)) return false;
+    if (c == (uint8_t)*next) ++next;
+    else next = c == (uint8_t)*prefix ? prefix + 1 : prefix;
+  }
+  return true;
+}

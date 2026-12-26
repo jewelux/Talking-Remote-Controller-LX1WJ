@@ -348,6 +348,8 @@ struct ProtocolOps {
   bool (*toggleRitEnabled)(const RadioProfile&, bool&, uint32_t) = nullptr;
   bool (*queryRitOffsetHz)(const RadioProfile&, int32_t&, uint32_t) = nullptr;
   bool (*setRitOffsetHz)(const RadioProfile&, int32_t) = nullptr;
+  bool (*queryXitEnabled)(const RadioProfile&, bool&, uint32_t) = nullptr;
+  bool (*setXitEnabled)(const RadioProfile&, bool) = nullptr;
 };
 
 static constexpr ProtocolOps kCivOps = {
@@ -450,7 +452,7 @@ static constexpr ProtocolOps kAsciiOps = {
     .setSplit = asciiSetSplit,
 };
 
-// Elecraft: the ASCII calls, with its own TX state, TX frequency and RIT.
+// Elecraft: the ASCII calls, with its own TX state, TX frequency, RIT and XIT.
 static constexpr ProtocolOps kElecraftOps = [] {
   ProtocolOps ops = kAsciiOps;
   ops.queryRxTxStatus = elecraftQueryRxTxStatus;
@@ -459,6 +461,8 @@ static constexpr ProtocolOps kElecraftOps = [] {
   ops.setRitEnabled = elecraftSetRitEnabled;
   ops.queryRitOffsetHz = elecraftQueryRitOffsetHz;
   ops.setRitOffsetHz = elecraftSetRitOffsetHz;
+  ops.queryXitEnabled = elecraftQueryXitEnabled;
+  ops.setXitEnabled = elecraftSetXitEnabled;
   return ops;
 }();
 
@@ -488,7 +492,7 @@ static constexpr ProtocolOps kYaesuFtdxOps = [] {
   return ops;
 }();
 
-// Kenwood: its own VFO and split commands, status line, tuner, RIT, TX monitor, manual notch and
+// Kenwood: its own VFO and split commands, status line, tuner, RIT, XIT, TX monitor, manual notch and
 // panel lock.
 static constexpr ProtocolOps kKenwoodOps = [] {
   ProtocolOps ops = kAsciiOps;
@@ -504,6 +508,8 @@ static constexpr ProtocolOps kKenwoodOps = [] {
   ops.setRitEnabled = kenwoodSetRitEnabled;
   ops.queryRitOffsetHz = kenwoodQueryRitOffsetHz;
   ops.setRitOffsetHz = kenwoodSetRitOffsetHz;
+  ops.queryXitEnabled = kenwoodQueryXitEnabled;
+  ops.setXitEnabled = kenwoodSetXitEnabled;
   ops.queryMonitorEnabled = kenwoodQueryMonitorEnabled;
   ops.setMonitorEnabled = kenwoodSetMonitorEnabled;
   ops.queryNotch = kenwoodQueryNotch;
@@ -588,6 +594,7 @@ bool protocolSupportsBandStack() {
 }
 // The RIT offset keys too. The FT-8x7 has RIT on/off only (queryRitEnabled, setRitEnabled).
 bool protocolSupportsRit() { return currentOps().setRitOffsetHz != nullptr && currentProfile().caps.getRit; }
+bool protocolSupportsXit() { return currentOps().setXitEnabled != nullptr && currentProfile().caps.getXit; }
 
 // ---- radio_protocol.h ----
 
@@ -728,3 +735,5 @@ bool toggleRitEnabled(bool& onOut, uint32_t timeoutMs) {
 
 bool queryRitOffsetHz(int32_t& hzOut, uint32_t timeoutMs) { return callOp<&ProtocolOps::queryRitOffsetHz>(hzOut, timeoutMs); }
 bool setRitOffsetHz(int32_t hz) { return callOp<&ProtocolOps::setRitOffsetHz>(hz); }
+bool queryXitEnabled(bool& onOut, uint32_t timeoutMs) { return callOp<&ProtocolOps::queryXitEnabled>(onOut, timeoutMs); }
+bool setXitEnabled(bool on) { return callOp<&ProtocolOps::setXitEnabled>(on); }

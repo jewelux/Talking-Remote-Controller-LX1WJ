@@ -17,6 +17,7 @@
 #include "radio_profile.h"
 #include "radio_protocol.h"
 #include "radio_runtime.h"
+#include "radio_watch.h"
 #include "transport_serial.h"
 #include "engine_civ.h"
 #include "engine_kenwood.h"
@@ -88,6 +89,7 @@ void loop() {
   pollFrequencyIfDue();
   speakPendingFreqIfIdle();
   pollSMeterIfDue();
+  pollWatchesIfDue();
   pollKeypadUi();
 
   String line = readLine();

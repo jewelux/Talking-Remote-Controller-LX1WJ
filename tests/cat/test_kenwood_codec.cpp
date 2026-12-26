@@ -87,3 +87,27 @@ TEST(kenwood_tuner) {
   CHECK(!kenwoodTunerDecode("120;", on));
   CHECK(!kenwoodTunerDecode("x10;", on));
 }
+
+TEST(kenwood_satellite) {
+  KenwoodSatellite satellite;
+  CHECK(kenwoodSatelliteDecode("1010100AO-91   ;", satellite));
+  CHECK(satellite.on && satellite.uplinkOnSub && !satellite.controlOnSub && satellite.trace && !satellite.traceReverse);
+  CHECK(kenwoodSatelliteDecode("1901011        ;", satellite));
+  CHECK(satellite.on && !satellite.uplinkOnSub && satellite.controlOnSub && !satellite.trace && satellite.traceReverse);
+  // Off, the rest does not count, blank or not.
+  CHECK(kenwoodSatelliteDecode("0      ;", satellite));
+  CHECK(!satellite.on && !satellite.controlOnSub);
+  CHECK(!kenwoodSatelliteDecode("", satellite));
+  CHECK(!kenwoodSatelliteDecode("1010;", satellite));
+  CHECK(!kenwoodSatelliteDecode("2010100        ;", satellite));
+  CHECK(!kenwoodSatelliteDecode("10x0100        ;", satellite));
+}
+
+TEST(kenwood_bands) {
+  KenwoodBands bands;
+  CHECK(kenwoodBandsDecode("01;", bands) && !bands.txOnSub && bands.controlOnSub);
+  CHECK(kenwoodBandsDecode("10;", bands) && bands.txOnSub && !bands.controlOnSub);
+  CHECK(!kenwoodBandsDecode("0;", bands));
+  CHECK(!kenwoodBandsDecode("02;", bands));
+  CHECK(!kenwoodBandsDecode("000;", bands));
+}

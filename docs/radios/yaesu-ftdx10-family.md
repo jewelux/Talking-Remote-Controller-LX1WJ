@@ -92,6 +92,9 @@ Implemented and documented for the current field-test phase:
   notes that the FT-891 takes `PR` only in SSB; in other modes `PROC` says "error"
 - on the FTDX101D/MP the same as on the FTDX10. `VD` is a step as on the FTDX10 (the CAT manual and Hamlib; flrig
   sends ms). Hamlib notes that the FTDX101 takes no `MG` in CW and RTTY
+- any menu item by its number in the CAT manual (`MENUITEM? <item>`, `MENUITEM <item> <value>`, console
+  only): `EX`, read back, not yet tested on a radio. The reset, SD card and service items are never sent
+- `SWRWATCH ON | OFF`: says the SWR as it changes while transmitting
 - power-state query, off, and on path
 - IF query
 - ID query

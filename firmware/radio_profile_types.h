@@ -36,6 +36,10 @@ struct RadioCapabilities {
   bool setRfPower = false;
   bool getSwr = false;
   bool getAlc = false;  // the ALC meter while transmitting (Icom 15 13, Yaesu RM4)
+  bool getComp = false;  // the speech compression meter while transmitting (Icom 15 14)
+  // The width SSB is transmitted with (Icom 16 58).
+  bool getTxBandwidth = false;
+  bool setTxBandwidth = false;
   bool getRxTx = false;
   bool getTxFreq = false;
   bool getNr = false;
@@ -86,6 +90,18 @@ struct RadioCapabilities {
   // The panel lock: the keys and controls too, not only the dial.
   bool getPanelLock = false;
   bool setPanelLock = false;
+  // The TS-480's tuning control lock, apart from its frequency lock (LOCK has both).
+  bool getTuningLock = false;
+  // The Kenwood fine tuning (FS).
+  bool getFineTuning = false;
+  bool setFineTuning = false;
+  // The TS-2000's satellite mode, and which of its two receivers transmits and has the controls.
+  bool getSatellite = false;
+  // The KX2's display, the text it decodes, and the center frequency of its passband.
+  bool getDisplay = false;
+  bool getDecodedText = false;
+  bool getIfCenter = false;
+  bool setIfCenter = false;
   bool getMonitor = false;
   bool setMonitor = false;
   bool getMonitorLevel = false;
@@ -106,6 +122,9 @@ struct RadioCapabilities {
   bool setSplit = false;
   bool getRit = false;
   bool setRit = false;
+  // The transmit offset; it shares its Hz with RIT.
+  bool getXit = false;
+  bool setXit = false;
   bool getBandStack = false;
   // VFO A = B, and the two swapped, as the radio's own keys do them.
   bool copyVfo = false;
@@ -379,6 +398,8 @@ struct SettingEncodings {
   uint16_t voxDelayStepMs = 0;  // Ms4: the radio's resolution
   uint8_t voxGainMax = 100;     // VG 0..voxGainMax; 0 none
   uint8_t micGainMax = 100;     // the highest mic gain HamTRC sets
+  uint8_t procLevelMax = 100;   // the highest speech processor level
+  bool procSwitch = true;       // the processor can be switched, not only its level (caps.getProc)
   AgcEncoding agc = AgcEncoding::None;
   // The preamp's levels (0 none, 1 on, 2 P.AMP1/AMP1 and P.AMP2/AMP2) and the attenuator's
   // steps, attDb[n - 1] dB for step n (0 where only one source gives the dB). frontEnd says how
@@ -416,6 +437,8 @@ struct SettingEncodings {
   RadioBandEncoding band = RadioBandEncoding::None;
   // A Kenwood's tone numbers in TN and CN (caps.getCtcss).
   KenwoodToneTable kenwoodTone = KenwoodToneTable::None;
+  // A Yaesu CAT radio's menu items (EX).
+  YaesuMenu menu = YaesuMenu::None;
 };
 
 inline constexpr AsciiCommandSet kNoAsciiCommands{};
@@ -442,4 +465,7 @@ struct RadioProfile {
   // How the raw SWR answer maps to the SWR, values SWR x 100 (meter_scale.h). Every radio with
   // caps.getSwr has one (checked at build time).
   MeterScale swrScale{};
+  // How the raw COMP answer maps to dB (meter_scale.h). Every radio with caps.getComp has one
+  // (checked at build time).
+  MeterScale compScale{};
 };

@@ -31,7 +31,7 @@ ED | Encoder down | nein | keine FTDX10-Implementierung gefunden
 EM | Encode memory | nein | keine FTDX10-Implementierung gefunden
 EN | Encode | nein | keine FTDX10-Implementierung gefunden
 EU | Encoder up | nein | keine FTDX10-Implementierung gefunden
-EX | Menu | teilweise | nur LCUT/HCUT FREQ und SLOPE der aktuellen Betriebsart: HPF, LPF, HPFSLOPE, LPFSLOPE (Menuenummern nur aus dem CAT-Handbuch), mit Ruecklesen; HPF/LPF Bank 2 4 und 6, Flanken nur Konsole
+EX | Menu | teilweise | MENUITEM (nur Konsole) liest und setzt jeden Punkt nach Nummer, ausser Gruppe 05 (FT-891: 17), CAT-Schnittstelle nur lesen, ungetestet; dazu LCUT/HCUT FREQ und SLOPE der aktuellen Betriebsart: HPF, LPF, HPFSLOPE, LPFSLOPE (Menuenummern nur aus dem CAT-Handbuch), mit Ruecklesen; HPF/LPF Bank 2 4 und 6, Flanken nur Konsole
 FA | Frequency VFO-A | implementiert | lesen/schreiben vorhanden
 FB | Frequency VFO-B | implementiert | lesen/schreiben vorhanden
 FN | Fine tuning | nein | keine FTDX10-Implementierung gefunden
