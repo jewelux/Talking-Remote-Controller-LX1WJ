@@ -41,7 +41,7 @@ As the IC-7300 (see `icom-ic-7300.md`), with these differences:
 | `RIT` | not available: the table has no `21` | CI-V table |
 | `VFOA?`, `VFOB?`, `VFO A`, `VFO B`, `VFOA MODE` | not available: HamTRC reads the VFOs with `25` and `26`, which the IC-7100 lacks | CI-V table |
 | `TXFREQ?` | not available: no `1C 03` | CI-V table |
-| `BSTACK` | not available yet: `1A 01` exists, but with the IC-7100's own band codes (2 m, 70 cm too) | CI-V table |
+| `BSTACK`, `BAND <metres>` | not available yet: `1A 01` exists, but with the IC-7100's own band codes (2 m, 70 cm too) | CI-V table |
 
 S-meter (0 = S0, 120 = S9, 241 = S9+60 dB), PO, SWR (48 = 1.5, 80 = 2.0,
 120 = 3.0) and ALC use the Icom scales, as on the IC-7300; the IC-7100 table

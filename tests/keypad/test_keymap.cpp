@@ -42,6 +42,8 @@ KeypadTraits traitsFor(uint16_t family) {
   else if (family == FT8X7_OTHER) t.layout = KeypadLayout::Ft8x7;
   // Transceive is PROTO_CIV only (radio_protocol.cpp).
   t.supportsTransceive = (family & CIV) != 0;
+  t.canCopyVfo = family == IC7300 || family == TS480 || family == FTDX10 || family == FT891;
+  t.canSwapVfo = t.canCopyVfo && family != TS480;
   t.canGetRfPower = family == IC7300 || family == TS480 || family == FTDX10 || family == FT891;
   // The settings, as the profiles' caps give them.
   using S = Setting;
@@ -56,6 +58,8 @@ KeypadTraits traitsFor(uint16_t family) {
   if (family == TS480) add({S::NrLevel, S::NbLevel, S::AutoNotch, S::Agc, S::Preamp, S::Att, S::RxLowCut, S::RxHighCut});
   // RF gain over CAT: the Icoms but the IC-706 and G106, the TS-480 (and KX2), the Yaesu newcat radios.
   if (family == IC7300 || family == TS480 || family == FTDX10 || family == FT891) add({S::RfGain});
+  // The band change, on the same radios.
+  if (family == IC7300 || family == TS480 || family == FTDX10 || family == FT891) add({S::Band});
   // The lock of the whole panel, and the RF/SQL knob over CAT.
   if (family == IC7300) add({S::PanelLock});
   if (family == IC7300 || family == FTDX10 || family == FT891) add({S::RfSqlKnob});
@@ -201,6 +205,8 @@ void beginBank3Ft8x7OtherVfoFrequencySet() { record("beginBank3Ft8x7OtherVfoFreq
 void queryBank3Ft8x7OtherVfo() { record("queryBank3Ft8x7OtherVfo"); }
 void toggleBank3Ft8x7Vfo() { record("toggleBank3Ft8x7Vfo"); }
 void copyBank3Ft817VfoToOther() { record("copyBank3Ft817VfoToOther"); }
+void copyBank3Vfo() { record("copyBank3Vfo"); }
+void swapBank3Vfo() { record("swapBank3Vfo"); }
 void reportBank3Ft857VfoBUnsupported() { record("reportBank3Ft857VfoBUnsupported"); }
 void queryBank3VfoAMode() { record("queryBank3VfoAMode"); }
 void beginBank3VfoAModeSet() { record("beginBank3VfoAModeSet"); }
@@ -410,6 +416,18 @@ TEST(keymap_focus_keys_follow_the_focus) {
   CHECK(keymapLookup(t, 2, 'A', Setting::PbtInner).waitsForDouble);
   CHECK(keymapLookup(t, 7, 'A', Setting::BreakIn).shortAction != nullptr);
   CHECK(keymapLookup(t, 4, 'A', Setting::MicGain).shortAction != nullptr);
+}
+
+// The KX2 reads VOX but has no gain for it: no double and no focus on the VOX key.
+TEST(keymap_vox_without_its_gain) {
+  KeypadTraits t = traitsFor(TS480);
+  CHECK(keymapLookup(t, 4, '2').doubleAction != nullptr);
+  SettingSet kx2;
+  kx2.add(Setting::Vox);
+  t.settings = kx2;
+  const KeyBinding b = keymapLookup(t, 4, '2');
+  CHECK(b.shortAction && !b.doubleAction && !b.doubleHoldAction);
+  CHECK(b.focus == Setting::None);
 }
 
 TEST(keymap_ignores_state_machine_keys_and_other_banks) {

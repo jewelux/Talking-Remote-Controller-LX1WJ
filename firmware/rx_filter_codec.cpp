@@ -75,6 +75,8 @@ constexpr std::array<uint16_t, 41> icomNarrowWidths() {
 }
 constexpr auto kIcomWidths = icomNarrowWidths();
 constexpr auto kIcomAmWidths = arithmetic<50>(200, 200, false);
+// The KX2 in 50 Hz steps, 50..4000 Hz.
+constexpr auto kElecraftWidths = arithmetic<80>(50, 50, false);
 
 // --- Icom 1A 05 RX HPF/LPF (the IC-7300 and IC-7100 manuals, the IC-705, IC-7110 and IC-7760 CI-V
 // guides) ---
@@ -245,6 +247,9 @@ bool rxFilterScaleFor(RxFilterEncoding encoding, RxFilterLevel level, FilterMode
         if (group == FilterModeGroup::Cw) return scaleOf(kKenwoodCwWidths, RxFilterZero::None, out);
         if (group == FilterModeGroup::Rtty) return scaleOf(kKenwoodFskWidths, RxFilterZero::None, out);
         return false;
+      // 6 and 9, a Kenwood's FSK, are DATA on the KX2. FM has a fixed width.
+      case RxFilterEncoding::ElecraftBw:
+        return group != FilterModeGroup::Fm && scaleOf(kElecraftWidths, RxFilterZero::None, out);
       default: return false;
     }
   }
@@ -528,6 +533,24 @@ bool kenwoodNotchFreqEncode(int16_t hz, char* out, size_t size) {
   const RxFilterSpan& span = kTs2000NotchSpan;
   if (hz < span.min || hz > span.max || (hz - span.min) % span.step) return false;
   return fits(snprintf(out, size, "BP%03d;", (hz - span.min) / span.step), size);
+}
+
+bool yaesuRoofingDecode(char code, uint8_t& numberOut) {
+  if (code >= '6' && code <= '9') numberOut = (uint8_t)(code - '5');
+  else if (code == 'A') numberOut = 5;
+  else return false;
+  return true;
+}
+
+bool elecraftWidthDecode(const char* digits, uint16_t& hzOut) {
+  uint16_t tens = 0;
+  if (!asciiDigitsDecode(digits, 4, tens) || tens > 999) return false;
+  hzOut = (uint16_t)(tens * 10);
+  return true;
+}
+
+bool elecraftWidthEncode(uint16_t hz, char* out, size_t size) {
+  return fits(snprintf(out, size, "BW%04u;", (unsigned)(hz / 10)), size);
 }
 
 bool civWidthCodeDecode(uint8_t raw, uint8_t& codeOut) {

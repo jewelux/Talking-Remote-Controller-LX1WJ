@@ -19,6 +19,12 @@ Implemented and documented for the current field-test phase:
 - VFO-A and VFO-B select
 - VFO-A and VFO-B mode read and set
 - split read and set
+- band read and change (`BAND? | BAND <metres> | UP | DOWN`, Bank 3 `3`): `BS`, checked by the
+  frequency; `VFO A=B` and `VFO SWAP` (Bank 3 `6` long and double press): `AB` and `SV`, on the FTDX101
+  main and sub. Not yet tested on a radio.
+- RX clarifier (`RIT? | RIT <Hz> | RIT STEP <+-Hz> | RIT OFF | ON | TOGGLE`, Bank 5): read from `IF`,
+  set with `RC`, `RU` and `RD`, on and off with `RT0` and `RT1`, on the FT-891 `CF000` and `CF010`, from its manual alone. Not yet
+  tested on a radio.
 - S-meter, power meter, SWR. The S-meter (`SM0`, 000..255) follows Hamlib's scale: FTDX10 and
   FT-891 S9 = 130, FTDX101 S9 = 160, S9+60 dB = 255 (`firmware/radio_profile_table.cpp`); not yet
   compared with a radio's own meter
@@ -67,7 +73,7 @@ Implemented and documented for the current field-test phase:
 - CW speed, pitch and delay (`CWSPEED <4..60>`, `CWPITCH <300..1050>`, `CWDELAY <30..3000>`,
   each also `?` and `STEP <+-n>`; Bank 7 `1` double, `5`, `9`): `KS` in WPM, `KP` 00..75 for 300..1050
   Hz, `SD` a step of the VOX delay table (the FTDX10 manual and Hamlib), read back. The FTDX101
-  has no `CWDELAY`: its manual sends `SD` in ms, Hamlib as steps.
+  and FT-891 send `SD` in ms (the FTDX101 by its manual and the HamPod firmware; Hamlib sends steps).
 - CW sidetone level (`SIDETONE <0..100>`, also `?` and `STEP <+-n>`; Bank 7 `3`): the monitor level,
   `ML1`, which these radios use for the sidetone volume (their operating manuals). It is the same
   value as `MONLEVEL`.
@@ -78,12 +84,13 @@ Implemented and documented for the current field-test phase:
   manual and Hamlib have it; auto reads back as auto, whichever speed the radio picked
 - speech processor and its level (`PR0`, `PL`), mic gain (`MG`), VOX with its gain and delay
   (`VX`, `VG`, `VD`) read and set (`PROC`, `PROCLEVEL`, `MICGAIN`, `VOX`, `VOXGAIN`, `VOXDELAY`;
-  Bank 4 `1`, `2`, `7` and `9`). Each set is read back. The sets are not yet tested on a radio: `PROC ON`
-  sends `PR01`, and `PR02` (the manual's on) when that does not read back as on
-- on the FT-891 the same, but `VD` is in ms (`VD0030`–`VD3000`, Hamlib and flrig agree). flrig
+  Bank 4 `1`, `2`, `7` and `9`). Each set is read back. The sets are not yet tested on a radio: on the
+  FTDX10 and FTDX101 `PR01` is off and `PR02` on, as their manuals and the HamPod firmware have it; Hamlib
+  has `PR00` and `PR01`
+- on the FT-891 the same, but `PROC ON` sends `PR01`, and `PR02` when that does not read back as on, and
+  `VD` is in ms (`VD0030`–`VD3000`, Hamlib and flrig agree). flrig
   notes that the FT-891 takes `PR` only in SSB; in other modes `PROC` says "error"
-- on the FTDX101D/MP the same but `PR` and `PL`: its CAT manual says `PR01` is off and `PR02` on,
-  Hamlib that `PR01` is on. `VD` is a step as on the FTDX10 (the CAT manual and Hamlib; flrig
+- on the FTDX101D/MP the same as on the FTDX10. `VD` is a step as on the FTDX10 (the CAT manual and Hamlib; flrig
   sends ms). Hamlib notes that the FTDX101 takes no `MG` in CW and RTTY
 - power-state query, off, and on path
 - IF query

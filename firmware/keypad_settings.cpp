@@ -40,6 +40,7 @@ constexpr SettingInfo kSettings[] = {
     {S::Antenna,       K::List,   false, "ANT"},
     {S::Contour,       K::Switch, false, "CONTOUR"},
     {S::ContourFreq,   K::Number, false, "CONTOURFREQ"},
+    {S::Band,          K::Number, false, "BAND"},
     {S::Proc,          K::Switch, false, "PROC"},
     {S::ProcLevel,     K::Number, false, "PROCLEVEL"},
     {S::Vox,           K::Switch, false, "VOX"},

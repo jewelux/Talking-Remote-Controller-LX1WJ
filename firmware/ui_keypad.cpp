@@ -71,6 +71,8 @@ static KeypadTraits currentKeypadTraits() {
   else if (currentProtocolType() == PROTO_CIV) t.layout = KeypadLayout::Civ;
   t.supportsTransceive = protocolSupportsTransceive();
   t.canGetRfPower = currentProfile().caps.getRfPower;
+  t.canCopyVfo = currentProfile().caps.copyVfo;
+  t.canSwapVfo = currentProfile().caps.swapVfo;
   for (uint8_t i = 0; i < (uint8_t)Setting::Count; ++i) {
     const SettingOps* ops = settingOps((Setting)i);
     if (ops && ops->available()) t.settings.add((Setting)i);

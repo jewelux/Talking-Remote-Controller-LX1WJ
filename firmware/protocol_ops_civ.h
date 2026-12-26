@@ -132,6 +132,15 @@ bool civQuerySidetone(const RadioProfile& sp, uint16_t& valueOut, uint32_t timeo
 bool civSetSidetone(const RadioProfile& sp, uint16_t value);
 bool civQueryTransceiveEnabled(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs);
 bool civSetTransceiveEnabled(const RadioProfile& sp, bool on);
+// 07 A0 (the IC-7760 07 B1, its main and sub bands) and 07 B0: VFO A = B, and the two swapped (caps.copyVfo,
+// swapVfo). Both frequencies are read back.
+bool civCopyVfo(const RadioProfile& sp);
+bool civSwapVfo(const RadioProfile& sp);
+// 1A 06: the data mode, 0 off, 1..settings.dataModes. Setting one keeps the filter; read back.
+bool civQueryDataMode(const RadioProfile& sp, uint8_t& modeOut, uint32_t timeoutMs);
+bool civSetDataMode(const RadioProfile& sp, uint8_t mode);
+// 1A 01, a band stacking register: bandCode as civBandStackCode gives it, registerCode 1 (the newest)
+// to 3.
 bool civQueryBandStackEntry(const RadioProfile& sp, uint8_t bandCode, uint8_t registerCode, BandStackEntry& entryOut, uint32_t timeoutMs);
 bool civQueryTuner(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs);
 bool civSetTuner(const RadioProfile& sp, bool on);

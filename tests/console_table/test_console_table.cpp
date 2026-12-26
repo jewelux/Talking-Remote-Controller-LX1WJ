@@ -107,7 +107,9 @@ TEST(longer_patterns_win_within_a_scope) {
 
 TEST(a_radio_takes_over_its_own_patterns) {
   const RadioProfile& ftdx10 = profileOf(RadioModel::Ftdx10);
-  CHECK(scopeFor("RIT STEP 10", ftdx10) == ConsoleScope::Ftdx10);
+  CHECK(scopeFor("PBT1 STEP 10", ftdx10) == ConsoleScope::Ftdx10);
+  CHECK(wordFor("RIT STEP 10", ftdx10) == "RIT STEP");
+  CHECK(wordFor("BAND 40", ftdx10) == "BAND ");
   CHECK(scopeFor("TRANSCEIVE?", ftdx10) == ConsoleScope::Ftdx10);
   CHECK(scopeFor("MONITOR?", ftdx10) == ConsoleScope::Any);
   const RadioProfile& ft857 = profileOf(RadioModel::Ft857);
@@ -116,6 +118,8 @@ TEST(a_radio_takes_over_its_own_patterns) {
   const RadioProfile& ft817 = profileOf(RadioModel::Ft817);
   CHECK(scopeFor("RXTX?", ft817) == ConsoleScope::Any);
   CHECK(scopeFor("VFO A", profileOf(RadioModel::Ic7300)) == ConsoleScope::Any);
+  CHECK(scopeFor("VFO A=B", ft817) == ConsoleScope::Ft8x7);
+  CHECK(scopeFor("VFO A=B", ftdx10) == ConsoleScope::Any);
 }
 
 TEST(raw_ascii_commands_are_for_ascii_radios_only) {

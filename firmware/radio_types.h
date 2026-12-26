@@ -71,6 +71,7 @@ struct BandStackEntry {
   uint64_t freqHz = 0;
   uint8_t mode = 0xFF;
   uint8_t filter = 0xFF;
+  uint8_t dataMode = 0xFF;  // 0 off, 1..settings.dataModes; 0xFF unknown
 };
 
 // S-meter reading normalised across protocols: S0..S9, then dB over S9.

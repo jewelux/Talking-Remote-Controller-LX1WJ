@@ -121,12 +121,18 @@ TEST(icom_caps_per_model) {
   CHECK(!ic7100.caps.getVfo && !ic7100.caps.setVfo && !ic7100.caps.getVfoMode && !ic7100.caps.setVfoMode);
   CHECK(!ic7100.caps.getBandStack);
 
-  // The IC-7110's guide has 21, 25, 26 and 1C 03; its band codes differ.
+  // The IC-7110's guide has 21, 25, 26 and 1C 03, and the IC-705's band codes; its 07 B0 swaps main and
+  // sub, not VFO A and B.
   const RadioProfile& ic7110 = slot(27);
   CHECK(ic7110.caps.getRit && ic7110.caps.setRit && ic7110.caps.getTxFreq);
   CHECK(ic7110.caps.getVfo && ic7110.caps.setVfo && ic7110.caps.getVfoMode && ic7110.caps.setVfoMode);
   CHECK(ic7110.caps.getRptShift && ic7110.caps.getTuner && ic7110.caps.getTransceive);
-  CHECK(!ic7110.caps.getBandStack);
+  CHECK(ic7110.caps.getBandStack && ic7110.settings.band == RadioBandEncoding::CivStackVhf);
+  CHECK(ic7110.caps.copyVfo && !ic7110.caps.swapVfo);
+  CHECK(ic7300.settings.band == RadioBandEncoding::CivStackHf && ic7760.settings.band == RadioBandEncoding::CivStackHf);
+  CHECK(ic705.settings.band == RadioBandEncoding::CivStackVhf);
+  CHECK(ic705.caps.copyVfo && ic705.caps.swapVfo && ic7760.caps.copyVfo && ic7760.caps.swapVfo);
+  CHECK(!ic7100.caps.copyVfo && !ic7100.caps.swapVfo);
 
   const uint8_t ic706[] = {2, 4};
   for (uint8_t s : ic706) {
@@ -236,18 +242,84 @@ TEST(transmit_setting_caps) {
     CHECK(slot(s).caps.getMicGain);
     CHECK(slot(s).caps.getVox);
   }
-  const uint8_t proc[] = {1, 3, 17, 18, 25, 27, 9, 10, 11, 15, 7, 19};
+  const uint8_t proc[] = {1, 3, 17, 18, 25, 27, 9, 10, 11, 12, 13, 15, 7, 19};
   for (uint8_t s : proc) CHECK(slot(s).caps.getProc);
-  const uint8_t off[] = {2, 4, 5, 6, 16};
+  const uint8_t off[] = {2, 4, 5, 16};
   for (uint8_t s : off) {
     CHECK(!slot(s).caps.getProc);
     CHECK(!slot(s).caps.getMicGain);
     CHECK(!slot(s).caps.getVox);
   }
+  // The KX2: the mic gain 0..60, and VOX read only, without its gain and delay.
+  CHECK(slot(6).caps.setMicGain && slot(6).caps.getVox && !slot(6).caps.setVox && !slot(6).caps.getProc);
+  CHECK_EQ(slot(6).settings.micGainMax, 60);
+  CHECK_EQ(slot(6).settings.voxGainMax, 0);
+  CHECK(slot(6).settings.voxDelay == VoxDelayEncoding::None);
+  CHECK_EQ(slot(1).settings.micGainMax, 100);
   CHECK(!slot(8).caps.getProc);   // FT-817
   CHECK(!slot(14).caps.getProc);  // FT-818
-  CHECK(!slot(12).caps.getProc);  // FTDX101D: PR only in Hamlib
-  CHECK(!slot(13).caps.getProc);  // FTDX101MP
+  // PR0: 1 off and 2 on on the FTDX10 and FTDX101, 0 off and 1 on on the FT-891.
+  CHECK(slot(11).settings.procOneIsOff && slot(12).settings.procOneIsOff && slot(13).settings.procOneIsOff);
+  CHECK(!slot(15).settings.procOneIsOff);
+}
+
+TEST(data_mode_roofing_and_antenna) {
+  CHECK_EQ(slot(1).settings.dataModes, 1);
+  CHECK_EQ(slot(17).settings.dataModes, 1);
+  CHECK_EQ(slot(27).settings.dataModes, 1);
+  CHECK_EQ(slot(18).settings.dataModes, 3);
+  CHECK_EQ(slot(25).settings.dataModes, 0);
+  CHECK_EQ(slot(11).settings.roofingHz[3], 500);
+  CHECK_EQ(slot(11).settings.roofingHz[2], 0);
+  CHECK_EQ(slot(12).settings.roofingHz[3], 600);
+  CHECK_EQ(slot(13).settings.roofingHz[2], 1200);
+  CHECK_EQ(slot(15).settings.roofingHz[0], 0);
+  CHECK_EQ(slot(11).settings.antennas, 0);
+  CHECK_EQ(slot(12).settings.antennas, 3);
+}
+
+// The VFO copy and swap, the clarifier and the band change of the ASCII radios.
+TEST(ascii_vfo_rit_and_band) {
+  const uint8_t yaesu[] = {11, 12, 13, 15};
+  for (uint8_t s : yaesu) {
+    const RadioProfile& p = slot(s);
+    CHECK(p.caps.copyVfo && p.caps.swapVfo && p.caps.getRit && p.caps.setRit);
+    CHECK_EQ(p.commands->vfoCopyCmd, "AB;");
+    CHECK_EQ(p.commands->vfoSwapCmd, "SV;");
+  }
+  CHECK_EQ(slot(11).commands->ritOnCmd, "RT1;");
+  CHECK_EQ(slot(15).commands->ritOnCmd, "CF010;");
+  CHECK(slot(11).settings.band == RadioBandEncoding::YaesuFtdx10);
+  CHECK(slot(12).settings.band == RadioBandEncoding::YaesuFtdx101);
+  CHECK(slot(13).settings.band == RadioBandEncoding::YaesuFtdx101);
+  CHECK(slot(15).settings.band == RadioBandEncoding::YaesuFt891);
+  // The KX2 has no copy or swap here, and picks no VFO.
+  const RadioProfile& kx2 = slot(6);
+  CHECK(kx2.caps.getSplit && kx2.caps.getRit && kx2.caps.getDialLock && kx2.caps.getRxTx && kx2.caps.getTxFreq);
+  CHECK(!kx2.caps.copyVfo && !kx2.caps.swapVfo && !kx2.caps.getVfo && !kx2.caps.setVfo);
+  CHECK(kx2.settings.band == RadioBandEncoding::ElecraftKx2);
+  CHECK(slot(7).settings.band == RadioBandEncoding::KenwoodHf);
+  CHECK(slot(19).settings.band == RadioBandEncoding::KenwoodVhf);
+  const uint8_t kenwood[] = {7, 19};
+  for (uint8_t s : kenwood) {
+    CHECK(slot(s).caps.copyVfo && !slot(s).caps.swapVfo);
+    CHECK_EQ(slot(s).commands->vfoCopyCmd, "VV;");
+  }
+}
+
+// An ASCII radio's copy, swap and Yaesu clarifier caps come with their commands, and the Icom band
+// stack with its codes.
+TEST(every_vfo_and_band_cap_has_its_command) {
+  for (size_t i = 0; i < profileCount(); ++i) {
+    const RadioProfile& p = profileAt(i);
+    if (p.caps.getBandStack) CHECK(p.settings.band != RadioBandEncoding::None);
+    if (!isAsciiProtocol(p.protocol)) continue;
+    if (p.caps.copyVfo) CHECK(p.commands->vfoCopyCmd[0] != 0);
+    if (p.caps.swapVfo) CHECK(p.commands->vfoSwapCmd[0] != 0);
+    if (p.caps.setRit && p.protocol == PROTO_YAESU_FTDX_ASCII) {
+      CHECK(p.commands->ritOnCmd[0] != 0 && p.commands->ritOffCmd[0] != 0);
+    }
+  }
 }
 
 // VD per radio: the step table on the FTDX10 and FTDX101, ms on the FT-891 and TS-480.
@@ -430,7 +502,11 @@ TEST(cw_level_caps_and_ranges) {
   const uint8_t ftdx101[] = {12, 13};
   for (uint8_t s : ftdx101) {
     const RadioCapabilities& c = slot(s).caps;
-    CHECK(c.getCwSpeed && c.getCwPitch && !c.getCwDelay && !c.setCwDelay);
+    CHECK(c.getCwSpeed && c.getCwPitch && c.getCwDelay && c.setCwDelay);
+    // Its SD is in ms, its VD the FTDX10's steps.
+    CHECK(slot(s).settings.cwDelay == VoxDelayEncoding::Ms4);
+    CHECK_EQ(slot(s).settings.cwDelayMinMs, 30);
+    CHECK_EQ(slot(s).settings.cwDelayMaxMs, 3000);
   }
   CHECK(slot(7).caps.getCwSpeed && slot(7).caps.getCwDelay && slot(7).caps.getCwPitch && slot(7).caps.setCwPitch);
   CHECK(slot(7).settings.cwPitch == CwPitchEncoding::Ts480Menu34);
@@ -787,6 +863,7 @@ TEST(rx_filter_caps_and_encodings) {
       {18, RxFilterEncoding::Icom, false, true, false, false, false, false, true},
       {25, RxFilterEncoding::Icom, false, true, false, false, false, false, true},
       {27, RxFilterEncoding::Icom, false, true, false, false, false, false, true},
+      {6, RxFilterEncoding::ElecraftBw, false, true, false, false, false, false, false},
       {7, RxFilterEncoding::KenwoodTs480, false, true, false, false, false, false, true},
       {19, RxFilterEncoding::KenwoodTs2000, false, true, false, true, false, false, true},
       {11, RxFilterEncoding::YaesuFtdx10, true, true, true, true, true, true, true},
@@ -807,7 +884,7 @@ TEST(rx_filter_caps_and_encodings) {
     CHECK(c.getRxCut == e.cut && c.setRxCut == e.cut);
   }
   // The rest have none; the FT-857/897 keeps its cuts and NAR in its EEPROM (Ft8x7Setting).
-  const uint8_t none[] = {2, 4, 5, 6, 8, 9, 10, 14, 16};
+  const uint8_t none[] = {2, 4, 5, 8, 9, 10, 14, 16};
   for (uint8_t s : none) {
     const RadioCapabilities& c = slot(s).caps;
     CHECK(slot(s).settings.rxFilter == RxFilterEncoding::None);

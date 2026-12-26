@@ -107,6 +107,9 @@ struct RadioCapabilities {
   bool getRit = false;
   bool setRit = false;
   bool getBandStack = false;
+  // VFO A = B, and the two swapped, as the radio's own keys do them.
+  bool copyVfo = false;
+  bool swapVfo = false;
   // AGC. The FT-8x7 reads it from its EEPROM and writes it there under setRadioMenu.
   bool getAgc = false;
   bool setAgc = false;
@@ -287,6 +290,10 @@ struct AsciiCommandSet {
   const char* vfoACmd = "";
   const char* vfoBCmd = "";
   const char* vfoSwapCmd = "";
+  const char* vfoCopyCmd = "";
+  // A Yaesu's clarifier (RIT) on and off.
+  const char* ritOnCmd = "";
+  const char* ritOffCmd = "";
   const char* notchGet = "";
   const char* notchOnCmd = "";
   const char* notchOffCmd = "";
@@ -370,7 +377,8 @@ struct SettingEncodings {
   uint16_t voxDelayMinMs = 0;
   uint16_t voxDelayMaxMs = 0;
   uint16_t voxDelayStepMs = 0;  // Ms4: the radio's resolution
-  uint8_t voxGainMax = 100;     // VG 0..voxGainMax
+  uint8_t voxGainMax = 100;     // VG 0..voxGainMax; 0 none
+  uint8_t micGainMax = 100;     // the highest mic gain HamTRC sets
   AgcEncoding agc = AgcEncoding::None;
   // The preamp's levels (0 none, 1 on, 2 P.AMP1/AMP1 and P.AMP2/AMP2) and the attenuator's
   // steps, attDb[n - 1] dB for step n (0 where only one source gives the dB). frontEnd says how
@@ -379,6 +387,12 @@ struct SettingEncodings {
   uint8_t preampLevels = 0;
   uint8_t attLevels = 0;
   uint8_t attDb[3] = {};
+  // An Icom's data modes (1A 06): 1 on or off, 3 DATA1..DATA3; 0 none.
+  uint8_t dataModes = 0;
+  // A Yaesu's roofing filters in Hz, by the RF0 number to set them, 1..5; 0 where it has none.
+  uint16_t roofingHz[5] = {};
+  // A Yaesu's antenna jacks to choose from (AN0); 0 where it has no choice.
+  uint8_t antennas = 0;
   // The RF gain command and its raw range (caps.getRfGain).
   RfGainEncoding rfGain = RfGainEncoding::None;
   // An ASCII radio's RF power, rfPowerMinWatts..the profile's rfPowerMaxWatts. CI-V uses 14 0A.
@@ -396,6 +410,10 @@ struct SettingEncodings {
   uint16_t cwDelayStepMs = 0;
   // The receive filter commands (caps.getIfShift ... getRxCut).
   RxFilterEncoding rxFilter = RxFilterEncoding::None;
+  // The Yaesu speech processor's PR0: 1 off and 2 on, rather than 0 off and 1 on.
+  bool procOneIsOff = false;
+  // The band change; none on the FT-8x7, whose band only its keys change.
+  RadioBandEncoding band = RadioBandEncoding::None;
   // A Kenwood's tone numbers in TN and CN (caps.getCtcss).
   KenwoodToneTable kenwoodTone = KenwoodToneTable::None;
 };

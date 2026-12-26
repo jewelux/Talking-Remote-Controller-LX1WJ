@@ -2,7 +2,7 @@ FTDX10 family CAT command status for V3_5_8
 Source basis: official Yaesu FTDX10 CAT Operation Reference Manual command list, cross-checked against current local software.
 
 CMD | Funktion | Status in V3_5_8 | Hinweis
-AB | VFO-A to VFO-B | nein | keine FTDX10-Implementierung gefunden
+AB | VFO-A to VFO-B | implementiert | VFO A=B (nach CAT-Handbuch, Hamlib und HamPod), beide VFOs werden zurueckgelesen; Bank 3 6 lang
 AC | Antenna tuner control | implementiert | AC read/on/off/tune_start im ftdx10-Profil vorhanden
 AG | AF gain | nein | keine FTDX10-Implementierung gefunden
 AI | Auto information | nein | keine FTDX10-Implementierung gefunden
@@ -15,10 +15,10 @@ BD | Band down | nein | keine FTDX10-Implementierung gefunden
 BI | Break-in | implementiert | BK? und BK OFF/ON/TOGGLE (nach CAT-Handbuch und Hamlib), mit Ruecklesen; Bank 7 2
 BM | VFO-B to memory channel | nein | keine FTDX10-Implementierung gefunden
 BP | Manual notch | implementiert | NOTCH? und NOTCH OFF/ON/TOGGLE (BP00000/BP00001, drei Ziffern wie Handbuch, Hamlib und flrig; vorher zwei), NOTCHFREQ? und NOTCHFREQ 10..3200 Hz (BP01, x 10 Hz), mit Ruecklesen; auch FT-891; Bank 2 3 doppelt, Frequenz auf A/B/C
-BS | Band select | nein | keine FTDX10-Implementierung gefunden
+BS | Band select | implementiert | BAND? und BAND <Meter>/UP/DOWN (nach CAT-Handbuch, Hamlib und HamPod), Pruefung ueber die Frequenz; Bank 3 3
 BU | Band up | nein | keine FTDX10-Implementierung gefunden
 BY | Busy | nein | keine FTDX10-Implementierung gefunden
-CF | RIT/XIT | nein | keine FTDX10-Implementierung gefunden
+CF | RIT/XIT | teilweise | RIT ein/aus nur beim FT-891 (CF000/CF010), FTDX10 und FTDX101 mit RT
 CH | Channel up/down | nein | keine FTDX10-Implementierung gefunden
 CN | CTCSS number | implementiert | CTCSS? und CTCSS <Hz> (CN00, 50-Ton-Tabelle des Handbuchs, nach Hamlib), mit Ruecklesen; Bank 6 3
 CO | Contour/APF | implementiert | CONTOUR, CONTOURFREQ 10..3200 Hz, APF, APFFREQ -250..250 Hz (CO00..CO03, nach Handbuch und Hamlib), mit Ruecklesen; Contour Bank 2 0, APF Bank 7 6
@@ -37,7 +37,7 @@ FB | Frequency VFO-B | implementiert | lesen/schreiben vorhanden
 FN | Fine tuning | nein | keine FTDX10-Implementierung gefunden
 GT | AGC function | implementiert | AGC? und AGC OFF/FAST/MID/SLOW/AUTO (GT0, nach CAT-Handbuch und Hamlib), mit Ruecklesen; Bank 2 7
 ID | Identification | vorbereitet | generische ASCII-Infrastruktur vorhanden, ftdx10-Profil fuellt ID nicht
-IF | Information | vorbereitet | generische ASCII-Infrastruktur vorhanden, ftdx10-Profil fuellt IF nicht
+IF | Information | implementiert | RX-Clarifier (RIT) und Ablage werden daraus gelesen
 IS | IF-shift | implementiert | IFSHIFT? und IFSHIFT -1200..1200 Hz in 20-Hz-Schritten (IS00+nnnn, nach Handbuch, Hamlib und flrig), mit Ruecklesen; nur Konsole
 KM | Keyer memory | nein | keine FTDX10-Implementierung gefunden
 KP | Key pitch | implementiert | CWPITCH? und CWPITCH 300..1050 Hz (KP 00..75, nach CAT-Handbuch und Hamlib), mit Ruecklesen; Bank 7 5
@@ -67,31 +67,31 @@ PA | Pre-amp (IPO) | implementiert | PREAMP? und PREAMP OFF/1/2 (PA0, nach CAT-H
 PB | Play back | nein | keine FTDX10-Implementierung gefunden
 PC | Power control | implementiert | RFPOWER? und RFPOWER 5..100 W (PC in Watt, nach CAT-Handbuch, Hamlib und flrig), mit Ruecklesen; Bank 1 6, Bank 4 8 und Bank 7 8; nicht beim FTDX101MP
 PL | Speech processor level | teilweise | PL read ueber Konsole PROCLEVEL? vorhanden, nicht am Radio getestet
-PR | Speech processor | teilweise | PR0 read ueber Konsole PROC? vorhanden, nicht am Radio getestet; Handbuch: 1 = aus, 2 = ein, gelesen wird 0 = aus, 1 = ein wie Hamlib es beim FTDX101/FT-991 fand
+PR | Speech processor | implementiert | PROC? und PROC OFF/ON/TOGGLE: PR01 = aus, PR02 = ein (Handbuch und HamPod; Hamlib 0/1), FT-891 0/1; mit Ruecklesen, nicht am Radio getestet; Bank 4 1
 PS | Power switch | teilweise | PS read/on/off in ASCII-Konsole vorhanden, spezieller FTDX10/101 Power-on-Workaround implementiert; Bank 8 4
 QI | QMB store | nein | keine FTDX10-Implementierung gefunden
 QR | QMB recall | nein | keine FTDX10-Implementierung gefunden
 QS | Quick split | nein | keine FTDX10-Implementierung gefunden
 RA | RF attenuator | implementiert | ATT? und ATT OFF/6/12/18 (RA0, nach CAT-Handbuch und Hamlib), mit Ruecklesen; Bank 2 9
-RC | RIT clear | nein | keine FTDX10-Implementierung gefunden
-RD | RIT down | nein | keine FTDX10-Implementierung gefunden
-RF | Roofing filter | nein | keine FTDX10-Implementierung gefunden
+RC | RIT clear | implementiert | loescht die Ablage vor RU/RD; Bank 5
+RD | RIT down | implementiert | RIT-Ablage nach unten, mit Ruecklesen ueber IF; Bank 5
+RF | Roofing filter | implementiert | ROOFING? und ROOFING <Hz> (nach CAT-Handbuch und Hamlib), mit Ruecklesen; nur Konsole
 RG | RF gain | implementiert | RFGAIN? und RFGAIN 0..100 % / STEP (RG0 000..255, FT-891 000..030, nach CAT-Handbuch, Hamlib und flrig), mit Ruecklesen; FTDX101 Hauptband
 RI | Radio information | nein | keine FTDX10-Implementierung gefunden
 RL | Noise reduction level | implementiert | NRLEVEL? und NRLEVEL 1..15 (RL0, nach CAT-Handbuch und Hamlib), mit Ruecklesen; Bank 2 1 doppelt
 RM | Read meter | teilweise | RM4 ALC (ALC?, Bank 1 5, Prozent von 0..255), RM5 power und RM6 swr (Antwort RMnPPP000 wie im Handbuch dekodiert), kein generischer RM-Zugriff
 RS | Radio status | nein | keine FTDX10-Implementierung gefunden
-RT | RIT | nein | keine FTDX10-Implementierung gefunden
-RU | RIT up | nein | keine FTDX10-Implementierung gefunden
+RT | RIT | implementiert | RIT ON/OFF/TOGGLE, mit Ruecklesen ueber IF; Bank 5 0 lang
+RU | RIT up | implementiert | RIT-Ablage nach oben, mit Ruecklesen ueber IF; Bank 5
 SC | Scan | nein | keine FTDX10-Implementierung gefunden
-SD | Semi break-in delay time | implementiert | CWDELAY? und CWDELAY 30..3000 ms (SD-Stufe wie VD, nach FTDX10-Handbuch und Hamlib), mit Ruecklesen; Bank 7 9; nicht beim FTDX101 (Handbuch ms, Hamlib Stufen)
+SD | Semi break-in delay time | implementiert | CWDELAY? und CWDELAY 30..3000 ms (SD-Stufe wie VD, nach FTDX10-Handbuch und Hamlib), mit Ruecklesen; Bank 7 9; FTDX101 in ms (Handbuch und HamPod)
 SF | Sub dial | nein | keine FTDX10-Implementierung gefunden
 SH | Width | implementiert | WIDTH? und WIDTH <Hz>/NORMAL/STEP (SH00nn, Tabelle 3 des Handbuchs, wie flrig; Hamlib hat bei 12..14 die FTDX101-Werte), SSB, CW, RTTY, DATA, nicht AM/FM, mit Ruecklesen; Bank 2 5
 SM | S meter | teilweise | konkret SM0 Abfrage vorhanden, kein allgemeiner SM-Ausbau darueber hinaus
 SQ | Squelch level | nein | keine FTDX10-Implementierung gefunden
 SS | Spectrum scope | nein | keine FTDX10-Implementierung gefunden
 ST | Split | teilweise | ST read/on/off vorhanden, kein +5 kHz quick-split Parameter
-SV | Swap VFO | vorbereitet | SV-Kommando und asciiSwapVfo vorhanden, aber kein klarer FTDX10-Userpfad in der UI
+SV | Swap VFO | implementiert | VFO SWAP, beide VFOs werden zurueckgelesen; Bank 3 6 doppelt
 TS | TXW | nein | keine FTDX10-Implementierung gefunden
 TX | TX set | teilweise | nur lesen: TX; fuer die RX/TX-Abfrage (0 RX, 1 CAT TX, 2 Radio TX laut Handbuch); kein Setzen
 UL | Unlock | nein | keine FTDX10-Implementierung gefunden

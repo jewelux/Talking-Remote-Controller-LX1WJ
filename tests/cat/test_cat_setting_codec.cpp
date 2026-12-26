@@ -788,3 +788,38 @@ TEST(kenwood_ctcss_tones) {
   CHECK_EQ(kenwoodCtcssToneStep(ts480, 2503, 1), 2541);
   CHECK_EQ(kenwoodCtcssToneStep(KenwoodToneTable::None, 885, 1), 885);
 }
+
+TEST(yaesu_clarifier) {
+  YaesuClarifier clar;
+  CHECK(yaesuClarifierDecode("IF001014074000+012010200000;", clar) && clar.hz == 120 && clar.rxOn);
+  CHECK(yaesuClarifierDecode("IF001014074000-999001200000;", clar) && clar.hz == -9990 && !clar.rxOn);
+  CHECK(yaesuClarifierDecode("IF001014074000+000000200000", clar) && clar.hz == 0 && !clar.rxOn);
+  clar.hz = 5;
+  CHECK(!yaesuClarifierDecode("IF001014074000 012010200000;", clar));
+  CHECK(!yaesuClarifierDecode("IF001014074000+01A010200000;", clar));
+  CHECK(!yaesuClarifierDecode("IF001014074000+012050200000;", clar));
+  CHECK(!yaesuClarifierDecode("IF00101407400+012010200000;", clar));
+  CHECK(!yaesuClarifierDecode("FA014074000;", clar));
+  CHECK_EQ(clar.hz, 5);
+}
+
+TEST(elecraft_rit_offset) {
+  int16_t hz = 0;
+  CHECK(elecraftRitOffsetDecode("+0120;", hz) && hz == 120);
+  CHECK(elecraftRitOffsetDecode(" 0120;", hz) && hz == 120);
+  CHECK(elecraftRitOffsetDecode("-9990", hz) && hz == -9990);
+  CHECK(!elecraftRitOffsetDecode("0120;", hz));
+  CHECK(!elecraftRitOffsetDecode("+012;", hz));
+  CHECK(!elecraftRitOffsetDecode("+01200;", hz));
+}
+
+TEST(yaesu_processor_digit) {
+  bool on = false;
+  CHECK(yaesuProcDecode(true, '2', on) && on);
+  CHECK(yaesuProcDecode(true, '1', on) && !on);
+  CHECK(!yaesuProcDecode(true, '0', on));
+  CHECK(yaesuProcDecode(false, '1', on) && on);
+  CHECK(yaesuProcDecode(false, '0', on) && !on);
+  CHECK(yaesuProcDecode(false, '2', on) && on);
+  CHECK(!yaesuProcDecode(false, ';', on));
+}

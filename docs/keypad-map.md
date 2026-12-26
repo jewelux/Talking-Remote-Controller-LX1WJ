@@ -38,7 +38,7 @@ back to its starting focus.
 |---|---|---|
 | 1 | `6` RF power, `9` mode | none |
 | 2 | `0` contour frequency, `1` NR level, `2` NB level, `3` notch frequency (Icom: notch width), `4` low cut or PBT inner, `5` filter width, CW filter width or filter, `6` high cut or PBT outer, `7` AGC, or the RF gain after a double press or a short press then hold (FT-8x7: AGC only), `8` preamp, `9` attenuator | none |
-| 3 | none yet | none |
+| 3 | `3` band (Icom, FTDX10, FTDX101, FT-891, Kenwood, KX2) | none |
 | 4 | `1` processor level, `2` VOX gain, `3` monitor level (Icom, Kenwood, FTDX10, FTDX101, FT-891), `5` TX equalizer, `7` mic gain, `8` RF power, `9` VOX delay | none |
 | 5 | `1`-`5` RIT offset | RIT offset |
 | 6 | `3` CTCSS tone, `4` DCS code (FT-8x7) | none |
@@ -54,7 +54,7 @@ With no focus, `A`, `B` and `C` say "not available".
 | `A` long | its entry or pick; speech speed steps to the next |
 | `A` double | back to the centre: PBT 0, the filter width NORMAL, the APF offset 0, RIT offset 0, normal speech speed, profile reset. Only where there is one; elsewhere `A` answers at once |
 | `B` / `C` short | one step up / down |
-| `B` / `C` long | a big step: RF power 5 steps, NR and NB level 25 % on Icom and 5 steps elsewhere, RF gain 25 %, PBT 50, low and high cut and the filter width 5 steps, the notch and contour frequency 250 Hz, the APF offset 50 Hz, the Bank 4 levels and the sidetone 25, VOX delay, CW speed, pitch, weight, delay and QSK time 5 steps, RIT offset 100 Hz, CTCSS tone and DCS code 5, volume 2, FT-8x7 menu item 10 and row 5; a list (filter, notch, AGC, preamp, attenuator, CW filter width, TX equalizer, Icom break-in, speech speed) one step; the mode, the profile and the baud rate not available |
+| `B` / `C` long | a big step: RF power 5 steps, NR and NB level 25 % on Icom and 5 steps elsewhere, RF gain 25 %, PBT 50, low and high cut and the filter width 5 steps, the notch and contour frequency 250 Hz, the APF offset 50 Hz, the Bank 4 levels and the sidetone 25, VOX delay, CW speed, pitch, weight, delay and QSK time 5 steps, RIT offset 100 Hz, CTCSS tone and DCS code 5, the band one, volume 2, FT-8x7 menu item 10 and row 5; a list (filter, notch, AGC, preamp, attenuator, CW filter width, TX equalizer, Icom break-in, speech speed) one step; the mode, the profile and the baud rate not available |
 
 The first `B` or `C` after another key names the focus; the next ones give only the value. A step
 past the end of the range says "maximum" or "minimum" and changes nothing.
@@ -204,32 +204,39 @@ On the FT-817 and FT-857/897, `1` is the VFO in use and `2` the other one.
 |---|---|---|---|---|---|
 | `0` short | split | split | split | split | split |
 | `0` long | split on/off | split on/off | split on/off | split on/off | split on/off |
-| `0` double | TX frequency | TX frequency | TX frequency; KX2, KX3: not available | the frequency when split is off, otherwise not available | the frequency when split is off, otherwise not available |
+| `0` double | TX frequency | TX frequency | TX frequency | the frequency when split is off, otherwise not available | the frequency when split is off, otherwise not available |
 | `1` short | VFO A frequency | VFO A frequency | VFO A frequency | current VFO frequency | current VFO frequency |
-| `1` long | select VFO A | select VFO A | select VFO A | switch VFO A/B | switch VFO A/B |
-| `1` double | VFO A frequency entry | VFO A frequency entry | VFO A frequency entry; KX2, KX3: not available | current VFO frequency entry | current VFO frequency entry |
+| `1` long | select VFO A | select VFO A | select VFO A; KX2: not available | switch VFO A/B | switch VFO A/B |
+| `1` double | VFO A frequency entry | VFO A frequency entry | VFO A frequency entry | current VFO frequency entry | current VFO frequency entry |
 | `2` short | VFO B frequency | VFO B frequency | VFO B frequency | other VFO frequency | other VFO frequency |
-| `2` long | select VFO B | select VFO B | select VFO B | copy to the other VFO (A=B) | not available |
-| `2` double | VFO B frequency entry | VFO B frequency entry | VFO B frequency entry; KX2, KX3: not available | other VFO frequency entry | other VFO frequency entry |
-| `3` short | free | free | free | VFO A mode | free |
-| `3` long | free | free | free | VFO A mode select | free |
+| `2` long | select VFO B | select VFO B | select VFO B; KX2: not available | copy to the other VFO (A=B) | not available |
+| `2` double | VFO B frequency entry | VFO B frequency entry | VFO B frequency entry | other VFO frequency entry | other VFO frequency entry |
+| `3` short | band | band | band | VFO A mode | free |
+| `3` long | band entry | band entry | band entry | VFO A mode select | free |
 | `4` short | VFO A mode | VFO A mode | VFO A mode; Kenwood and Elecraft: not available | sync: VFO A is in use | free |
 | `4` long | VFO A mode select | VFO A mode select | VFO A mode select; Kenwood and Elecraft: not available | sync: VFO B is in use | free |
 | `5` short | VFO B mode | VFO B mode | VFO B mode; Kenwood and Elecraft: not available | RIT | RIT |
 | `5` long | VFO B mode select | VFO B mode select | VFO B mode select; Kenwood and Elecraft: not available | RIT on/off | RIT on/off |
-| `6` short | RX or TX | RX or TX | RX or TX; KX2, KX3: not available | select VFO A | PTT off (receive) |
-| `6` long | free | free | free | select VFO B | PTT on (transmit) |
+| `6` short | RX or TX | RX or TX | RX or TX | select VFO A | PTT off (receive) |
+| `6` long | A=B | A=B | A=B; KX2: free | select VFO B | PTT on (transmit) |
+| `6` double | swap VFO A and B; IC-7110: free | swap VFO A and B | swap VFO A and B; Kenwood and KX2: free | free | free |
 | `7` short | band stack 1 | not available | not available | not available | not available |
 | `7` long | recall band stack 1 | not available | not available | not available | not available |
 | `8` short | band stack 2 | not available | not available | not available | not available |
 | `8` long | recall band stack 2 | not available | not available | not available | not available |
 | `9` short | band stack 3 | not available | not available | not available | not available |
 | `9` long | recall band stack 3 | not available | not available | not available | not available |
-| `A` `B` `C` | focus (none yet) | focus (none yet) | focus (none yet) | focus (none yet) | focus (none yet) |
+| `A` `B` `C` | focus: the band | focus: the band | focus: the band | none | none |
 
-The IC-7100 profile has no VFO, TX frequency or band stack commands: of this bank only split (`0`
-short and long) and RX or TX (`6`) work. The other keys say "not available", and so does the TX
-frequency on Bank 1 `2`. On the IC-7110 only the band stack keys say "not available".
+The band is in metres, 70 for 70 cm; outside the bands the key says the frequency. The entry takes the
+same numbers, then `D`; `B` and `C` go to the band above and below. The radio goes to the frequency and
+mode it last had there: on an Icom the band stack 1 of that band. 60 m is said, but only the FTDX10,
+FTDX101 and KX2 can be sent there. A=B copies the VFO in use to the other one, on the Yaesus always A to B;
+on the IC-7760 and FTDX101 A and B are the main and sub bands.
+
+The IC-7100 profile has no VFO, TX frequency, band or band stack commands: of this bank only split
+(`0` short and long) and RX or TX (`6` short) work. The other keys say "not
+available", and so does the TX frequency on Bank 1 `2`.
 
 ## Bank 4 - Phone Transmit
 
@@ -245,10 +252,10 @@ equalizer, high side. Bottom row: mic gain, RF power, VOX delay.
 | `1` long | processor on/off | processor on/off | processor on/off (FT-891, TS-480, TS-2000) | free | processor on/off (experimental) |
 | `1` double | processor level | processor level | processor level (FT-891, TS-480, TS-2000) | free | processor level |
 | `1` short, then hold | processor level entry | processor level entry | processor level entry (FT-891, TS-480, TS-2000) | free | processor level entry (experimental) |
-| `2` short | VOX (IC-706: not available) | VOX | VOX (FTDX101, FT-891, TS-480, TS-2000); others: not available | VOX | VOX |
-| `2` long | VOX on/off | VOX on/off | VOX on/off | VOX on/off (experimental) | VOX on/off (experimental) |
-| `2` double | VOX gain | VOX gain | VOX gain | VOX gain | VOX gain |
-| `2` short, then hold | VOX gain entry | VOX gain entry | VOX gain entry | VOX gain entry (experimental) | VOX gain entry (experimental) |
+| `2` short | VOX (IC-706: not available) | VOX | VOX (FTDX101, FT-891, TS-480, TS-2000, KX2); others: not available | VOX | VOX |
+| `2` long | VOX on/off | VOX on/off | VOX on/off; KX2: not available | VOX on/off (experimental) | VOX on/off (experimental) |
+| `2` double | VOX gain | VOX gain | VOX gain; KX2: free | VOX gain | VOX gain |
+| `2` short, then hold | VOX gain entry | VOX gain entry | VOX gain entry; KX2: free | VOX gain entry (experimental) | VOX gain entry (experimental) |
 | `3` short | monitor (IC-706: not available) | monitor | monitor (FTDX101, FT-891, TS-480, TS-2000); others: not available | not available | not available |
 | `3` long | monitor on/off | monitor on/off | monitor on/off | free | free |
 | `3` double | monitor level | monitor level | monitor level | free | free |
@@ -259,7 +266,7 @@ equalizer, high side. Bottom row: mic gain, RF power, VOX delay.
 | `5` long | free | free | free | free | TX equalizer select (experimental) |
 | `6` short | not available | not available | not available | not available | TX high cut (the equalizer's LPF) |
 | `6` long | free | free | free | free | TX high cut on/off (experimental) |
-| `7` short | mic gain (IC-706: not available) | mic gain | mic gain (FTDX101, FT-891, TS-480, TS-2000); others: not available | mic gain of the mode | mic gain of the mode |
+| `7` short | mic gain (IC-706: not available) | mic gain | mic gain (FTDX101, FT-891, TS-480, TS-2000, KX2); others: not available | mic gain of the mode | mic gain of the mode |
 | `7` long | mic gain entry | mic gain entry | mic gain entry | mic gain entry (experimental) | mic gain entry (experimental) |
 | `8` short | RF power setting (IC-706: free) | RF power setting | RF power setting (FTDX101MP: free) | RF power setting | RF power setting |
 | `8` long | RF power entry | RF power entry | RF power entry | RF power level select (experimental) | RF power entry (experimental) |
@@ -268,7 +275,7 @@ equalizer, high side. Bottom row: mic gain, RF power, VOX delay.
 | `A` `B` `C` | focus | focus | focus | focus | focus |
 
 The levels are 0-100 (TS-480 and TS-2000 VOX gain and monitor level 0-9, where monitor 0 is off;
-FT-8x7 VOX gain 1-100); `B`/`C` step them by 5, those of 0-9 by 1. The
+FT-8x7 VOX gain 1-100, KX2 mic gain 0-60); `B`/`C` step them by 5, those of 0-9 by 1. The
 VOX delay steps by the radio's own step: 100 ms on Icom and the FT-8x7, the radio's table on the
 FTDX10, 150 ms on the TS-480. The FT-8x7 mic gain is that of the mode in use when the key is
 pressed, and an entry sets that mode's gain even if the mode changes before `D`.
@@ -280,11 +287,12 @@ Transceive is on Bank 8 `3`.
 
 ## Bank 5 - RIT
 
-RIT offsets work on Icom (not on the IC-7100), the TS-480 and the TS-2000; every other radio says
-"not available" on these keys. The FT-8x7 switches RIT on Bank 3 `5`. The TS-480 and TS-2000 move the
-offset in 10 Hz steps, so the 1 Hz keys may not move it.
+RIT offsets work on Icom (not on the IC-7100), the TS-480 and TS-2000, the FTDX10, FTDX101 and
+FT-891 (their clarifier) and the KX2; every other radio says "not available" on these keys. The FT-8x7
+switches RIT on Bank 3 `5`. The Kenwoods and the FTDX10 move the offset in 10 Hz steps, so the 1 Hz keys
+may not move it.
 
-| Key | Icom, TS-480, TS-2000 |
+| Key | Icom, Kenwood, FTDX, FT-891, KX2 |
 |---|---|
 | `0` short | RIT on/off and offset |
 | `0` long | RIT on/off |

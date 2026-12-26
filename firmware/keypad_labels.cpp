@@ -21,6 +21,7 @@ constexpr SpokenLabel kSpokenLabels[] = {
   {"APF", "a p f"},
   {"APFFREQ", "a p f"},
   {"ATT", "attenuator"},
+  {"BAND", "band"},
   {"BAUD", "baud"},
   {"BK", "breakin"},
   {"BPF", "cw filterwidth"},

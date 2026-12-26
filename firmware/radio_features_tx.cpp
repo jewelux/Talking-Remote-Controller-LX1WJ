@@ -505,6 +505,8 @@ static bool micGainSupported(const RadioCapabilities& caps) {
 
 bool micGainSupported() { return micGainSupported(currentProfile().caps); }
 
+uint8_t micGainMax() { return currentProfile().settings.micGainMax; }
+
 FeatureStatus micGainQuery(uint8_t& level) {
   if (!micGainSupported()) return FeatureStatus::Unsupported;
   const RadioProfile& sp = currentProfile();
@@ -530,6 +532,16 @@ static bool voxSupported(const RadioCapabilities& caps) {
 
 bool voxSupported() { return voxSupported(currentProfile().caps); }
 
+bool voxGainSupported() { return voxSupported() && currentProfile().settings.voxGainMax > 0; }
+
+bool voxDelaySupported() {
+  if (!voxSupported()) return false;
+  const RadioProfile& sp = currentProfile();
+  uint16_t civAddr = 0;
+  if (currentProtocolType() == PROTO_CIV) return civVoxDelayAddr(sp.model, civAddr);
+  return !isAsciiRadio() || sp.settings.voxDelay != VoxDelayEncoding::None;
+}
+
 FeatureStatus voxQuery(bool& on) {
   if (!voxSupported()) return FeatureStatus::Unsupported;
   const RadioProfile& sp = currentProfile();
@@ -541,7 +553,7 @@ FeatureStatus voxQuery(bool& on) {
 }
 
 FeatureStatus voxGainQuery(uint8_t& level) {
-  if (!voxSupported()) return FeatureStatus::Unsupported;
+  if (!voxGainSupported()) return FeatureStatus::Unsupported;
   const RadioProfile& sp = currentProfile();
   bool ok = false;
   if (currentProtocolType() == PROTO_CIV) {
@@ -557,11 +569,8 @@ FeatureStatus voxGainQuery(uint8_t& level) {
 }
 
 FeatureStatus voxDelayQuery(uint16_t& ms) {
-  if (!voxSupported()) return FeatureStatus::Unsupported;
+  if (!voxDelaySupported()) return FeatureStatus::Unsupported;
   const RadioProfile& sp = currentProfile();
-  uint16_t civAddr = 0;
-  if (currentProtocolType() == PROTO_CIV && !civVoxDelayAddr(sp.model, civAddr)) return FeatureStatus::Unsupported;
-  if (isAsciiRadio() && sp.settings.voxDelay == VoxDelayEncoding::None) return FeatureStatus::Unsupported;
   bool ok = false;
   if (currentProtocolType() == PROTO_CIV) ok = civQueryVoxDelayMs(sp, ms, kCatReplyTimeoutMs);
   else if (isAsciiRadio()) ok = asciiQueryVoxDelayMs(sp, ms, kCatReplyTimeoutMs);
@@ -692,6 +701,7 @@ FeatureStatus ft8x7MicGainSet(Ft8x7MicGain gain, uint8_t level, uint8_t& levelOu
 FeatureStatus micGainSet(uint8_t level, uint8_t& levelOut) {
   const TxWrite target = micGainWriteTarget();
   if (target == TxWrite::None) return micGainWriteAccess();
+  if (level > micGainMax()) return FeatureStatus::Invalid;
   if (target != TxWrite::Ft8x7) return catLevelSet(target, level, civSetMicGain, asciiSetMicGain, levelOut);
   // The FT-8x7 keeps a mic gain per mode: the current mode's, as micGainQuery picks it.
   Ft8x7MicGain gain = Ft8x7MicGain::Ssb;
@@ -704,7 +714,7 @@ FeatureStatus micGainStep(int delta, uint8_t& levelOut) {
   const TxWrite target = micGainWriteTarget();
   if (target == TxWrite::None) return micGainWriteAccess();
   if (target != TxWrite::Ft8x7) {
-    return catLevelStep(target, delta, micGainQuery, civSetMicGain, asciiSetMicGain, levelOut);
+    return catLevelStep(target, delta, micGainQuery, civSetMicGain, asciiSetMicGain, levelOut, micGainMax());
   }
   Ft8x7MicGain gain = Ft8x7MicGain::Ssb;
   const FeatureStatus status = ft8x7MicGainMenu(gain);

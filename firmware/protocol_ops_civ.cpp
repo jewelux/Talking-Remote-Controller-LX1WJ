@@ -5,6 +5,7 @@
 #include "engine_civ.h"
 #include "protocol_ascii.h"
 #include "protocol_civ.h"
+#include "radio_band_codec.h"
 #include "radio_protocol.h"
 #include "radio_state.h"
 #include "rx_filter_codec.h"
@@ -1070,7 +1071,7 @@ bool civSetTransceiveEnabled(const RadioProfile& sp, bool on) {
 
 bool civQueryBandStackEntry(const RadioProfile& sp, uint8_t bandCode, uint8_t registerCode, BandStackEntry& entryOut, uint32_t timeoutMs) {
   if (sp.protocol != PROTO_CIV || !sp.caps.getBandStack) return false;
-  if (bandCode < 0x01 || bandCode > 0x11) return false;
+  if (!bcdByteValid(bandCode) || bandCode < 0x01 || bandCode > 0x15) return false;
   if (registerCode < 0x01 || registerCode > 0x03) return false;
   civFlushInput();
   const uint8_t sub[] = {0x01, bandCode, registerCode};
@@ -1083,6 +1084,11 @@ bool civQueryBandStackEntry(const RadioProfile& sp, uint8_t bandCode, uint8_t re
   entryOut.registerCode = registerCode;
   entryOut.mode = d->payload[8];
   entryOut.filter = d->payload[9];
+  entryOut.dataMode = 0xFF;
+  if (sp.settings.dataModes && d->payloadLen > 10) {
+    const uint8_t dataMode = civBandStackDataMode(sp.settings.band, d->payload[10]);
+    if (dataMode <= sp.settings.dataModes) entryOut.dataMode = dataMode;
+  }
   return true;
 }
 
@@ -1200,6 +1206,72 @@ static bool civEnsureActiveVfoKnown(const RadioProfile& sp) {
   civSend(0x08, nullptr, 0);
   civSettleAfterWrite();
   return true;
+}
+
+// 1A 06 and two bytes: the data mode and the filter, which is 00 with it off (the CI-V guides, Hamlib
+// icom.c).
+bool civQueryDataMode(const RadioProfile& sp, uint8_t& modeOut, uint32_t timeoutMs) {
+  if (sp.protocol != PROTO_CIV || !sp.settings.dataModes) return false;
+  const uint8_t sub = 0x06;
+  civFlushInput();
+  civSend(0x1A, &sub, 1);
+  const std::optional<CivFrame> d = waitReply(0x1A, timeoutMs);
+  if (!d || d->payloadLen < 2 || d->payload[0] != sub || d->payload[1] > sp.settings.dataModes) return false;
+  modeOut = d->payload[1];
+  return true;
+}
+
+bool civSetDataMode(const RadioProfile& sp, uint8_t mode) {
+  if (sp.protocol != PROTO_CIV || mode > sp.settings.dataModes) return false;
+  uint8_t filter = 0;
+  if (mode) {
+    civFlushInput();
+    civSend(0x04, nullptr, 0);
+    const std::optional<CivFrame> d = waitReply(0x04, kCatReplyTimeoutMs);
+    if (!d || d->payloadLen < 2 || d->payload[1] < 1 || d->payload[1] > 3) return false;
+    filter = d->payload[1];
+  }
+  const uint8_t data[] = {0x06, mode, filter};
+  civFlushInput();
+  civSend(0x1A, data, sizeof(data));
+  return civSettleAndVerify(sp, civQueryDataMode, mode);
+}
+
+// The VFO in use and the other one, by 25 00 and 25 01; the main and sub bands on the IC-7760.
+static bool civQueryVfoPair(const RadioProfile& sp, uint64_t& selected, uint64_t& other) {
+  if (isIcom7760Profile(sp)) {
+    return civQueryMainSubFrequency(civMainSubSelector(true), selected, kCatReplyTimeoutMs) &&
+           civQueryMainSubFrequency(civMainSubSelector(false), other, kCatReplyTimeoutMs);
+  }
+  return civQuerySelectedOrUnselectedFrequencyRaw(0x00, selected, kCatReplyTimeoutMs) &&
+         civQuerySelectedOrUnselectedFrequencyRaw(0x01, other, kCatReplyTimeoutMs);
+}
+
+static void civSendVfoCommand(uint8_t sub) {
+  civFlushInput();
+  civSend(0x07, &sub, 1);
+  civSettleAfterWrite();
+}
+
+bool civCopyVfo(const RadioProfile& sp) {
+  if (sp.protocol != PROTO_CIV || !sp.caps.copyVfo) return false;
+  civSendVfoCommand(isIcom7760Profile(sp) ? 0xB1 : 0xA0);
+  uint64_t selected = 0;
+  uint64_t other = 0;
+  return civQueryVfoPair(sp, selected, other) && selected == other;
+}
+
+bool civSwapVfo(const RadioProfile& sp) {
+  if (sp.protocol != PROTO_CIV || !sp.caps.swapVfo) return false;
+  uint64_t selected = 0;
+  uint64_t other = 0;
+  if (!civQueryVfoPair(sp, selected, other)) return false;
+  civSendVfoCommand(0xB0);
+  // Whether the radio changed the VFOs' contents or the VFO in use, it is not told: ask again next time.
+  if (!isIcom7760Profile(sp)) live.activeVfoKnown = false;
+  uint64_t newSelected = 0;
+  uint64_t newOther = 0;
+  return civQueryVfoPair(sp, newSelected, newOther) && newSelected == other && newOther == selected;
 }
 
 bool civQueryVfoFrequency(const RadioProfile& sp, bool targetVfoA, uint64_t& hzOut, uint32_t timeoutMs) {

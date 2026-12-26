@@ -133,6 +133,8 @@ the Internet access line.
 - `VFOA MODE <n>`, `VFOB MODE <n>`
 - `BSTACK? 1`, `BSTACK? 2`, `BSTACK? 3`
 - `BSTACK 1`, `BSTACK 2`, `BSTACK 3`
+- `BAND?`, `BAND <metres>`, `BAND UP`, `BAND DOWN`: band stack 1 of that band
+- `VFO A=B`, `VFO SWAP`
 
 ### TX / Monitor / Antenna
 
@@ -210,6 +212,8 @@ The current keypad concept uses radio-specific banks with:
 | VFO / Split / Bandstack | `VFO B`, `VFOB?`, `VFOB <freq>` | Bank 3: `2` short / `2` long / `2` double click |
 | VFO / Split / Bandstack | `VFOA MODE?`, `VFOA MODE <n>` | Bank 3: `4` short / `4` long |
 | VFO / Split / Bandstack | `VFOB MODE?`, `VFOB MODE <n>` | Bank 3: `5` short / `5` long |
+| VFO / Split / Bandstack | `BAND?`, `BAND <metres>`, `BAND UP/DOWN` | Bank 3: `3` short / `3` long / `B` and `C` after it |
+| VFO / Split / Bandstack | `RXTX?`, `VFO A=B`, `VFO SWAP` | Bank 3: `6` short / `6` long / `6` double click |
 | VFO / Split / Bandstack | `BSTACK? 1`, `BSTACK 1` | Bank 3: `7` short / `7` long |
 | VFO / Split / Bandstack | `BSTACK? 2`, `BSTACK 2` | Bank 3: `8` short / `8` long |
 | VFO / Split / Bandstack | `BSTACK? 3`, `BSTACK 3` | Bank 3: `9` short / `9` long |

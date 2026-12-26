@@ -1,8 +1,10 @@
-// Bank 3 keypad actions: split, VFO A/B, VFO mode, RX/TX and band stack.
+// Bank 3 keypad actions: split, VFO A/B, VFO mode, RX/TX and band stack. The band is a setting
+// (keypad_setting_ops.cpp).
 #include "ui_keypad_bank.h"
 #include "protocol_ops_yaesu.h"
 #include "radio_frequency.h"
 #include "radio_mode.h"
+#include "radio_runtime.h"
 #include "radio_state.h"
 #include "radio_utils.h"
 
@@ -184,6 +186,26 @@ void copyBank3Ft817VfoToOther() {
   if (!ft8x7CopyActiveVfoToOther()) { answer.radioFailed(); return; }
   printKeypadStatus("A=B");
   answer.done();
+}
+
+void copyBank3Vfo() {
+  printKeypadAction("A=B");
+  KeypadAnswer answer("A=B");
+  muteTuningSpeechAfterOwnChange();
+  if (!copyVfo()) { answer.radioFailed(); return; }
+  (void)refreshTuningAfterOwnChange();
+  printKeypadStatus("A=B");
+  answer.done();
+}
+
+void swapBank3Vfo() {
+  printKeypadAction("A/B");
+  KeypadAnswer answer("A/B");
+  muteTuningSpeechAfterOwnChange();
+  if (!swapVfo() || !refreshTuningAfterOwnChange()) { answer.radioFailed(); return; }
+  const uint64_t hz = live.freqHz;
+  printKeypadStatus("A/B: {} MHz", RadioFrequency::fromHz(hz));
+  speakQueriedFrequencyHz(hz);
 }
 
 void reportBank3Ft857VfoBUnsupported() {

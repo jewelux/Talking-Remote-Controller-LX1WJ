@@ -317,6 +317,46 @@ FeatureStatus panelLockToggle(bool& on) {
   return status;
 }
 
+// ---- Data mode, roofing filter, antenna ----
+
+FeatureStatus dataModeQuery(uint8_t& mode) {
+  if (!currentProfile().settings.dataModes) return FeatureStatus::Unsupported;
+  return queryDataMode(mode, kCatReplyTimeoutMs) ? FeatureStatus::Ok : failure(FeatureStatus::NoReply);
+}
+
+FeatureStatus dataModeSet(uint8_t mode) {
+  const uint8_t modes = currentProfile().settings.dataModes;
+  if (!modes) return FeatureStatus::Unsupported;
+  if (mode > modes) return FeatureStatus::Invalid;
+  return setDataMode(mode) ? FeatureStatus::Ok : failure(FeatureStatus::Failed);
+}
+
+FeatureStatus roofingQuery(uint16_t& hz) {
+  if (!currentProfile().settings.roofingHz[0]) return FeatureStatus::Unsupported;
+  return queryRoofing(hz, kCatReplyTimeoutMs) ? FeatureStatus::Ok : failure(FeatureStatus::NoReply);
+}
+
+FeatureStatus roofingSet(uint16_t hz) {
+  const uint16_t(&filters)[5] = currentProfile().settings.roofingHz;
+  if (!filters[0]) return FeatureStatus::Unsupported;
+  bool known = false;
+  for (const uint16_t filter : filters) known |= hz && filter == hz;
+  if (!known) return FeatureStatus::Invalid;
+  return setRoofing(hz) ? FeatureStatus::Ok : failure(FeatureStatus::Failed);
+}
+
+FeatureStatus antennaQuery(uint8_t& number) {
+  if (!currentProfile().settings.antennas) return FeatureStatus::Unsupported;
+  return queryAntenna(number, kCatReplyTimeoutMs) ? FeatureStatus::Ok : failure(FeatureStatus::NoReply);
+}
+
+FeatureStatus antennaSet(uint8_t number) {
+  const uint8_t antennas = currentProfile().settings.antennas;
+  if (!antennas) return FeatureStatus::Unsupported;
+  if (number < 1 || number > antennas) return FeatureStatus::Invalid;
+  return setAntenna(number) ? FeatureStatus::Ok : failure(FeatureStatus::Failed);
+}
+
 // ---- RF/SQL knob ----
 
 static bool hasRfSqlKnob() {

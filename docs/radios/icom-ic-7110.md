@@ -42,7 +42,8 @@ repeater shift (`0F 10..12`). The differences:
 | `PANELLOCK` | `16 50` with the Lock Function `1A 05 0064` on PANEL |
 | `KNOB` | the RF/SQL Control, `1A 05 0036`: `AUTO`, `SQL`, `RFSQL` |
 | `HPF`, `LPF` | the receive audio cuts of the mode, as the IC-705: `1A 05 0001` SSB, `0004` AM, `0007` FM, `0015` CW, `0016` RTTY |
-| `BSTACK` | not available yet: `1A 01` exists, but with the IC-7110's own band codes (50 MHz is 10, then WFM, Air, 144, 430, general) |
+| `BSTACK`, `BAND` | `1A 01` with the IC-705's band codes: 50 MHz is `10`, `11` WFM, `12` air, `13` 144, `14` 430, `15` general |
+| `VFO A=B`, `VFO SWAP` | `07 A0`; no swap, as `07 B0` exchanges main and sub |
 | Power | HamTRC says watts assuming 100 W at 100 % |
 
 S-meter (0 = S0, 120 = S9, 241 = S9+60 dB), PO (213 = 100 %), SWR (48 = 1.5,
@@ -65,4 +66,5 @@ With `PROFILE 27`, then `PROFILE?`:
 6. `TRANSCEIVE?`, `VOXDELAY?` (menu items 0136 and 0425)
 7. `LOCK`, `MONITOR`, `PROC`, `MICGAIN`, `VOX`, `TUNER?`, `PANELLOCK` (menu item 0064), `KNOB`
    (menu item 0036, `AUTO`, `SQL`, `RFSQL`), `HPF` and `LPF` in USB and CW
-8. with Dualwatch on: does `FREQ?` stay on the main band?
+8. `BAND 40`, `BAND 2`, `BAND 70`, `BSTACK? 1`, `VFO A=B`
+9. with Dualwatch on: does `FREQ?` stay on the main band?

@@ -1,5 +1,6 @@
 // Tests for the receive filter encodings (firmware/rx_filter_codec.*).
 #include <initializer_list>
+#include <string>
 
 #include "rx_filter_codec.h"
 #include "test_runner.h"
@@ -538,4 +539,29 @@ TEST(icom_cut_bytes) {
   // Only the cuts have bytes here.
   CHECK(!civCutDecode(RxFilterLevel::Width, 0x05, code));
   CHECK(!civCutEncode(RxFilterLevel::LowCutSlope, 0, raw));
+}
+
+TEST(yaesu_roofing_answer) {
+  uint8_t number = 0;
+  CHECK(yaesuRoofingDecode('6', number) && number == 1);
+  CHECK(yaesuRoofingDecode('9', number) && number == 4);
+  CHECK(yaesuRoofingDecode('A', number) && number == 5);
+  CHECK(!yaesuRoofingDecode('1', number));
+  CHECK(!yaesuRoofingDecode(';', number));
+}
+
+TEST(elecraft_width) {
+  uint16_t hz = 0;
+  CHECK(elecraftWidthDecode("0280;", hz) && hz == 2800);
+  CHECK(!elecraftWidthDecode("28;", hz));
+  CHECK(!elecraftWidthDecode("1000;", hz));
+  char cmd[8];
+  CHECK(elecraftWidthEncode(2800, cmd, sizeof(cmd)) && std::string(cmd) == "BW0280;");
+  CHECK(!elecraftWidthEncode(2800, cmd, 7));
+  const RxFilterScale cw = scaleOf(RxFilterEncoding::ElecraftBw, RxFilterLevel::Width, FilterModeGroup::Cw);
+  CHECK_EQ(cw.valueOf(0), 50);
+  CHECK_EQ(cw.valueOf(cw.last), 4000);
+  RxFilterScale scale;
+  CHECK(!rxFilterScaleFor(RxFilterEncoding::ElecraftBw, RxFilterLevel::Width, FilterModeGroup::Fm, scale));
+  CHECK(!rxFilterScaleFor(RxFilterEncoding::ElecraftBw, RxFilterLevel::LowCut, FilterModeGroup::Cw, scale));
 }

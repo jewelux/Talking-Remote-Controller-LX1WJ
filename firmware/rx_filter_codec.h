@@ -7,7 +7,7 @@
 // Sources: the FTDX10 (2204-D), FTDX101MP (1912-D), FTDX101D (1904-A) and FT-891 (1710-B, 1609-A0)
 // CAT manuals, Hamlib newcat.c, ftdx10.c, ftdx101.c, ft891.c, icom.c and ts480.c, flrig FTdx10,
 // FTdx101D and FT891, the IC-7300, IC-705, IC-7110 and IC-7760 CI-V guides, the IC-7100 manual, the
-// TS-480 PC command reference.
+// TS-480 PC command reference, the Elecraft K3S/K3/KX3/KX2 programmer's reference with Hamlib k3.c.
 
 #include <stddef.h>
 #include <stdint.h>
@@ -146,6 +146,15 @@ bool kenwoodWidthEncode(uint16_t hz, char* out, size_t size);
 // 300..3000. Read "BP;", reply prefix "BP". The encoder takes only a multiple of 50 Hz.
 bool kenwoodNotchFreqDecode(const char* digits, int16_t& hzOut);
 bool kenwoodNotchFreqEncode(int16_t hz, char* out, size_t size);
+
+// The roofing filter an RF0 answer means, 1..5 as RF0 sets it: 6..9 and A.
+bool yaesuRoofingDecode(char code, uint8_t& numberOut);
+
+// --- Elecraft KX2 ---
+// BWnnnn, the width in 10 Hz units; the radio rounds it to its own steps (Hamlib: down to 50 Hz). Read
+// "BW;", reply prefix "BW".
+bool elecraftWidthDecode(const char* digits, uint16_t& hzOut);
+bool elecraftWidthEncode(uint16_t hz, char* out, size_t size);
 
 // --- Icom CI-V ---
 // 1A 03: the width of the current filter as one BCD byte, 00..40 (SSB, CW), 00..31 (RTTY), 00..49

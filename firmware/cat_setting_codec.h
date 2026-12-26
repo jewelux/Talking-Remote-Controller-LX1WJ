@@ -124,6 +124,22 @@ bool civBreakInEncode(BreakInMode mode, uint8_t& rawOut);
 // One digit, 0 off or 1 on, then the end or ';' (Yaesu BI and KR, after the two letters).
 bool asciiOnOffDigitDecode(const char* digits, bool& onOut);
 
+// The clarifier in a whole Yaesu IF reply, 28 characters: "IF", the memory channel (3), VFO A (9), the
+// offset (a sign and 4 digits), RX clarifier on, TX clarifier on, and 6 more (the FTDX10, FTDX101 and
+// FT-891 CAT manuals, Hamlib newcat).
+struct YaesuClarifier {
+  int16_t hz = 0;
+  bool rxOn = false;
+};
+bool yaesuClarifierDecode(const char* reply, YaesuClarifier& out);
+
+// The Elecraft RO after its two letters: a sign, + - or a space for +, and 4 digits.
+bool elecraftRitOffsetDecode(const char* text, int16_t& hzOut);
+
+// The Yaesu speech processor's PR0 digit: 0 off and 1 on, or with oneIsOff (the FTDX10 and FTDX101) 1
+// off and 2 on. Without it 2 reads as on too: it can only mean that.
+bool yaesuProcDecode(bool oneIsOff, char digit, bool& onOut);
+
 // Icom 14 09: 0..255 = 300..900 Hz, linear; the radio keeps 5 Hz steps, so the Hz is rounded
 // to 5. The raw value of hz, kept within 300..900.
 uint16_t civCwPitchRawToHz(uint16_t raw);

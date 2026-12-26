@@ -2,6 +2,7 @@
 #include "keypad_setting_ops.h"
 
 #include "cat_setting_codec.h"
+#include "radio_band_codec.h"
 #include "ft8x7_codec.h"
 #include "radio_catalog.h"
 #include "radio_features_internal.h"
@@ -107,6 +108,54 @@ FeatureStatus panelLockWrite(int32_t value, int32_t& readBack) {
 String panelLockTextOf(int32_t value) { return panelLockText(value != 0); }
 void speakPanelLockOf(int32_t value) { speakPanelLock(value != 0); }
 
+// ---- Band: 160..2 in metres, 70 for 70 cm, 0 outside the bands ----
+
+// The frequency last read, which a value of 0 is said as and stepped from.
+uint64_t s_bandHz = 0;
+
+BandState bandStateOf(int32_t value) {
+  BandState state;
+  state.band = (uint8_t)value;
+  state.hz = s_bandHz;
+  return state;
+}
+
+// B is up in frequency. A number that is no band has no step.
+int32_t stepBand(int32_t value, int8_t dir) {
+  if (value != 0 && !bandLowHz((uint8_t)value)) return value;
+  const uint8_t next = bandBeside(bandStateOf(value), dir);
+  return next ? next : value;
+}
+
+FeatureStatus bandLimits(ValueSpec& spec) {
+  if (!bandSetSupported()) return FeatureStatus::Unsupported;
+  spec.min = 0;
+  spec.max = 160;
+  spec.maxDigits = 3;
+  spec.stepFn = stepBand;
+  spec.bigSteps = 1;
+  return FeatureStatus::Ok;
+}
+
+FeatureStatus bandRead(int32_t& value) {
+  BandState state;
+  const FeatureStatus status = bandQuery(state);
+  s_bandHz = state.hz;
+  value = state.band;
+  return status;
+}
+
+FeatureStatus bandWrite(int32_t value, int32_t& readBack) {
+  BandState state;
+  const FeatureStatus status = bandSet((uint8_t)value, state);
+  s_bandHz = state.hz;
+  readBack = state.band;
+  return status;
+}
+
+String bandTextOf(int32_t value) { return bandText(bandStateOf(value)); }
+void speakBandOf(int32_t value) { speakBand(bandStateOf(value)); }
+
 // ---- CTCSS tone, in tenths of a Hz ----
 //
 // The FT-8x7 cannot read its tone: the one HamTRC last set, else the profile's default. Its
@@ -209,7 +258,7 @@ FeatureStatus dcsWrite(int32_t value, int32_t& readBack) {
 String dcsTextOf(int32_t value) { return dcsText((uint16_t)value); }
 void speakDcsOf(int32_t value) { speakDcs((uint16_t)value); }
 
-// ---- RIT offset in Hz: CI-V and the Kenwoods ----
+// ---- RIT offset in Hz: CI-V and the ASCII radios ----
 
 bool ritOffsetAvailable() { return protocolSupportsRit(); }
 
@@ -313,6 +362,7 @@ constexpr SettingOps kOps[] = {
      speakRfPowerOf, always},
     {Setting::PanelLock, panelLockAvailable, panelLockLimits, panelLockRead, panelLockWrite, panelLockTextOf,
      speakPanelLockOf},
+    {Setting::Band, bandSetSupported, bandLimits, bandRead, bandWrite, bandTextOf, speakBandOf},
     {Setting::Ctcss, ctcssAvailable, ctcssLimits, ctcssRead, ctcssWrite, ctcssTextOf, speakCtcssOf},
     {Setting::Dcs, dcsAvailable, dcsLimits, dcsRead, dcsWrite, dcsTextOf, speakDcsOf},
     {Setting::RitOffset, ritOffsetAvailable, ritOffsetLimits, ritOffsetRead, ritOffsetWrite,

@@ -66,6 +66,7 @@ Also as the TS-480: frequency (`FA`), mode (`MD`, 1 LSB … 9 FSK-R, no DIGI), R
 5–100 W, NB, preamp `PA` and attenuator `RA` on/off, CW speed `KS` 10–60 WPM, break-in delay
 `SD`, `PR`/`PL` processor, mic gain `MG`, VOX `VX`/`VG`/`VD`, and:
 
+- band change (`BU`, `BD`, one band at a time) and `VFO A=B` (`VV`)
 - VFO A and B (`FA`, `FB`), VFO select, split and TX frequency (`FR`, `FT`). Selecting a VFO keeps
   split on or off.
 - RIT on/off and its offset (`RT`, `RC`, `RU`, `RD`). `RC` clears the offset only with RIT or XIT on,

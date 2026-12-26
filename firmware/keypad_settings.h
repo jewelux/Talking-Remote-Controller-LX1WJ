@@ -46,6 +46,8 @@ enum class Setting : uint8_t {
   Antenna,
   Contour,
   ContourFreq,
+  // Bank 3
+  Band,
   // Bank 4
   Proc,
   ProcLevel,

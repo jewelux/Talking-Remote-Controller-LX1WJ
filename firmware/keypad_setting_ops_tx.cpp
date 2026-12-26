@@ -261,7 +261,7 @@ void speakTxCut(int32_t value) {
   if (g_speechEnabled) speakTokenState(S == Setting::TxLowCut ? "tx lowcut" : "tx highcut", value != 0);
 }
 
-// ---- Mic gain, 0..100 ----
+// ---- Mic gain, 0..100; on the KX2 0..60 ----
 
 // The FT-8x7 mic gain menu the entry was opened in: that mode's gain is set, even after a mode
 // change.
@@ -273,7 +273,7 @@ FeatureStatus micGainLimits(ValueSpec& spec) {
     const FeatureStatus status = ft8x7MicGainMenu(s_micGainMenu);
     if (status != FeatureStatus::Ok) return status;
   }
-  return levelSettingLimits(spec, 0, 100);
+  return levelSettingLimits(spec, 0, micGainMax());
 }
 
 FeatureStatus micGainRead(int32_t& value) {
@@ -340,7 +340,7 @@ constexpr SettingOps kTxOps[] = {
     {Setting::ProcLevel, procSupported, procLevelLimits, procLevelRead, procLevelWrite,
      procLevelTextOf, speakProcLevelOf, isFt8x7},
     {Setting::Vox, voxSupported, voxLimits, voxRead, voxWrite, voxText, speakVox},
-    {Setting::VoxGain, voxSupported, voxGainLimits, voxGainRead, voxGainWrite, voxGainTextOf,
+    {Setting::VoxGain, voxGainSupported, voxGainLimits, voxGainRead, voxGainWrite, voxGainTextOf,
      speakVoxGainOf, isFt8x7},
     {Setting::Monitor, monitorAvailable, monitorLimits, monitorRead, monitorWrite, monitorText,
      speakMonitor},
@@ -354,7 +354,7 @@ constexpr SettingOps kTxOps[] = {
      speakTxCut<Setting::TxHighCut>},
     {Setting::MicGain, micGainSupported, micGainLimits, micGainRead, micGainWrite, micGainTextOf,
      speakMicGainOf, isFt8x7},
-    {Setting::VoxDelay, voxSupported, voxDelayLimits, voxDelayRead, voxDelayWrite, voxDelayTextOf,
+    {Setting::VoxDelay, voxDelaySupported, voxDelayLimits, voxDelayRead, voxDelayWrite, voxDelayTextOf,
      speakVoxDelayOf, isFt8x7},
 };
 

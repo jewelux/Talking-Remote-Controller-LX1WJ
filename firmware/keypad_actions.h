@@ -119,6 +119,9 @@ void beginBank3Ft8x7OtherVfoFrequencySet();
 void queryBank3Ft8x7OtherVfo();
 void toggleBank3Ft8x7Vfo();             // "A/B"
 void copyBank3Ft817VfoToOther();         // "A=B"
+// The other radios, by one command: VFO A = B, and the two swapped, then the frequency now.
+void copyBank3Vfo();
+void swapBank3Vfo();
 void reportBank3Ft857VfoBUnsupported();  // "VFO B", "not available"
 void queryBank3VfoAMode();
 void beginBank3VfoAModeSet();

@@ -17,6 +17,9 @@ bool retryBadReply(Query query) {
 
 bool refreshLiveFrequency();
 bool refreshLiveMode();
+// After HamTRC changed the VFO's frequency and mode by one command: reads both, the frequency as already
+// announced. False without the frequency; without the mode, it is forgotten.
+bool refreshTuningAfterOwnChange();
 bool refreshLiveSmeter();
 bool refreshLivePower();
 bool refreshLiveSwr();

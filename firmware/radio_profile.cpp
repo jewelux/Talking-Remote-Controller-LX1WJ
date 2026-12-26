@@ -186,6 +186,12 @@ void printActiveProfileDetails() {
   Serial.print(sp.caps.setRit ? "W" : "-");
   Serial.print(" bstack=");
   Serial.print(sp.caps.getBandStack ? "1" : "0");
+  Serial.print(" band=");
+  Serial.print(sp.settings.band != RadioBandEncoding::None ? "1" : "0");
+  Serial.print(" vfocopy=");
+  Serial.print(sp.caps.copyVfo ? "1" : "0");
+  Serial.print(" vfoswap=");
+  Serial.print(sp.caps.swapVfo ? "1" : "0");
   Serial.print(" proc=");
   Serial.print(sp.caps.getProc ? "R" : "-");
   Serial.print(sp.caps.setProc ? "W" : "-");

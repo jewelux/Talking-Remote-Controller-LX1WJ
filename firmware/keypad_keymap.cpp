@@ -341,12 +341,32 @@ KeyBinding bank2(const KeypadTraits& t, char key) {
   }
 }
 
+// A key for a setting S the radio may lack: where it has it, its say and toggle (a switch) or its
+// key of its own; else "not available" on a short.
+template <Setting S>
+Key settingOrNotAvailable(const KeypadTraits& t) {
+  const SettingInfo& info = settingInfo(S);
+  if (!t.settings.has(S)) return bind(saySetting<S>).help(info.label, V::NotAvailable);
+  if (info.kind != SettingKind::Switch) return settingKey<S>(t);
+  return bind(saySetting<S>, nextSetting<S>).help(info.label, V::Say, V::Toggle);
+}
+
 // Bank 3 '7'-'9': band stack register Reg, said by label.
 template <uint8_t Reg>
 KeyBinding bank3BandStack(const KeypadTraits& t, const char* label) {
   const bool ftdx10 = t.layout == L::Ftdx10;
   return bind([] { queryBank3BandStack(Reg); }, ftdx10 ? reportFtdx10HiddenKey : +[] { recallBank3BandStack(Reg); })
       .help(label, V::Say, ftdx10 ? V::NotAvailable : V::Pick);
+}
+
+// Bank 3 '6' on the CAT radios: receive or transmit, a hold VFO A = B and a double the swap where the
+// radio has them.
+KeyBinding bank3RxTx(const KeypadTraits& t) {
+  return bind(t.layout == L::Ftdx10 ? SEND("RXTX?") : queryBank3RxTx, t.canCopyVfo ? copyBank3Vfo : nullptr,
+              t.canSwapVfo ? swapBank3Vfo : nullptr)
+      .help("RXTX", V::Say)
+      .helpHold("A=B", V::Run)
+      .helpDouble("A/B", V::Run);
 }
 
 // FT-817 and FT-857/897 track the active VFO themselves: '1' is the current
@@ -391,7 +411,9 @@ KeyBinding bank3(const KeypadTraits& t, char key) {
           .helpDouble("VFOB FREQ", V::Entry);
     case '3':
       if (t.layout == L::Ft817) return bind(queryBank3VfoAMode, beginBank3VfoAModeSet).help("VFOA MODE", V::Say, V::Pick);
-      return {};
+      // Only the FT-8x7's own keys change its band.
+      if (isFt8x7(t)) return {};
+      return settingOrNotAvailable<Setting::Band>(t);
     case '4':
       // The FT-857/897 reads its VFO from the radio, so only the FT-817 needs the sync keys.
       if (t.layout == L::Ft817) {
@@ -417,22 +439,12 @@ KeyBinding bank3(const KeypadTraits& t, char key) {
             .helpShort("PTT OFF", V::Run)
             .helpHold("PTT ON", V::Run);
       }
-      return bind(ftdx10 ? SEND("RXTX?") : queryBank3RxTx).help("RXTX", V::Say);
+      return bank3RxTx(t);
     case '7': return bank3BandStack<1>(t, "BSTACK1");
     case '8': return bank3BandStack<2>(t, "BSTACK2");
     case '9': return bank3BandStack<3>(t, "BSTACK3");
     default: return {};
   }
-}
-
-// A key for a setting S the radio may lack: where it has it, its say and toggle (a switch) or its
-// key of its own; else "not available" on a short.
-template <Setting S>
-Key settingOrNotAvailable(const KeypadTraits& t) {
-  const SettingInfo& info = settingInfo(S);
-  if (!t.settings.has(S)) return bind(saySetting<S>).help(info.label, V::NotAvailable);
-  if (info.kind != SettingKind::Switch) return settingKey<S>(t);
-  return bind(saySetting<S>, nextSetting<S>).help(info.label, V::Say, V::Toggle);
 }
 
 // A switch S with its level, as switchWithLevel. Where the radio lacks S but has the level (the

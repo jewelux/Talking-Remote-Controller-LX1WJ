@@ -1,4 +1,6 @@
 #include "ui_features.h"
+#include "radio_catalog.h"
+#include "radio_utils.h"
 #include "rx_filter_codec.h"
 #include "ui_speech.h"
 
@@ -301,6 +303,58 @@ void speakAutoBeatCancel(bool on) {
 
 String panelLockText(bool on) {
   return on ? "PANELLOCK ON" : "PANELLOCK OFF";
+}
+
+String dataModeText(uint8_t mode) {
+  if (mode && currentProfile().settings.dataModes > 1) return "DATAMODE " + String(mode);
+  return mode ? "DATAMODE ON" : "DATAMODE OFF";
+}
+
+void speakDataMode(uint8_t mode) {
+  if (!g_speechEnabled) return;
+  if (!mode || currentProfile().settings.dataModes == 1) {
+    speakTokenState("digi", mode != 0);
+    return;
+  }
+  speakLabel("digi");
+  playDigit(mode);
+}
+
+String roofingText(uint16_t hz) {
+  return "ROOFING " + String(hz) + " Hz";
+}
+
+void speakRoofing(uint16_t hz) {
+  if (!g_speechEnabled) return;
+  speakLabel("filter");
+  speakNumber(String(hz));
+  playSilenceMs(60);
+  speakToken("hertz");
+}
+
+String antennaText(uint8_t number) {
+  return "ANTENNA " + String(number);
+}
+
+void speakAntenna(uint8_t number) {
+  if (!g_speechEnabled) return;
+  speakLabel("antenna");
+  playDigit(number);
+}
+
+String bandText(const BandState& state) {
+  if (!state.band) return "BAND --";
+  return "BAND " + String(state.band) + (state.band == 70 ? " cm" : " m");
+}
+
+void speakBand(const BandState& state) {
+  if (!g_speechEnabled) return;
+  if (!state.band) {
+    speakDigitsAndPoint(hzToMHzString3(state.hz));
+    return;
+  }
+  speakLabel("band");
+  speakNumber(String(state.band));
 }
 
 void speakPanelLock(bool on) {

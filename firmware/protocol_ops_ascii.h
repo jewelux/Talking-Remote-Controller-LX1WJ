@@ -93,8 +93,9 @@ bool asciiQueryRfSqlKnob(const RadioProfile& sp, RfSqlKnob& out, uint32_t timeou
 bool asciiSetRfSqlKnob(const RadioProfile& sp, RfSqlKnob knob);
 bool asciiQueryYaesuTxState(const RadioProfile& sp, bool& txOut, uint32_t timeoutMs);
 // Speech processor (Yaesu PR0, TS-480 PR) and its level (PL, 0..100; on the TS-480 the input
-// level), mic gain (MG, 0..100), VOX (VX), its gain (VG, 0..settings.voxGainMax) and delay (VD,
-// in ms, as settings.voxDelay says): the Yaesu ASCII radios and the TS-480.
+// level), mic gain (MG, set 0..settings.micGainMax), VOX (VX), its gain (VG, 0..settings.voxGainMax)
+// and delay (VD, in ms, as settings.voxDelay says): the Yaesu ASCII radios and the TS-480, by the caps
+// getProc, getMicGain and getVox; on the KX2 the mic gain and the VOX state.
 // The RF gain, raw, on the scale settings.rfGain gives (caps.getRfGain, setRfGain): RG0 on the Yaesu
 // newcat radios, RG on the TS-480 and KX2. The set is read back.
 bool asciiQueryRfGainRaw(const RadioProfile& sp, uint16_t& rawOut, uint32_t timeoutMs);
@@ -127,6 +128,31 @@ bool asciiSetRxFilterSwitch(const RadioProfile& sp, RxFilterSwitch sw, bool on);
 bool asciiQueryActiveVfoA(const RadioProfile& sp, bool& vfoAOut, uint32_t timeoutMs);
 bool asciiSelectVfoA(const RadioProfile& sp);
 bool asciiSelectVfoB(const RadioProfile& sp);
+// VFO A = B (commands->vfoCopyCmd: on a Yaesu A to B) and the two swapped (vfoSwapCmd): caps.copyVfo,
+// swapVfo; both VFOs are read back.
+bool asciiCopyVfo(const RadioProfile& sp);
 bool asciiSwapVfo(const RadioProfile& sp);
+// The band by settings.band (radio_band_codec.h), then the frequency read until it is on it. A Kenwood
+// steps there band by band.
+bool asciiSelectBand(const RadioProfile& sp, uint8_t band);
+// The frequency asciiSelectBand changes: that of the VFO in use.
+bool asciiQueryBandFrequency(const RadioProfile& sp, uint64_t& hzOut, uint32_t timeoutMs);
+// The Yaesu roofing filter in Hz (settings.roofingHz) and antenna 1..settings.antennas; read back.
+bool yaesuQueryRoofing(const RadioProfile& sp, uint16_t& hzOut, uint32_t timeoutMs);
+bool yaesuSetRoofing(const RadioProfile& sp, uint16_t hz);
+bool yaesuQueryAntenna(const RadioProfile& sp, uint8_t& numberOut, uint32_t timeoutMs);
+bool yaesuSetAntenna(const RadioProfile& sp, uint8_t number);
+// The Yaesu clarifier and the Elecraft RIT (caps.getRit, setRit), its offset -9999..9999 Hz; the radio
+// may round it to its 10 Hz steps. Setting the offset leaves RIT on or off as it was.
+bool yaesuQueryRitEnabled(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs);
+bool yaesuSetRitEnabled(const RadioProfile& sp, bool on);
+bool yaesuQueryRitOffsetHz(const RadioProfile& sp, int32_t& hzOut, uint32_t timeoutMs);
+bool yaesuSetRitOffsetHz(const RadioProfile& sp, int32_t hz);
+bool elecraftQueryRitEnabled(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs);
+bool elecraftSetRitEnabled(const RadioProfile& sp, bool on);
+bool elecraftQueryRitOffsetHz(const RadioProfile& sp, int32_t& hzOut, uint32_t timeoutMs);
+bool elecraftSetRitOffsetHz(const RadioProfile& sp, int32_t hz);
+bool elecraftQueryRxTxStatus(const RadioProfile& sp, bool& txOut, uint32_t timeoutMs);
+bool elecraftQueryTxFrequency(const RadioProfile& sp, uint64_t& hzOut, uint32_t timeoutMs);
 bool asciiQueryVfoFrequency(const RadioProfile& sp, bool targetVfoA, uint64_t& hzOut, uint32_t timeoutMs);
 bool asciiSetVfoFrequency(const RadioProfile& sp, bool targetVfoA, uint64_t hz);

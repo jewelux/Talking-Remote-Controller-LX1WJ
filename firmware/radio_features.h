@@ -164,6 +164,34 @@ FeatureStatus panelLockQuery(bool& on);
 FeatureStatus panelLockSet(bool on);
 FeatureStatus panelLockToggle(bool& on);
 
+// The Icom data mode (settings.dataModes): 0 off, 1 on or DATA1, 2 and 3 on the IC-7760.
+FeatureStatus dataModeQuery(uint8_t& mode);
+FeatureStatus dataModeSet(uint8_t mode);
+// The FTDX10 and FTDX101 roofing filter in Hz (settings.roofingHz). Invalid for a width that is none of
+// the radio's; Failed for one that is not fitted.
+FeatureStatus roofingQuery(uint16_t& hz);
+FeatureStatus roofingSet(uint16_t hz);
+// The FTDX101 antenna jack, 1..settings.antennas.
+FeatureStatus antennaQuery(uint8_t& number);
+FeatureStatus antennaSet(uint8_t number);
+
+// The band, 160..2 in metres and 70 for 70 cm (radio_band_codec.h); 0 outside the bands.
+struct BandState {
+  uint8_t band = 0;
+  uint64_t hz = 0;
+};
+// The band of the frequency now, on every radio that reads it: on a Yaesu FTDX that of the VFO in use.
+FeatureStatus bandQuery(BandState& out);
+// Whether the radio can be sent to a band (settings.band), and to which one next to from: 0 at the end.
+bool bandSetSupported();
+uint8_t bandBeside(const BandState& from, int8_t dir);
+// Changes to band as the radio's own band key: the frequency and mode last used there. Invalid for a
+// number that is no band, Unsupported for a band the radio has no command for; on the band already, it
+// sends nothing.
+FeatureStatus bandSet(uint8_t band, BandState& out);
+// Tunes an Icom to a band stacking register: its frequency, mode, filter and data mode.
+FeatureStatus bandStackRecall(const BandStackEntry& entry);
+
 // What the RF/SQL knob does (caps.getRfSqlKnob), a menu setting: Icom Auto, Squelch and Both, the
 // Yaesu newcat radios RfGain and Squelch. The FT-8x7 has Ft8x7Setting::Knob instead.
 FeatureStatus rfSqlKnobQuery(RfSqlKnob& out);
@@ -302,8 +330,13 @@ bool procCanSet();
 FeatureStatus procWriteAccess();
 bool micGainSupported();
 bool micGainCanSet();
+// The highest mic gain a set takes: 60 on the KX2, else 100.
+uint8_t micGainMax();
 FeatureStatus micGainWriteAccess();
 bool voxSupported();
+// Its gain and its delay: not on the KX2, which has only the VOX state, read only.
+bool voxGainSupported();
+bool voxDelaySupported();
 // The VOX switch, its gain and (with settings.voxDelay on the ASCII radios) its delay.
 FeatureStatus voxWriteAccess();
 FeatureStatus procQuery(bool& on);
@@ -321,7 +354,7 @@ FeatureStatus procLevelSet(uint8_t level, uint8_t& levelOut);
 // The level read, plus delta, kept within 0..100.
 FeatureStatus procLevelStep(int delta, uint8_t& levelOut);
 
-// Mic gain, 0..100: IC-7300, IC-705, IC-7760, FTDX10, FTDX101, FT-891, TS-480, and on the
+// Mic gain, 0..100: IC-7300, IC-705, IC-7760, FTDX10, FTDX101, FT-891, TS-480, KX2 (0..60), and on the
 // FT-817/818 and FT-857/897 the menu of the current mode (SSB, AM, FM, DIG, on the FT-817 also
 // PKT). Unsupported in CW and WFM, and in the FT-857/897's PKT.
 FeatureStatus micGainQuery(uint8_t& level);
@@ -336,7 +369,8 @@ FeatureStatus ft8x7MicGainMenu(Ft8x7MicGain& gain);
 FeatureStatus ft8x7MicGainSet(Ft8x7MicGain gain, uint8_t level, uint8_t& levelOut);
 
 // VOX: IC-7300, IC-705, IC-7760, the Yaesu ASCII radios' and the TS-480's VX and VG, FT-857/897
-// and its menu 88 gain, FT-817/818 and its menu 51 gain.
+// and its menu 88 gain, FT-817/818 and its menu 51 gain. On the KX2 the state of the current mode, in
+// SSB for the external microphone.
 FeatureStatus voxQuery(bool& on);
 // 0..100; on the TS-480 0..9.
 FeatureStatus voxGainQuery(uint8_t& level);

@@ -72,6 +72,20 @@ void speakAutoNotch(const AutoNotchState& state);
 String autoBeatCancelText(bool on);
 void speakAutoBeatCancel(bool on);
 
+// "DATAMODE ON", on the IC-7760 "DATAMODE 2"; "digi on", "digi 2".
+String dataModeText(uint8_t mode);
+void speakDataMode(uint8_t mode);
+// "ROOFING 500 Hz"; "filter 500 hertz".
+String roofingText(uint16_t hz);
+void speakRoofing(uint16_t hz);
+// "ANTENNA 2"; "antenna 2".
+String antennaText(uint8_t number);
+void speakAntenna(uint8_t number);
+
+// "BAND 40 m", "BAND 70 cm", "BAND --" outside the bands; "band 4 0", outside them the frequency.
+String bandText(const BandState& state);
+void speakBand(const BandState& state);
+
 // "PANELLOCK ON"; "front lock on".
 String panelLockText(bool on);
 void speakPanelLock(bool on);

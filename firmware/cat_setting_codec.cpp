@@ -444,6 +444,44 @@ bool asciiOnOffDigitDecode(const char* digits, bool& onOut) {
   return true;
 }
 
+// A sign, or with spaceIsPlus a space for +, then 4 digits.
+static bool signedOffsetDecode(const char* text, bool spaceIsPlus, int16_t& hzOut) {
+  const char sign = text[0];
+  if (sign != '+' && sign != '-' && !(spaceIsPlus && sign == ' ')) return false;
+  int value = 0;
+  for (size_t i = 1; i <= 4; ++i) {
+    if (text[i] < '0' || text[i] > '9') return false;
+    value = value * 10 + (text[i] - '0');
+  }
+  hzOut = (int16_t)(sign == '-' ? -value : value);
+  return true;
+}
+
+bool yaesuClarifierDecode(const char* reply, YaesuClarifier& out) {
+  const size_t len = strlen(reply);
+  if (strncmp(reply, "IF", 2) != 0 || len < 27 || len > 28 || (len == 28 && reply[27] != ';')) return false;
+  const char on = reply[19];
+  int16_t hz = 0;
+  if ((on != '0' && on != '1') || !signedOffsetDecode(reply + 14, false, hz)) return false;
+  out.hz = hz;
+  out.rxOn = on == '1';
+  return true;
+}
+
+bool elecraftRitOffsetDecode(const char* text, int16_t& hzOut) {
+  int16_t hz = 0;
+  if (!signedOffsetDecode(text, true, hz) || (text[5] && text[5] != ';')) return false;
+  hzOut = hz;
+  return true;
+}
+
+bool yaesuProcDecode(bool oneIsOff, char digit, bool& onOut) {
+  if (digit != '0' && digit != '1' && digit != '2') return false;
+  if (oneIsOff && digit == '0') return false;
+  onOut = digit > (oneIsOff ? '1' : '0');
+  return true;
+}
+
 uint16_t civCwPitchRawToHz(uint16_t raw) {
   if (raw > 255) raw = 255;
   const uint32_t hz = 300 + (raw * 600U + 127U) / 255U;

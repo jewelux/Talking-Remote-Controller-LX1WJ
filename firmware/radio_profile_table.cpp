@@ -54,7 +54,7 @@ constexpr RadioCapabilities kIc7300Caps = {
     .getTuner = true, .setTuner = true, .startTune = true,
     .getVfo = true, .setVfo = true, .getVfoMode = true, .setVfoMode = true,
     .getSplit = true, .setSplit = true, .getRit = true, .setRit = true,
-    .getBandStack = true, .getAgc = true, .setAgc = true,
+    .getBandStack = true, .copyVfo = true, .swapVfo = true, .getAgc = true, .setAgc = true,
     .getAtt = true, .setAtt = true, .getPreamp = true, .setPreamp = true, .getRfGain = true, .setRfGain = true,
     .getRfSqlKnob = true, .setRfSqlKnob = true,
     .getBreakIn = true, .setBreakIn = true,
@@ -70,10 +70,19 @@ constexpr RadioCapabilities kIc7300Caps = {
 // 50 MHz only: a set the radio refuses reads back as an error. 1A 03 the filter width (the CI-V
 // guides; Hamlib gives all three radios x1ax03_supported). 14 02 the RF gain, 0000..0255 (the
 // IC-7300, IC-705 and IC-7760 CI-V guides; Hamlib and flrig scale it so). 1A 05 the audio low and
-// high cut of each mode (the CI-V guides and manuals; Hamlib has none), protocol_ops_civ.cpp.
+// high cut of each mode (the CI-V guides and manuals; Hamlib has none), protocol_ops_civ.cpp. 1A 01
+// the band stacking registers, by the codes of each CI-V guide (radio_band_codec.h). 1A 06 the data
+// mode (the guides, Hamlib); the IC-7100's own table for it is not at hand.
 constexpr SettingEncodings kIc7300Settings = {.preampLevels = 2, .attLevels = 1, .attDb = {20},
-                                              .rfGain = RfGainEncoding::Civ,
-                                              .rxFilter = RxFilterEncoding::Icom};
+                                              .dataModes = 1, .rfGain = RfGainEncoding::Civ,
+                                              .rxFilter = RxFilterEncoding::Icom,
+                                              .band = RadioBandEncoding::CivStackHf};
+
+constexpr SettingEncodings kIc705Settings = [] {
+  SettingEncodings settings = kIc7300Settings;
+  settings.band = RadioBandEncoding::CivStackVhf;
+  return settings;
+}();
 
 // The IC-705: every IC-7300 command is in the IC-705 CI-V reference guide too, and Hamlib has
 // it, but the RF/SQL Control menu, which its guide does not have. 1C 01 drives an external tuner
@@ -101,9 +110,10 @@ constexpr RadioCapabilities kIc7760Caps = [] {
 
 // The IC-7100: as the IC-7300, checked against the CI-V command table of its Advanced
 // Instructions (chapter 20). Its table has no 21 (RIT), no 25 and 26 (VFO frequency and mode
-// without selecting), and no 1C 03 (TX frequency), so RIT, the VFO reads and TXFREQ are off. The
-// band stacking register (1A 01) is in the table, but in the IC-7100's own band codes (2 m and
-// 70 cm too): off until checked on a radio. 1C 01 drives an external tuner (AH-4). It has the
+// without selecting), and no 1C 03 (TX frequency), so RIT, the VFO reads and TXFREQ are off; without
+// 25 the VFO copy and swap could not be checked. The band stacking register (1A 01) is in the table,
+// but in the IC-7100's own band codes (2 m and 70 cm too): off until checked on a radio. 1C 01 drives an
+// external tuner (AH-4). It has the
 // repeater shift (0F 10..12) on 144 and 430 MHz, as the IC-705.
 constexpr RadioCapabilities kIc7100Caps = [] {
   RadioCapabilities caps = kIc7300Caps;
@@ -115,6 +125,8 @@ constexpr RadioCapabilities kIc7100Caps = [] {
   caps.getVfoMode = false;
   caps.setVfoMode = false;
   caps.getBandStack = false;
+  caps.copyVfo = false;
+  caps.swapVfo = false;
   caps.getRptShift = true;
   caps.setRptShift = true;
   return caps;
@@ -129,12 +141,12 @@ constexpr SettingEncodings kIc7100Settings = {.preampLevels = 2, .attLevels = 1,
 
 // The IC-7110: its CI-V reference guide (Dec. 2026) has every IC-7300 command, with 21 (RIT),
 // 25 and 26 for the main band, and 1C 03. 1C 01 drives its tuner. It has the repeater shift
-// (0F 10..12), as the IC-705. The band stacking register (1A 01) uses its own band codes (WFM, Air,
-// 144 and 430 too): off until checked on a radio. Its guide has the RF/SQL Control menu, which the
-// IC-705's has not.
+// (0F 10..12), and the band stacking register (1A 01) with its band codes, as the IC-705. Its guide
+// has the RF/SQL Control menu, which the IC-705's has not. 07 B0 swaps its main and sub bands, not
+// VFO A and B.
 constexpr RadioCapabilities kIc7110Caps = [] {
   RadioCapabilities caps = kIc705Caps;
-  caps.getBandStack = false;
+  caps.swapVfo = false;
   caps.getRfSqlKnob = true;
   caps.setRfSqlKnob = true;
   return caps;
@@ -143,17 +155,16 @@ constexpr RadioCapabilities kIc7110Caps = [] {
 // 16 02 00..02 (on 144 and 430 MHz only 01), and 11 00/20: 20 dB on HF, 50 and 70 MHz. Its guide
 // has 11 10 for 10 dB on 144 and 430 MHz, which HamTRC does not step to yet: there ATT says
 // "error". 1A 03 and 14 02 as on the IC-7300.
-constexpr SettingEncodings kIc7110Settings = {.preampLevels = 2, .attLevels = 1, .attDb = {20},
-                                              .rfGain = RfGainEncoding::Civ,
-                                              .rxFilter = RxFilterEncoding::Icom};
+constexpr SettingEncodings kIc7110Settings = kIc705Settings;
 
 // 16 02 00..02, and 11 in dB: Icom's guide has 3..45 in 3 dB steps, Hamlib 6, 12 and 18, so those
 // three are set; a read of any other step is reported as it is. 14 02 the RF gain as on the IC-7300;
 // its guide lets 29 pick main or sub, but HamTRC sends it as its other 14 levels, for the band
 // selected (so does Hamlib).
 constexpr SettingEncodings kIc7760Settings = {.preampLevels = 2, .attLevels = 3, .attDb = {6, 12, 18},
-                                              .rfGain = RfGainEncoding::Civ,
-                                              .rxFilter = RxFilterEncoding::Icom};
+                                              .dataModes = 3, .rfGain = RfGainEncoding::Civ,
+                                              .rxFilter = RxFilterEncoding::Icom,
+                                              .band = RadioBandEncoding::CivStackHf};
 
 // SWR (15 12, 0000..0255): 0 = 1.0, 48 = 1.5, 80 = 2.0, 120 = 3.0 (the IC-7300, IC-705 and
 // IC-7760 CI-V guides); 240 = 6.0 is Hamlib's (IC7300_SWR_CAL, IC705_SWR_CAL, IC7760_SWR_CAL).
@@ -167,11 +178,14 @@ constexpr uint32_t kKx2Bauds[] = {4800, 9600, 19200, 38400};
 constexpr RadioCapabilities kKx2Caps = {
     .getFreq = true, .setFreq = true, .getMode = true, .setMode = true,
     .getSmeter = true, .getPower = true, .getRfPower = true, .setRfPower = true, .getSwr = true,
-    .getNb = true, .setNb = true,
+    .getRxTx = true, .getTxFreq = true,
+    .getNb = true, .setNb = true, .getDialLock = true, .setDialLock = true,
     .getSidetone = true, .setSidetone = true,
+    .getSplit = true, .setSplit = true, .getRit = true, .setRit = true,
     .getAgc = true, .setAgc = true,
     .getAtt = true, .setAtt = true, .getPreamp = true, .setPreamp = true, .getRfGain = true, .setRfGain = true,
-    .getCwSpeed = true, .setCwSpeed = true,
+    .getCwSpeed = true, .setCwSpeed = true, .getMicGain = true, .setMicGain = true, .getVox = true,
+    .getRxWidth = true, .setRxWidth = true,
 };
 
 // GT002 fast and GT004 slow (the Elecraft programmer's reference and Hamlib). No off: Hamlib
@@ -179,24 +193,35 @@ constexpr RadioCapabilities kKx2Caps = {
 // attenuator 10 dB (both). PCnnn in watts, 0..15 (12 on 80-20 m: a set the radio refuses reads
 // back as an error). KS 8..50 WPM (both); no pitch: the reference reads it with CW, Hamlib
 // with PT. RGnnn the RF gain, 190..250 = -60..0 dB on the KX2 and KX3 (the reference, G5; Hamlib
-// kx3_set_level and flrig KX3 agree); the K3's 000..250 is not the KX2's.
+// kx3_set_level and flrig KX3 agree); the K3's 000..250 is not the KX2's. BWnnnn the width in 10 Hz
+// units and BNnn the band (the reference; Hamlib has BW, the HamPod K3 firmware BN). MGnnn the mic
+// gain, 000..060 (the reference and flrig; Hamlib's KX3 code sends up to 080). VX the VOX state of the
+// current mode, read only on the KX2, which has VOX, its gain and its delay in its menu.
 constexpr SettingEncodings kKx2Settings = {
+    .voxGainMax = 0, .micGainMax = 60,
     .agc = AgcEncoding::ElecraftGt, .frontEnd = FrontEndEncoding::Kenwood, .preampLevels = 1,
     .attLevels = 1, .attDb = {10}, .rfGain = RfGainEncoding::ElecraftRg, .rfPower = RfPowerEncoding::PcWatts,
-    .cwSpeedMinWpm = 8, .cwSpeedMaxWpm = 50,
+    .cwSpeedMinWpm = 8, .cwSpeedMaxWpm = 50, .rxFilter = RxFilterEncoding::ElecraftBw,
+    .band = RadioBandEncoding::ElecraftKx2,
 };
 
+// VFO B, the lock and split: FT1 transmits on VFO B, FR0 ends split (the reference and Hamlib). It has
+// no command to pick VFO A or B: its A/B swaps them. RIT and TX are in protocol_ops_ascii_vfo.cpp.
 constexpr AsciiCommandSet kKx2Commands = {
     .freqGet = "FA;", .freqSetFormat = "FA%011llu;",
     .modeGet = "MD;", .modeSetFormat = "MD%s;",
+    .vfoAGet = "FA;", .vfoASetFormat = "FA%011llu;",
+    .vfoBGet = "FB;", .vfoBSetFormat = "FB%011llu;",
     .ifGet = "IF;", .idGet = "ID;", .omGet = "OM;",
     .smeterGet = "SM;", .powerGet = "PO;", .swrGet = "SW;",
     .nbGet = "NB;", .nbOnCmd = "NB1;", .nbOffCmd = "NB0;",
     .powerStateGet = "PS;", .powerStateOnCmd = "PS1;", .powerStateOffCmd = "PS0;",
+    .splitGet = "FT;", .splitOnCmd = "FT1;", .splitOffCmd = "FR0;",
+    .lockGet = "LK;", .lockOnCmd = "LK1;", .lockOffCmd = "LK0;",
     .freqReplyPrefix = "FA", .modeReplyPrefix = "MD", .ifReplyPrefix = "IF",
     .idReplyPrefix = "ID", .omReplyPrefix = "OM", .smeterReplyPrefix = "SM",
     .powerReplyPrefix = "PO", .swrReplyPrefix = "SW", .nbReplyPrefix = "NB",
-    .powerStateReplyPrefix = "PS",
+    .powerStateReplyPrefix = "PS", .splitReplyPrefix = "FT", .lockReplyPrefix = "LK",
 };
 
 constexpr ModeCodes kKx2Modes = {
@@ -237,7 +262,7 @@ constexpr RadioCapabilities kTs480Caps = {
     .getSidetone = true, .setSidetone = true,
     .getTuner = true, .setTuner = true, .startTune = true,
     .getVfo = true, .setVfo = true, .getSplit = true, .setSplit = true, .getRit = true, .setRit = true,
-    .getAgc = true, .setAgc = true,
+    .copyVfo = true, .getAgc = true, .setAgc = true,
     .getAtt = true, .setAtt = true, .getPreamp = true, .setPreamp = true, .getRfGain = true, .setRfGain = true,
     .getCwSpeed = true, .setCwSpeed = true, .getCwPitch = true, .setCwPitch = true,
     .getCwDelay = true, .setCwDelay = true,
@@ -255,7 +280,8 @@ constexpr RadioCapabilities kTs480Caps = {
 // reference not), as they are with menu 45 (the data filter) off. FW the width in CW and FSK (the
 // reference, Hamlib and flrig). No IS: the reference gives no
 // unit, Hamlib has none. RGnnn the RF gain, 000..100 (the reference, Hamlib ts480.c and flrig; Hamlib's
-// generic kenwood.c 0..255 is not used for the TS-480).
+// generic kenwood.c 0..255 is not used for the TS-480). BU and BD one band up and down (Hamlib and the
+// HamPod Kenwood firmware).
 constexpr SettingEncodings kTs480Settings = {
     .voxDelay = VoxDelayEncoding::Ms4, .voxDelayMinMs = 0, .voxDelayMaxMs = 3000, .voxDelayStepMs = 150,
     .voxGainMax = 9, .agc = AgcEncoding::KenwoodGt, .frontEnd = FrontEndEncoding::Kenwood,
@@ -264,11 +290,12 @@ constexpr SettingEncodings kTs480Settings = {
     .cwSpeedMinWpm = 10, .cwSpeedMaxWpm = 60, .cwPitch = CwPitchEncoding::Ts480Menu34,
     .cwDelay = VoxDelayEncoding::Ms4, .cwDelayMinMs = 0,
     .cwDelayMaxMs = 1000, .cwDelayStepMs = 50, .rxFilter = RxFilterEncoding::KenwoodTs480,
-    .kenwoodTone = KenwoodToneTable::Ts480,
+    .band = RadioBandEncoding::KenwoodHf, .kenwoodTone = KenwoodToneTable::Ts480,
 };
 
 // The VFO choice, split, RIT and the monitor are in protocol_ops_kenwood.cpp. AC is the tuner in the
-// receive path, in the transmit path and the start of a tune; LK the frequency and the tuning control
+// receive path, in the transmit path and the start of a tune; VV copies the VFO (Hamlib, and Kenwood's
+// TS-590 PC command reference); LK the frequency and the tuning control
 // lock. Both as Hamlib sends them. BC is the beat canceller, its auto notch: 0 off, 1 BC1, 2 BC2 (the
 // reference and Hamlib).
 constexpr AsciiCommandSet kTs480Commands = {
@@ -281,6 +308,7 @@ constexpr AsciiCommandSet kTs480Commands = {
     .nrGet = "NR;", .nrOnCmd = "NR1;", .nrOffCmd = "NR0;",
     .nbGet = "NB;", .nbOnCmd = "NB1;", .nbOffCmd = "NB0;",
     .tunerGet = "AC;", .tunerOnCmd = "AC110;", .tunerOffCmd = "AC100;", .tuneStartCmd = "AC111;",
+    .vfoCopyCmd = "VV;",
     .autoNotchGet = "BC;", .autoNotchOnCmd = "BC1;", .autoNotchOn2Cmd = "BC2;", .autoNotchOffCmd = "BC0;",
     .lockGet = "LK;", .lockOnCmd = "LK11;", .lockOffCmd = "LK00;",
     .freqReplyPrefix = "FA", .modeReplyPrefix = "MD", .ifReplyPrefix = "IF",
@@ -346,6 +374,7 @@ constexpr SettingEncodings kTs2000Settings = [] {
   settings.rfGain = RfGainEncoding::KenwoodRg255;
   settings.rxFilter = RxFilterEncoding::KenwoodTs2000;
   settings.kenwoodTone = KenwoodToneTable::Ts2000;
+  settings.band = RadioBandEncoding::KenwoodVhf;
   settings.cwPitch = CwPitchEncoding::None;
   return settings;
 }();
@@ -442,7 +471,8 @@ constexpr RadioCapabilities kFtdx10Caps = {
     .getSidetone = true, .setSidetone = true,
     .getTuner = true, .setTuner = true, .startTune = true,
     .getVfo = true, .setVfo = true, .getVfoMode = true, .setVfoMode = true,
-    .getSplit = true, .setSplit = true, .getAgc = true, .setAgc = true,
+    .getSplit = true, .setSplit = true, .getRit = true, .setRit = true, .copyVfo = true, .swapVfo = true,
+    .getAgc = true, .setAgc = true,
     .getAtt = true, .setAtt = true, .getPreamp = true, .setPreamp = true, .getRfGain = true, .setRfGain = true,
     .getRfSqlKnob = true, .setRfSqlKnob = true,
     .getBreakIn = true, .setBreakIn = true, .getKeyer = true, .setKeyer = true,
@@ -461,13 +491,6 @@ constexpr RadioCapabilities kFtdx101Caps = [] {
   caps.getTxFreq = false;
   caps.getVfoMode = false;
   caps.setVfoMode = false;
-  // MG, VX, VG, and VD as on the FTDX10 (the CAT manual and Hamlib; flrig sends ms). No PR or
-  // PL: the manual says PR01 is off, Hamlib that it is on.
-  caps.getProc = false;
-  caps.setProc = false;
-  // KS and KP as on the FTDX10; no SD: the manual gives it in ms, Hamlib as the FTDX10's steps.
-  caps.getCwDelay = false;
-  caps.setCwDelay = false;
   return caps;
 }();
 
@@ -482,7 +505,10 @@ constexpr RadioCapabilities kFtdx101MpCaps = [] {
 
 // VD, GT0, PA0 and RA0 as the FTDX10 and FTDX101 CAT manuals and Hamlib have them: VD a step,
 // 30..3000 ms; PA0 0 IPO, 1 AMP1, 2 AMP2; RA0 0 off, 1..3 6, 12 and 18 dB. The FTDX101 sends
-// them for the main band. PC in watts, 5..100 (the manuals, Hamlib and flrig). KS 4..60 WPM,
+// them for the main band. PR0 1 off, 2 on: both manuals and the HamPod Yaesu firmware, against
+// Hamlib's 0 and 1. BS the band and IF the clarifier (the manuals, Hamlib and HamPod).
+// RF0 the roofing filter, 300 Hz and the FTDX101's 1200 Hz only where fitted; AN0 the FTDX101's antenna
+// (the manuals, Hamlib). PC in watts, 5..100 (the manuals, Hamlib and flrig). KS 4..60 WPM,
 // KP 300..1050 Hz, SD a step of the VD table, 30..3000 ms (the FTDX10 manual and Hamlib). The
 // receive filter (rx_filter_codec.h): SH, IS, NA0, BP0, CO0 and the EX cut menus of the FTDX10
 // manual; the FTDX101 the same for its main band, with its own SSB widths and menu numbers. RG0nnn
@@ -491,15 +517,25 @@ constexpr RadioCapabilities kFtdx101MpCaps = [] {
 constexpr SettingEncodings kFtdx10Settings = {
     .voxDelay = VoxDelayEncoding::YaesuSteps, .voxDelayMinMs = 30, .voxDelayMaxMs = 3000,
     .agc = AgcEncoding::YaesuGt0, .frontEnd = FrontEndEncoding::Yaesu, .preampLevels = 2,
-    .attLevels = 3, .attDb = {6, 12, 18}, .rfGain = RfGainEncoding::YaesuRg0, .rfPower = RfPowerEncoding::PcWatts,
+    .attLevels = 3, .attDb = {6, 12, 18}, .roofingHz = {12000, 3000, 0, 500, 300},
+    .rfGain = RfGainEncoding::YaesuRg0, .rfPower = RfPowerEncoding::PcWatts,
     .rfPowerMinWatts = 5,
     .cwSpeedMinWpm = 4, .cwSpeedMaxWpm = 60, .cwPitch = CwPitchEncoding::YaesuKp, .cwDelay = VoxDelayEncoding::YaesuSteps,
     .cwDelayMinMs = 30, .cwDelayMaxMs = 3000, .rxFilter = RxFilterEncoding::YaesuFtdx10,
+    .procOneIsOff = true, .band = RadioBandEncoding::YaesuFtdx10,
 };
 
+// The FTDX101's SD is 0030..3000 ms, four digits (its CAT manual and HamPod; Hamlib sends the
+// FTDX10's steps).
 constexpr SettingEncodings kFtdx101Settings = [] {
   SettingEncodings settings = kFtdx10Settings;
+  settings.cwDelay = VoxDelayEncoding::Ms4;
+  settings.cwDelayStepMs = 10;
   settings.rxFilter = RxFilterEncoding::YaesuFtdx101;
+  settings.band = RadioBandEncoding::YaesuFtdx101;
+  settings.roofingHz[2] = 1200;
+  settings.roofingHz[3] = 600;
+  settings.antennas = 3;
   return settings;
 }();
 
@@ -515,7 +551,8 @@ constexpr RadioCapabilities kFt891Caps = {
     .getSidetone = true, .setSidetone = true,
     .getTuner = true, .setTuner = true, .startTune = true,
     .getVfo = true, .setVfo = true,
-    .getSplit = true, .setSplit = true, .getAgc = true, .setAgc = true,
+    .getSplit = true, .setSplit = true, .getRit = true, .setRit = true, .copyVfo = true, .swapVfo = true,
+    .getAgc = true, .setAgc = true,
     .getAtt = true, .setAtt = true, .getPreamp = true, .setPreamp = true, .getRfGain = true, .setRfGain = true,
     .getRfSqlKnob = true, .setRfSqlKnob = true,
     .getBreakIn = true, .setBreakIn = true, .getKeyer = true, .setKeyer = true,
@@ -540,7 +577,7 @@ constexpr SettingEncodings kFt891Settings = {
     .rfGain = RfGainEncoding::YaesuRg0Ft891, .rfPower = RfPowerEncoding::PcWatts, .rfPowerMinWatts = 5,
     .cwSpeedMinWpm = 4, .cwSpeedMaxWpm = 60,
     .cwPitch = CwPitchEncoding::YaesuKp, .cwDelay = VoxDelayEncoding::Ms4, .cwDelayMinMs = 30, .cwDelayMaxMs = 3000,
-    .cwDelayStepMs = 10, .rxFilter = RxFilterEncoding::YaesuFt891,
+    .cwDelayStepMs = 10, .rxFilter = RxFilterEncoding::YaesuFt891, .band = RadioBandEncoding::YaesuFt891,
 };
 
 constexpr AsciiCommandSet kFtdx10Commands = {
@@ -555,7 +592,8 @@ constexpr AsciiCommandSet kFtdx10Commands = {
     .powerStateGet = "PS;", .powerStateOnCmd = "PS1;", .powerStateOffCmd = "PS0;",
     .tunerGet = "AC;", .tunerOnCmd = "AC001;", .tunerOffCmd = "AC000;", .tuneStartCmd = "AC002;",
     .splitGet = "ST;", .splitOnCmd = "ST1;", .splitOffCmd = "ST0;",
-    .vfoGet = "VS;", .vfoACmd = "VS0;", .vfoBCmd = "VS1;", .vfoSwapCmd = "SV;",
+    .vfoGet = "VS;", .vfoACmd = "VS0;", .vfoBCmd = "VS1;", .vfoSwapCmd = "SV;", .vfoCopyCmd = "AB;",
+    .ritOnCmd = "RT1;", .ritOffCmd = "RT0;",
     // BP P1 P2 P3P3P3, three digits (the CAT manuals, Hamlib "BP00%03d", flrig).
     .notchGet = "BP00;", .notchOnCmd = "BP00001;", .notchOffCmd = "BP00000;",
     // BC0 is the main band on the FTDX101 (the CAT manuals, Hamlib newcat).
@@ -593,7 +631,8 @@ constexpr AsciiCommandSet kFt891Commands = {
     .nbGet = "NB0;", .nbOnCmd = "NB01;", .nbOffCmd = "NB00;",
     .tunerGet = "AC;", .tunerOnCmd = "AC001;", .tunerOffCmd = "AC000;", .tuneStartCmd = "AC002;",
     .splitGet = "ST;", .splitOnCmd = "ST1;", .splitOffCmd = "ST0;",
-    .vfoGet = "VS;", .vfoACmd = "VS0;", .vfoBCmd = "VS1;", .vfoSwapCmd = "SV;",
+    .vfoGet = "VS;", .vfoACmd = "VS0;", .vfoBCmd = "VS1;", .vfoSwapCmd = "SV;", .vfoCopyCmd = "AB;",
+    .ritOnCmd = "CF010;", .ritOffCmd = "CF000;",
     .notchGet = "BP00;", .notchOnCmd = "BP00001;", .notchOffCmd = "BP00000;",
     .autoNotchGet = "BC0;", .autoNotchOnCmd = "BC01;", .autoNotchOffCmd = "BC00;",
     .lockGet = "LK;", .lockOnCmd = "LK1;", .lockOffCmd = "LK0;", .rfSqlKnobMenu = "EX0505",
@@ -728,7 +767,7 @@ constexpr RadioProfile kProfiles[] = {
     {.slot = 17, .name = "Icom IC-705", .vendor = VoiceVendor::Icom, .voiceDigits = "705",
      .model = RadioModel::Ic705, .protocol = PROTO_CIV,
      .link = {.port = RadioPort::CivJack, .baud = 9600, .bauds = kCivBauds, .civAddr = 0xA4},
-     .caps = kIc705Caps, .settings = kIc7300Settings, .rfPowerMaxWatts = 10,
+     .caps = kIc705Caps, .settings = kIc705Settings, .rfPowerMaxWatts = 10,
      .swrScale = kIcomSwr},
     {.slot = 18, .name = "Icom IC-7760", .vendor = VoiceVendor::Icom, .voiceDigits = "7760",
      .model = RadioModel::Ic7760, .protocol = PROTO_CIV,

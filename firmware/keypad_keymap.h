@@ -28,6 +28,8 @@ struct KeypadTraits {
   KeypadLayout layout = KeypadLayout::Generic;
   bool supportsTransceive = false;  // protocolSupportsTransceive()
   bool canGetRfPower = false;       // currentProfile().caps.getRfPower
+  bool canCopyVfo = false;          // currentProfile().caps.copyVfo, swapVfo
+  bool canSwapVfo = false;
   // The settings the radio has (settingOps available(), AGC by caps.getAgc, the Bank 6 shift
   // and tone type): a key names them as its focus and second value only where they are.
   SettingSet settings;

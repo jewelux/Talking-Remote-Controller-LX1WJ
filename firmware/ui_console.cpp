@@ -1,5 +1,6 @@
 #include "ui_console.h"
 
+#include "radio_band_codec.h"
 #include "radio_catalog.h"
 #include "radio_frequency.h"
 #include "radio_mode.h"
@@ -183,38 +184,6 @@ static bool queryCurrentFilterSlot(uint8_t& filterOut) {
   }
   filterOut = filter;
   return true;
-}
-
-static bool bandCodeFromFrequency(uint64_t hz, uint8_t& bandCodeOut) {
-  if (hz >= 1800000ULL && hz <= 1999999ULL) { bandCodeOut = 0x01; return true; }
-  if (hz >= 3400000ULL && hz <= 4099999ULL) { bandCodeOut = 0x02; return true; }
-  if (hz >= 6900000ULL && hz <= 7499999ULL) { bandCodeOut = 0x03; return true; }
-  if (hz >= 9900000ULL && hz <= 10499999ULL) { bandCodeOut = 0x04; return true; }
-  if (hz >= 13900000ULL && hz <= 14499999ULL) { bandCodeOut = 0x05; return true; }
-  if (hz >= 17900000ULL && hz <= 18499999ULL) { bandCodeOut = 0x06; return true; }
-  if (hz >= 20900000ULL && hz <= 21499999ULL) { bandCodeOut = 0x07; return true; }
-  if (hz >= 24400000ULL && hz <= 25099999ULL) { bandCodeOut = 0x08; return true; }
-  if (hz >= 28000000ULL && hz <= 29999999ULL) { bandCodeOut = 0x09; return true; }
-  if (hz >= 50000000ULL && hz <= 54000000ULL) { bandCodeOut = 0x0A; return true; }
-  bandCodeOut = 0x0B;
-  return true;
-}
-
-static const char* bandLabelForCode(uint8_t bandCode) {
-  switch (bandCode) {
-    case 0x01: return "1.8";
-    case 0x02: return "3.5";
-    case 0x03: return "7";
-    case 0x04: return "10";
-    case 0x05: return "14";
-    case 0x06: return "18";
-    case 0x07: return "21";
-    case 0x08: return "24";
-    case 0x09: return "28";
-    case 0x0A: return "50";
-    case 0x0B: return "GENE";
-    default: return "?";
-  }
 }
 
 // Bytes the transport had written when the current command started.
@@ -774,11 +743,6 @@ static bool cmdFtdx10BlockedFilshape(const ConsoleInput&) {
   return true;
 }
 
-static bool cmdFtdx10BlockedRit(const ConsoleInput&) {
-  reportNotAvailable("RIT -> hidden on FTDX10 (no clean Yaesu path here)");
-  return true;
-}
-
 static bool cmdFtdx10BlockedNotchWidth(const ConsoleInput&) {
   reportNotAvailable("NOTCH width -> hidden on FTDX10 (only clean ON/OFF path is exposed)");
   return true;
@@ -862,6 +826,16 @@ static void printFrontEndHelp() {
     helpLine("BEATCANCEL? | BEATCANCEL OFF | ON | TOGGLE  (auto beat cancel; on switches the manual NOTCH off)");
   }
   if (caps.getPanelLock) helpLine("PANELLOCK? | PANELLOCK OFF | ON | TOGGLE  (the keys and controls too, not only the dial)");
+  const SettingEncodings& settings = currentProfile().settings;
+  if (settings.dataModes) {
+    helpLine(settings.dataModes > 1 ? "DATAMODE? | DATAMODE OFF | 1 | 2 | 3 | TOGGLE"
+                                    : "DATAMODE? | DATAMODE OFF | ON | TOGGLE");
+  }
+  if (settings.roofingHz[0]) {
+    helpLine(settings.roofingHz[2] ? "ROOFING? | ROOFING 12000 | 3000 | 1200 | 600 | 300  (the filters fitted)"
+                                   : "ROOFING? | ROOFING 12000 | 3000 | 500 | 300  (the filters fitted)");
+  }
+  if (settings.antennas) helpLine("ANTENNA? | ANTENNA 1 | 2 | 3");
   if (rfSqlKnobHas(RfSqlKnob::Auto)) {
     helpLine("KNOB? | KNOB AUTO | SQL | RFSQL | TOGGLE  (RF/SQL knob: by mode, squelch, RF gain and squelch)");
   } else if (rfSqlKnobHas(RfSqlKnob::RfGain)) {
@@ -986,7 +960,9 @@ static void printTxSettingsHelp() {
     helpLine(caps.setProc ? "PROCLEVEL? | PROCLEVEL <0..100> | PROCLEVEL STEP <+-n>" : "PROCLEVEL?");
   }
   if (caps.getMicGain) {
-    helpLine(caps.setMicGain ? "MICGAIN? | MICGAIN <0..100> | MICGAIN STEP <+-n>" : "MICGAIN?");
+    char mic[64];
+    snprintf(mic, sizeof(mic), "MICGAIN? | MICGAIN <0..%u> | MICGAIN STEP <+-n>", (unsigned)micGainMax());
+    helpLine(caps.setMicGain ? mic : "MICGAIN?");
   }
   if (!caps.getVox) return;
   char line[112];
@@ -997,7 +973,7 @@ static void printTxSettingsHelp() {
     snprintf(line, sizeof(line), "VOXGAIN? | VOXGAIN <%u..%u> | VOXGAIN STEP <+-n>", (unsigned)gainLo, (unsigned)gainHi);
     helpLine(line);
   } else {
-    helpLine("VOX? | VOXGAIN?");
+    helpLine(voxGainSupported() ? "VOX? | VOXGAIN?" : "VOX?");
   }
   uint16_t delayLo = 0;
   uint16_t delayHi = 0;
@@ -1021,6 +997,12 @@ static void printCatSettingsHelp() {
   printRxFilterHelp();
   if (currentProfile().caps.getAlc) helpLine("ALC?  (while transmitting, percent of full scale)");
   printTxSettingsHelp();
+}
+
+static void printVfoCopyHelp() {
+  const RadioCapabilities& caps = currentProfile().caps;
+  if (caps.copyVfo) helpLine("VFO A=B  (one VFO copied to the other)");
+  if (caps.swapVfo) helpLine("VFO SWAP");
 }
 
 static void printHelpIndex() {
@@ -1060,6 +1042,7 @@ void printHelp(const String& topicArg) {
   helpHeading(HELP_GENERAL, "General (case-insensitive):");
   helpLine("AK?");
   helpLine("BANK? | BANK <1..9> | NEXT | PREV");
+  helpLine(bandSetSupported() ? "BAND? | BAND <metres> | UP | DOWN  (70 is 70 cm)" : "BAND?  (the band in metres)");
   helpLine("BAUD? | BAUD <rate>");
   helpLine("EXPERIMENTAL? | EXPERIMENTAL ON | OFF | TOGGLE  (all caps on for testing, not saved)");
   helpLine("FB? | FB <kHz> | FBMHZ <MHz>");
@@ -1114,6 +1097,7 @@ void printHelp(const String& topicArg) {
     helpLine("TUNER? | TUNER OFF | ON | TOGGLE");
     helpLine("TXFREQ?");
     helpLine("VFO A | B");
+    printVfoCopyHelp();
     helpLine("MAIN? | MAIN <kHz> | MAIN MODE? | MAIN MODE <n>");
     helpLine("SUB? | SUB <kHz> | SUB MODE? | SUB MODE <n>");
     helpLine("VFOA? | VFOA <kHz> | VFOA MODE? | VFOA MODE <n>");
@@ -1211,12 +1195,14 @@ void printHelp(const String& topicArg) {
     helpLine("NR? | NR OFF | ON | TOGGLE");
     printSteppedLevelHelp();
     printCatSettingsHelp();
+    helpLine("RIT? | RIT <Hz> | RIT STEP <+-Hz> | RIT OFF | ON | TOGGLE");
     helpLine("RXTX?");
     helpLine("SPLIT? | SPLIT OFF | ON | TOGGLE");
     helpLine("TUNE");
     helpLine("TUNER? | TUNER OFF | ON | TOGGLE");
     helpLine("TXFREQ?");
     helpLine("VFO A | B");
+    printVfoCopyHelp();
     helpLine("VFOA? | VFOA <kHz> | VFOA MODE? | VFOA MODE <n>");
     helpLine("VFOB? | VFOB <kHz> | VFOB MODE? | VFOB MODE <n>");
     helpLine("PS? | PS OFF | ON");
@@ -1452,10 +1438,10 @@ static bool cmdBstackQueryArg(const ConsoleInput& in) {
   uint8_t bandCode = 0;
   BandStackEntry entry;
   if (reg < 1 || reg > 3) { Serial.println("BSTACK? -> invalid register (use 1..3)"); return true; }
-  if (!queryFrequency(hz, kCatReplyTimeoutMs) || !bandCodeFromFrequency(hz, bandCode)) { reportCommandFailure("BSTACK?", "no current band"); return true; }
+  if (!queryFrequency(hz, kCatReplyTimeoutMs) || !civBandStackCode(currentProfile().settings.band, hz, bandCode)) { reportCommandFailure("BSTACK?", "no current band"); return true; }
   if (!queryBandStackEntry(bandCode, (uint8_t)reg, entry, kCatReplyTimeoutMs)) { reportCommandFailure("BSTACK?", "no reply"); return true; }
   Serial.print("BSTACK ");
-  Serial.print(bandLabelForCode(entry.bandCode));
+  Serial.print(civBandStackLabel(currentProfile().settings.band, entry.bandCode));
   Serial.print("M REG");
   Serial.print((int)entry.registerCode);
   Serial.print(": ");
@@ -1485,11 +1471,11 @@ static bool cmdBstackArg(const ConsoleInput& in) {
   uint8_t bandCode = 0;
   BandStackEntry entry;
   if (reg < 1 || reg > 3) { Serial.println("BSTACK -> invalid register (use 1..3)"); return true; }
-  if (!queryFrequency(hz, kCatReplyTimeoutMs) || !bandCodeFromFrequency(hz, bandCode)) { reportCommandFailure("BSTACK", "no current band"); return true; }
+  if (!queryFrequency(hz, kCatReplyTimeoutMs) || !civBandStackCode(currentProfile().settings.band, hz, bandCode)) { reportCommandFailure("BSTACK", "no current band"); return true; }
   if (!queryBandStackEntry(bandCode, (uint8_t)reg, entry, kCatReplyTimeoutMs)) { reportCommandFailure("BSTACK", "no reply"); return true; }
-  if (!applyFrequencyAndTrack(entry.freqHz, true) || !applyModeAndTrack(entry.mode, entry.filter)) { reportCommandFailure("BSTACK", "failed"); return true; }
+  if (bandStackRecall(entry) != FeatureStatus::Ok) { reportCommandFailure("BSTACK", "failed"); return true; }
   Serial.print("BSTACK ");
-  Serial.print(bandLabelForCode(entry.bandCode));
+  Serial.print(civBandStackLabel(currentProfile().settings.band, entry.bandCode));
   Serial.print("M REG");
   Serial.print((int)entry.registerCode);
   Serial.print(": ");
@@ -2230,6 +2216,47 @@ static bool handleConsolePanelLock(const String& upper) {
   return replyFeature(status, "PANELLOCK", on, panelLockText, speakPanelLock);
 }
 
+// DATAMODE? | DATAMODE OFF | ON | TOGGLE, on the IC-7760 also 1 | 2 | 3.
+static bool handleConsoleDataMode(const String& upper) {
+  uint8_t mode = 0;
+  if (upper == "DATAMODE?") return replyFeature(dataModeQuery(mode), "DATAMODE?", mode, dataModeText, speakDataMode);
+  if (!upper.startsWith("DATAMODE ")) return false;
+  const String arg = upper.substring(9);
+  FeatureStatus status = FeatureStatus::Ok;
+  if (arg == "TOGGLE") {
+    status = dataModeQuery(mode);
+    mode = mode ? 0 : 1;
+  } else if (arg == "ON") {
+    mode = 1;
+  } else if (arg.length() == 1 && arg[0] >= '1' && arg[0] <= '3') {
+    mode = (uint8_t)(arg[0] - '0');
+  } else if (arg != "OFF") {
+    status = FeatureStatus::Invalid;
+  }
+  if (status == FeatureStatus::Ok) status = dataModeSet(mode);
+  return replyFeature(status, "DATAMODE", mode, dataModeText, speakDataMode);
+}
+
+// ROOFING? | ROOFING <Hz>.
+static bool handleConsoleRoofing(const String& upper) {
+  uint16_t hz = 0;
+  if (upper == "ROOFING?") return replyFeature(roofingQuery(hz), "ROOFING?", hz, roofingText, speakRoofing);
+  if (!upper.startsWith("ROOFING ")) return false;
+  const long wanted = upper.substring(8).toInt();
+  hz = wanted > 0 && wanted <= 12000 ? (uint16_t)wanted : 0;
+  return replyFeature(roofingSet(hz), "ROOFING", hz, roofingText, speakRoofing);
+}
+
+// ANTENNA? | ANTENNA 1 | 2 | 3. The FT-817 has ANT (handleConsoleFt817AntennaSet).
+static bool handleConsoleAntenna(const String& upper) {
+  uint8_t number = 0;
+  if (upper == "ANTENNA?") return replyFeature(antennaQuery(number), "ANTENNA?", number, antennaText, speakAntenna);
+  if (!upper.startsWith("ANTENNA ")) return false;
+  const long wanted = upper.substring(8).toInt();
+  number = wanted > 0 && wanted <= 9 ? (uint8_t)wanted : 0;
+  return replyFeature(antennaSet(number), "ANTENNA", number, antennaText, speakAntenna);
+}
+
 // KNOB? | KNOB AUTO | SQL | RFSQL | RFGAIN | TOGGLE over CAT, those the radio has; TOGGLE the next
 // one. The FT-8x7 has its own (handleConsoleFt8x7FlagSet).
 static bool handleConsoleRfSqlKnob(const String& upper) {
@@ -2361,6 +2388,8 @@ static bool handleConsoleTxAudioSet(const String& line, const String& upper) {
       uint8_t gainLo = 0;
       uint8_t gainHi = 100;
       if (voxGainRange(gainLo, gainHi)) lo = gainLo, hi = gainHi;
+    } else if (level == Level::Mic) {
+      hi = micGainMax();
     } else if (level == Level::VoxDelay) {
       hi = 3000;
       (void)voxDelayRange(lo, hi);
@@ -3768,6 +3797,59 @@ static bool cmdTxfreqQuery(const ConsoleInput&) {
   Serial.println(" MHz");
   if (g_speechEnabled) speakDigitsAndPoint(hzToMHzString3(hz));
   return true;
+}
+
+static bool cmdVfoAEqB(const ConsoleInput&) {
+  muteTuningSpeechAfterOwnChange();
+  if (!copyVfo()) { reportCommandFailure("VFO A=B", "failed"); return true; }
+  (void)refreshTuningAfterOwnChange();
+  Serial.println("VFO A=B");
+  speakDone("a equals b");
+  return true;
+}
+
+static bool cmdVfoSwap(const ConsoleInput&) {
+  muteTuningSpeechAfterOwnChange();
+  if (!swapVfo() || !refreshTuningAfterOwnChange()) { reportCommandFailure("VFO SWAP", "failed"); return true; }
+  const uint64_t hz = live.freqHz;
+  Serial.print("VFO SWAP: ");
+  Serial.print(hzToMHzString3(hz));
+  Serial.println(" MHz");
+  if (g_speechEnabled) speakDigitsAndPoint(hzToMHzString3(hz));
+  return true;
+}
+
+static bool cmdBandQuery(const ConsoleInput&) {
+  BandState state;
+  return replyFeature(bandQuery(state), "BAND?", state, bandText, speakBand);
+}
+
+// BAND <metres> (70 for 70 cm) | UP | DOWN.
+static bool cmdBandArg(const ConsoleInput& in) {
+  String arg = in.upper.substring(5);
+  arg.trim();
+  BandState state;
+  const bool up = arg == "UP";
+  uint8_t band = 0;
+  if (up || arg == "DOWN") {
+    if (!bandSetSupported()) return replyFeature(FeatureStatus::Unsupported, "BAND", state, bandText, speakBand);
+    const FeatureStatus status = bandQuery(state);
+    if (status != FeatureStatus::Ok) return replyFeature(status, "BAND", state, bandText, speakBand);
+    band = bandBeside(state, up ? 1 : -1);
+    if (!band) {
+      Serial.println(up ? "BAND -> maximum" : "BAND -> minimum");
+      speakLimit(up);
+      return true;
+    }
+  } else {
+    const long metres = arg.toInt();
+    if (metres < 1 || metres > 160 || !bandLowHz((uint8_t)metres)) {
+      Serial.println("BAND -> invalid (use 160 80 60 40 30 20 17 15 12 10 6 4 2, 70 for 70 cm, UP or DOWN)");
+      return true;
+    }
+    band = (uint8_t)metres;
+  }
+  return replyFeature(bandSet(band, state), "BAND", state, bandText, speakBand);
 }
 
 static bool cmdVfoA(const ConsoleInput&) {

@@ -578,7 +578,7 @@ bool asciiSetCwPitch(const RadioProfile& sp, uint16_t hz) {
   return false;
 }
 
-// SD: on the FTDX10 a step of the VD table, on the FT-891 and TS-480 ms (their manuals, Hamlib).
+// SD: on the FTDX10 a step of the VD table, on the FTDX101, FT-891 and TS-480 ms (settings.cwDelay).
 bool asciiQueryCwDelayMs(const RadioProfile& sp, uint16_t& msOut, uint32_t timeoutMs) {
   const SettingEncodings& enc = sp.settings;
   if (!sp.caps.getCwDelay || enc.cwDelay == VoxDelayEncoding::None) return false;
@@ -742,32 +742,38 @@ bool asciiQueryYaesuTxState(const RadioProfile& sp, bool& txOut, uint32_t timeou
   return yaesuTxStateDecode(line.c_str() + 2, txOut);
 }
 
-// PROC, mic gain and VOX on the Yaesu ASCII radios and the TS-480. Both use MG, VX, VG and VD;
+// PROC, mic gain and VOX on the Yaesu ASCII radios and the TS-480, by the profile's caps; the KX2 has
+// MG and reads VX (the programmer's reference, Hamlib). The others all use MG, VX, VG and VD;
 // the Yaesus answer PR0 and PL with one level, the TS-480 PR, and PL with an input and an
 // output level (its PC command reference; Hamlib kenwood.c agrees).
-static bool asciiHasTxSettings(const RadioProfile& sp) {
-  return sp.protocol == PROTO_YAESU_FTDX_ASCII || sp.protocol == PROTO_KENWOOD_ASCII;
+static bool asciiHasTxSetting(const RadioProfile& sp, bool cap) {
+  return isAsciiProtocol(sp.protocol) && cap;
 }
 
 static bool isKenwood(const RadioProfile& sp) {
   return sp.protocol == PROTO_KENWOOD_ASCII;
 }
 
-// The FTDX10 manual says 1 = off and 2 = on. Hamlib found that the FTDX101, FT-891 and
-// FT-991, whose manuals say the same, answer 0 = off and 1 = on, and flrig reads the FT-891 so;
-// the FTDX10 is untested, so this follows them. 2 can only mean on. The TS-480 answers PR0 or
-// PR1.
+// PR and PL: not on an Elecraft, whatever the caps (EXPERIMENTAL ON has them all).
+static bool asciiHasProc(const RadioProfile& sp, bool cap) {
+  return asciiHasTxSetting(sp, cap) && sp.protocol != PROTO_ELECRAFT_ASCII;
+}
+
+// The FTDX10, FTDX101 and FT-891 manuals say 1 = off and 2 = on. The HamPod Yaesu firmware does so on
+// the FTDX10 and FTDX101 (settings.procOneIsOff); Hamlib has 0 = off and 1 = on for all three, and
+// flrig reads the FT-891 so. The TS-480 answers PR0 or PR1.
 bool asciiQueryProc(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs) {
-  if (!asciiHasTxSettings(sp)) return false;
+  if (!asciiHasProc(sp, sp.caps.getProc)) return false;
   const char* prefix = isKenwood(sp) ? "PR" : "PR0";
   AsciiReply line;
   if (!transactAsciiCommand(isKenwood(sp) ? "PR;" : "PR0;", line, prefix, timeoutMs)) return false;
   const size_t at = strlen(prefix);
   if (line.length() <= at) return false;
   const char state = line[at];
-  if (state == '0') { onOut = false; return true; }
-  if (state == '1' || (!isKenwood(sp) && state == '2')) { onOut = true; return true; }
-  return false;
+  if (!isKenwood(sp)) return yaesuProcDecode(sp.settings.procOneIsOff, state, onOut);
+  if (state != '0' && state != '1') return false;
+  onOut = state == '1';
+  return true;
 }
 
 // The TS-480's PL: the input level, which Hamlib reads as the processor level, and the output
@@ -779,7 +785,7 @@ static bool kenwoodQueryProcLevels(uint8_t& inputOut, uint8_t& outputOut, uint32
 }
 
 bool asciiQueryProcLevel(const RadioProfile& sp, uint8_t& levelOut, uint32_t timeoutMs) {
-  if (!asciiHasTxSettings(sp)) return false;
+  if (!asciiHasProc(sp, sp.caps.getProc)) return false;
   if (isKenwood(sp)) {
     uint8_t output = 0;
     return kenwoodQueryProcLevels(levelOut, output, timeoutMs);
@@ -804,25 +810,27 @@ static bool asciiQueryLevel(const char* code, uint8_t max, uint8_t& levelOut, ui
   return true;
 }
 
+// Up to 100 whatever settings.micGainMax: a KX2 set above 60 at its knob is read as it is.
 bool asciiQueryMicGain(const RadioProfile& sp, uint8_t& levelOut, uint32_t timeoutMs) {
-  return asciiHasTxSettings(sp) && asciiQueryLevel("MG", 100, levelOut, timeoutMs);
+  return asciiHasTxSetting(sp, sp.caps.getMicGain) && asciiQueryLevel("MG", 100, levelOut, timeoutMs);
 }
 
 bool asciiQueryVox(const RadioProfile& sp, bool& onOut, uint32_t timeoutMs) {
   uint8_t value = 0;
-  if (!asciiHasTxSettings(sp) || !asciiQueryLevel("VX", 1, value, timeoutMs)) return false;
+  if (!asciiHasTxSetting(sp, sp.caps.getVox) || !asciiQueryLevel("VX", 1, value, timeoutMs)) return false;
   onOut = value == 1;
   return true;
 }
 
 bool asciiQueryVoxGain(const RadioProfile& sp, uint8_t& levelOut, uint32_t timeoutMs) {
-  return asciiHasTxSettings(sp) && asciiQueryLevel("VG", sp.settings.voxGainMax, levelOut, timeoutMs);
+  return asciiHasTxSetting(sp, sp.caps.getVox && sp.settings.voxGainMax > 0) &&
+         asciiQueryLevel("VG", sp.settings.voxGainMax, levelOut, timeoutMs);
 }
 
 // VD answers a step (cat_setting_codec.h) or ms, as the profile's settings say.
 bool asciiQueryVoxDelayMs(const RadioProfile& sp, uint16_t& msOut, uint32_t timeoutMs) {
   const VoxDelayEncoding encoding = sp.settings.voxDelay;
-  if (!asciiHasTxSettings(sp) || encoding == VoxDelayEncoding::None) return false;
+  if (!asciiHasTxSetting(sp, sp.caps.getVox) || encoding == VoxDelayEncoding::None) return false;
   AsciiReply line;
   if (!transactAsciiCommand("VD;", line, "VD", timeoutMs)) return false;
   uint64_t value = 0;
@@ -840,17 +848,18 @@ bool asciiQueryVoxDelayMs(const RadioProfile& sp, uint16_t& msOut, uint32_t time
 // Sends "<code><level, 3 digits>;" and reads it back with query.
 template <typename Query>
 static bool asciiSetLevel(const RadioProfile& sp, const char* code, uint8_t level, uint8_t max, Query query) {
-  if (!asciiHasTxSettings(sp) || level > max) return false;
+  if (!isAsciiProtocol(sp.protocol) || level > max) return false;
   char cmd[8];
   snprintf(cmd, sizeof(cmd), "%s%03u;", code, (unsigned)level);
   return asciiSendAndVerify(sp, cmd, query, level);
 }
 
-// Yaesu: PR01 / PR00 as Hamlib and flrig send on the FT-891 (Hamlib also on the FTDX101 and
-// FT-991); the FTDX10 manual's 2 = on is tried when 1 does not read back as on. TS-480: PR1 / PR0.
+// FTDX10 and FTDX101: PR02 / PR01. FT-891: PR01 / PR00 as Hamlib and flrig send; its manual's 2 = on is
+// tried when 1 does not read back as on. TS-480: PR1 / PR0.
 bool asciiSetProc(const RadioProfile& sp, bool on) {
-  if (!asciiHasTxSettings(sp) || !sp.caps.setProc) return false;
+  if (!asciiHasProc(sp, sp.caps.setProc)) return false;
   if (isKenwood(sp)) return asciiSendAndVerify(sp, on ? "PR1;" : "PR0;", asciiQueryProc, on);
+  if (sp.settings.procOneIsOff) return asciiSendAndVerify(sp, on ? "PR02;" : "PR01;", asciiQueryProc, on);
   if (asciiSendAndVerify(sp, on ? "PR01;" : "PR00;", asciiQueryProc, on)) return true;
   return on && asciiSendAndVerify(sp, "PR02;", asciiQueryProc, true);
 }
@@ -858,7 +867,7 @@ bool asciiSetProc(const RadioProfile& sp, bool on) {
 // The TS-480 sets the input level and keeps the output level it has (Hamlib sets both to the
 // one value).
 bool asciiSetProcLevel(const RadioProfile& sp, uint8_t level) {
-  if (!sp.caps.setProc) return false;
+  if (!asciiHasProc(sp, sp.caps.setProc)) return false;
   if (!isKenwood(sp)) return asciiSetLevel(sp, "PL", level, 100, asciiQueryProcLevel);
   if (level > 100) return false;
   uint8_t input = 0;
@@ -873,22 +882,22 @@ bool asciiSetProcLevel(const RadioProfile& sp, uint8_t level) {
 
 bool asciiSetMicGain(const RadioProfile& sp, uint8_t level) {
   if (!sp.caps.setMicGain) return false;
-  return asciiSetLevel(sp, "MG", level, 100, asciiQueryMicGain);
+  return asciiSetLevel(sp, "MG", level, sp.settings.micGainMax, asciiQueryMicGain);
 }
 
 bool asciiSetVox(const RadioProfile& sp, bool on) {
-  if (!asciiHasTxSettings(sp) || !sp.caps.setVox) return false;
+  if (!asciiHasTxSetting(sp, sp.caps.setVox)) return false;
   return asciiSendAndVerify(sp, on ? "VX1;" : "VX0;", asciiQueryVox, on);
 }
 
 bool asciiSetVoxGain(const RadioProfile& sp, uint8_t level) {
-  if (!sp.caps.setVox) return false;
+  if (!sp.caps.setVox || sp.settings.voxGainMax == 0) return false;
   return asciiSetLevel(sp, "VG", level, sp.settings.voxGainMax, asciiQueryVoxGain);
 }
 
 bool asciiSetVoxDelayMs(const RadioProfile& sp, uint16_t ms) {
   const SettingEncodings& enc = sp.settings;
-  if (!asciiHasTxSettings(sp) || !sp.caps.setVox || enc.voxDelay == VoxDelayEncoding::None) return false;
+  if (!asciiHasTxSetting(sp, sp.caps.setVox) || enc.voxDelay == VoxDelayEncoding::None) return false;
   char cmd[10];
   uint16_t expected = 0;
   if (enc.voxDelay == VoxDelayEncoding::YaesuSteps) {
@@ -919,10 +928,6 @@ bool asciiSelectVfoA(const RadioProfile& sp) {
 
 bool asciiSelectVfoB(const RadioProfile& sp) {
   return asciiSendSimpleCommand(sp.commands->vfoBCmd);
-}
-
-bool asciiSwapVfo(const RadioProfile& sp) {
-  return asciiSendSimpleCommand(sp.commands->vfoSwapCmd);
 }
 
 bool asciiQueryVfoFrequency(const RadioProfile& sp, bool targetVfoA, uint64_t& hzOut, uint32_t timeoutMs) {

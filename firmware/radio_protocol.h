@@ -62,6 +62,20 @@ bool queryRxTxStatus(bool& txOut, uint32_t timeoutMs = kCatReplyTimeoutMs);
 bool queryTxFrequency(uint64_t& hzOut, uint32_t timeoutMs = kCatReplyTimeoutMs);
 bool selectVfoA();
 bool selectVfoB();
+// caps.copyVfo and swapVfo, by one command of the radio's; read back.
+bool copyVfo();
+bool swapVfo();
+// The Icom data mode, the Yaesu roofing filter in Hz and antenna; radio_features has the checks.
+bool queryDataMode(uint8_t& modeOut, uint32_t timeoutMs);
+bool setDataMode(uint8_t mode);
+bool queryRoofing(uint16_t& hzOut, uint32_t timeoutMs);
+bool setRoofing(uint16_t hz);
+bool queryAntenna(uint8_t& numberOut, uint32_t timeoutMs);
+bool setAntenna(uint8_t number);
+// An ASCII radio's band command (settings.band); radio_features bandSet is the one for callers.
+bool selectBand(uint8_t band);
+// The frequency whose band selectBand changes; queryFrequency on the radios without a call of their own.
+bool queryBandFrequency(uint64_t& hzOut, uint32_t timeoutMs);
 bool queryVfoFrequency(bool targetVfoA, uint64_t& hzOut, uint32_t timeoutMs = kCatReplyTimeoutMs);
 bool setVfoFrequency(bool targetVfoA, uint64_t hz);
 bool queryVfoMode(bool targetVfoA, uint8_t& modeOut, uint8_t& filterOut, uint32_t timeoutMs = kCatReplyTimeoutMs);

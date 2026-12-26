@@ -18,6 +18,14 @@ bool refreshLiveMode() {
   return true;
 }
 
+bool refreshTuningAfterOwnChange() {
+  live.modeValid = false;
+  const bool ok = refreshLiveFrequency();
+  if (ok) rememberAnnouncedFrequency(live.freqHz);
+  (void)refreshLiveMode();
+  return ok;
+}
+
 bool refreshLiveSmeter() {
   int32_t raw = 0;
   if (!querySMeterRaw(raw)) return false;

@@ -46,6 +46,20 @@ enum class RxFilterEncoding : uint8_t {
   YaesuFt891,    // IS0 with an on digit, its 4-digit EX cut menus; no width (it depends on NA)
   KenwoodTs480,  // SL and SH, the slope tune cuts in SSB, FM and AM; FW, the width in CW and FSK
   KenwoodTs2000, // the same commands, but the TS-2000's high cuts (1400..5000 Hz in SSB and FM), and BP
+  ElecraftBw,    // BWnnnn, the width in 10 Hz units (KX2)
+};
+
+// How a radio changes band (radio_band_codec.h).
+enum class RadioBandEncoding : uint8_t {
+  None,
+  YaesuFtdx10,   // BSnn, 160 to 6 m
+  YaesuFtdx101,  // the same and 4 m
+  YaesuFt891,    // the same as the FTDX10 but no 60 m
+  ElecraftKx2,   // BNnn, 80 to 10 m
+  CivStackHf,    // the newest band stacking register, 1A 01 01..10 and 11 general (IC-7300, IC-7760)
+  CivStackVhf,   // the same with 11 WFM, 12 air, 13 144, 14 430 and 15 general (IC-705, IC-7110)
+  KenwoodHf,     // BU and BD, one band up or down (TS-480)
+  KenwoodVhf,    // the same with 2 m and 70 cm (TS-2000)
 };
 
 // How a Kenwood numbers the CTCSS tones in TN and CN (cat_setting_codec.h kenwoodCtcssTone*).

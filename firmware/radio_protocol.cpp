@@ -323,6 +323,17 @@ struct ProtocolOps {
   bool (*queryTxFrequency)(const RadioProfile&, uint64_t&, uint32_t) = nullptr;
   bool (*selectVfoA)(const RadioProfile&) = nullptr;
   bool (*selectVfoB)(const RadioProfile&) = nullptr;
+  bool (*copyVfo)(const RadioProfile&) = nullptr;
+  bool (*swapVfo)(const RadioProfile&) = nullptr;
+  bool (*selectBand)(const RadioProfile&, uint8_t) = nullptr;
+  // Null: queryFrequency.
+  bool (*queryBandFrequency)(const RadioProfile&, uint64_t&, uint32_t) = nullptr;
+  bool (*queryDataMode)(const RadioProfile&, uint8_t&, uint32_t) = nullptr;
+  bool (*setDataMode)(const RadioProfile&, uint8_t) = nullptr;
+  bool (*queryRoofing)(const RadioProfile&, uint16_t&, uint32_t) = nullptr;
+  bool (*setRoofing)(const RadioProfile&, uint16_t) = nullptr;
+  bool (*queryAntenna)(const RadioProfile&, uint8_t&, uint32_t) = nullptr;
+  bool (*setAntenna)(const RadioProfile&, uint8_t) = nullptr;
   bool (*queryVfoFrequency)(const RadioProfile&, bool, uint64_t&, uint32_t) = nullptr;
   bool (*setVfoFrequency)(const RadioProfile&, bool, uint64_t) = nullptr;
   bool (*canSetVfoFrequency)(const RadioProfile&, bool) = nullptr;
@@ -387,6 +398,10 @@ static constexpr ProtocolOps kCivOps = {
     .queryTxFrequency = civQueryTxFrequency,
     .selectVfoA = civSelectVfoA,
     .selectVfoB = civSelectVfoB,
+    .copyVfo = civCopyVfo,
+    .swapVfo = civSwapVfo,
+    .queryDataMode = civQueryDataMode,
+    .setDataMode = civSetDataMode,
     .queryVfoFrequency = civQueryVfoFrequency,
     .setVfoFrequency = civSetVfoFrequency,
     .canSetVfoFrequency = civCanSetVfoFrequency,
@@ -401,7 +416,7 @@ static constexpr ProtocolOps kCivOps = {
     .setRitOffsetHz = civSetRitOffsetHz,
 };
 
-// Elecraft, and the base of the other ASCII radios.
+// The base of the ASCII radios.
 static constexpr ProtocolOps kAsciiOps = {
     .queryFrequency = asciiQueryFrequency,
     .setFrequency = asciiSetFrequency,
@@ -424,6 +439,10 @@ static constexpr ProtocolOps kAsciiOps = {
     .startTune = asciiStartTune,
     .selectVfoA = asciiSelectVfoA,
     .selectVfoB = asciiSelectVfoB,
+    .copyVfo = asciiCopyVfo,
+    .swapVfo = asciiSwapVfo,
+    .selectBand = asciiSelectBand,
+    .queryBandFrequency = asciiQueryBandFrequency,
     .queryVfoFrequency = asciiQueryVfoFrequency,
     .setVfoFrequency = asciiSetVfoFrequency,
     .canSetVfoFrequency = asciiCanSetVfoFrequency,
@@ -431,7 +450,19 @@ static constexpr ProtocolOps kAsciiOps = {
     .setSplit = asciiSetSplit,
 };
 
-// The Yaesu FTDX family: the ASCII calls, with its own VFO handling, TX state, TX frequency, TX
+// Elecraft: the ASCII calls, with its own TX state, TX frequency and RIT.
+static constexpr ProtocolOps kElecraftOps = [] {
+  ProtocolOps ops = kAsciiOps;
+  ops.queryRxTxStatus = elecraftQueryRxTxStatus;
+  ops.queryTxFrequency = elecraftQueryTxFrequency;
+  ops.queryRitEnabled = elecraftQueryRitEnabled;
+  ops.setRitEnabled = elecraftSetRitEnabled;
+  ops.queryRitOffsetHz = elecraftQueryRitOffsetHz;
+  ops.setRitOffsetHz = elecraftSetRitOffsetHz;
+  return ops;
+}();
+
+// The Yaesu FTDX family: the ASCII calls, with its own VFO handling, TX state, TX frequency, RIT, TX
 // monitor and RF/SQL knob.
 static constexpr ProtocolOps kYaesuFtdxOps = [] {
   ProtocolOps ops = kAsciiOps;
@@ -444,6 +475,14 @@ static constexpr ProtocolOps kYaesuFtdxOps = [] {
   ops.canSetVfoMode = capsCanSetVfoMode;
   ops.queryMonitorEnabled = asciiQueryMonitorEnabled;
   ops.setMonitorEnabled = asciiSetMonitorEnabled;
+  ops.queryRoofing = yaesuQueryRoofing;
+  ops.setRoofing = yaesuSetRoofing;
+  ops.queryAntenna = yaesuQueryAntenna;
+  ops.setAntenna = yaesuSetAntenna;
+  ops.queryRitEnabled = yaesuQueryRitEnabled;
+  ops.setRitEnabled = yaesuSetRitEnabled;
+  ops.queryRitOffsetHz = yaesuQueryRitOffsetHz;
+  ops.setRitOffsetHz = yaesuSetRitOffsetHz;
   ops.queryRfSqlKnob = asciiQueryRfSqlKnob;
   ops.setRfSqlKnob = asciiSetRfSqlKnob;
   return ops;
@@ -525,7 +564,7 @@ static const ProtocolOps& currentOps() {
   switch (currentProtocolType()) {
     case PROTO_CIV: return kCivOps;
     case PROTO_KENWOOD_ASCII: return kKenwoodOps;
-    case PROTO_ELECRAFT_ASCII: return kAsciiOps;
+    case PROTO_ELECRAFT_ASCII: return kElecraftOps;
     case PROTO_YAESU_FTDX_ASCII: return kYaesuFtdxOps;
     case PROTO_YAESU_FT8X7: return kFt8x7Ops;
     case PROTO_YAESU_FT847: return kFt847Ops;
@@ -544,10 +583,11 @@ bool protocolSupportsTuner() { return currentOps().queryTuner != nullptr; }
 bool protocolSupportsMonitor() { return currentOps().queryMonitorEnabled != nullptr; }
 bool protocolSupportsTransceive() { return currentOps().queryTransceiveEnabled != nullptr; }
 bool protocolSupportsBandStack() {
-  return currentOps().queryBandStackEntry != nullptr && currentProfile().caps.getBandStack;
+  const RadioProfile& sp = currentProfile();
+  return currentOps().queryBandStackEntry && sp.caps.getBandStack && sp.settings.band != RadioBandEncoding::None;
 }
 // The RIT offset keys too. The FT-8x7 has RIT on/off only (queryRitEnabled, setRitEnabled).
-bool protocolSupportsRit() { return currentOps().setRitOffsetHz != nullptr; }
+bool protocolSupportsRit() { return currentOps().setRitOffsetHz != nullptr && currentProfile().caps.getRit; }
 
 // ---- radio_protocol.h ----
 
@@ -619,6 +659,19 @@ bool queryRxTxStatus(bool& txOut, uint32_t timeoutMs) { return callOp<&ProtocolO
 bool queryTxFrequency(uint64_t& hzOut, uint32_t timeoutMs) { return callOp<&ProtocolOps::queryTxFrequency>(hzOut, timeoutMs); }
 bool selectVfoA() { return callOp<&ProtocolOps::selectVfoA>(); }
 bool selectVfoB() { return callOp<&ProtocolOps::selectVfoB>(); }
+bool copyVfo() { return callOp<&ProtocolOps::copyVfo>(); }
+bool swapVfo() { return callOp<&ProtocolOps::swapVfo>(); }
+bool queryDataMode(uint8_t& modeOut, uint32_t timeoutMs) { return callOp<&ProtocolOps::queryDataMode>(modeOut, timeoutMs); }
+bool setDataMode(uint8_t mode) { return callOp<&ProtocolOps::setDataMode>(mode); }
+bool queryRoofing(uint16_t& hzOut, uint32_t timeoutMs) { return callOp<&ProtocolOps::queryRoofing>(hzOut, timeoutMs); }
+bool setRoofing(uint16_t hz) { return callOp<&ProtocolOps::setRoofing>(hz); }
+bool queryAntenna(uint8_t& numberOut, uint32_t timeoutMs) { return callOp<&ProtocolOps::queryAntenna>(numberOut, timeoutMs); }
+bool setAntenna(uint8_t number) { return callOp<&ProtocolOps::setAntenna>(number); }
+bool selectBand(uint8_t band) { return callOp<&ProtocolOps::selectBand>(band); }
+bool queryBandFrequency(uint64_t& hzOut, uint32_t timeoutMs) {
+  if (!currentOps().queryBandFrequency) return queryFrequency(hzOut, timeoutMs);
+  return callOp<&ProtocolOps::queryBandFrequency>(hzOut, timeoutMs);
+}
 
 bool queryVfoFrequency(bool targetVfoA, uint64_t& hzOut, uint32_t timeoutMs) {
   return callOp<&ProtocolOps::queryVfoFrequency>(targetVfoA, hzOut, timeoutMs);

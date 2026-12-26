@@ -1,6 +1,6 @@
 // The receive filter settings over ASCII CAT: the Yaesu newcat SH, IS, NA, BP0, CO0 and the EX cut
-// menus, the TS-480 and TS-2000 SL, SH and FW, the TS-2000 BP. The encodings are in rx_filter_codec.h;
-// each set is read back.
+// menus, the TS-480 and TS-2000 SL, SH and FW, the TS-2000 BP, the KX2 BW. The encodings are in
+// rx_filter_codec.h; each set is read back.
 
 #include "protocol_ops_ascii.h"
 
@@ -17,6 +17,11 @@ bool isYaesuFilter(const RadioProfile& sp) {
 
 bool isKenwoodFilter(const RadioProfile& sp) {
   return sp.protocol == PROTO_KENWOOD_ASCII && rxFilterEncodingIsKenwood(sp.settings.rxFilter);
+}
+
+// The KX2: only the width.
+bool isElecraftFilter(const RadioProfile& sp) {
+  return sp.protocol == PROTO_ELECRAFT_ASCII && sp.settings.rxFilter == RxFilterEncoding::ElecraftBw;
 }
 
 // cmd, then the reply that starts with prefix: what follows the prefix.
@@ -37,6 +42,19 @@ RxFilterRead queryKenwoodWidth(const RxFilterScale& scale, int16_t& valueOut, ui
   if (scale.valueOf(rxFilterScaleCodeOf(scale, hz)) != hz) return RxFilterRead::Unknown;
   valueOut = (int16_t)hz;
   return RxFilterRead::Ok;
+}
+
+bool queryElecraftWidth(uint16_t& hzOut, uint32_t timeoutMs) {
+  AsciiReply rest;
+  return transactAfterPrefix("BW;", "BW", rest, timeoutMs) && elecraftWidthDecode(rest.c_str(), hzOut);
+}
+
+// The radio may round the width to its own steps, by less than one of the scale's 50 Hz.
+bool setElecraftWidth(uint16_t hz) {
+  char cmd[8];
+  uint16_t readBack = 0;
+  return elecraftWidthEncode(hz, cmd, sizeof(cmd)) && asciiSendSimpleCommand(cmd) &&
+         queryElecraftWidth(readBack, kCatReplyTimeoutMs) && readBack < hz + 50 && hz < readBack + 50;
 }
 
 bool isKenwoodWidth(const RadioProfile& sp, RxFilterLevel level) {
@@ -106,20 +124,21 @@ bool encodeNumber(const RadioProfile& sp, RxFilterLevel level, int16_t value, ch
 }
 
 bool filterReady(const RadioProfile& sp, RxFilterLevel level, bool set) {
-  return rxFilterLevelCap(sp.caps, level, set) && (isYaesuFilter(sp) || isKenwoodFilter(sp));
+  return rxFilterLevelCap(sp.caps, level, set) && (isYaesuFilter(sp) || isKenwoodFilter(sp) || isElecraftFilter(sp));
 }
 
 }  // namespace
 
 bool asciiQueryFilterModeGroup(const RadioProfile& sp, FilterModeGroup& out, uint32_t timeoutMs) {
-  if (!isYaesuFilter(sp) && !isKenwoodFilter(sp)) return false;
+  if (!isYaesuFilter(sp) && !isKenwoodFilter(sp) && !isElecraftFilter(sp)) return false;
   if (!sp.caps.getMode || !sp.commands->modeGet[0]) return false;
   AsciiReply rest;
   if (!transactAfterPrefix(sp.commands->modeGet, sp.commands->modeReplyPrefix, rest, timeoutMs) || !rest.length()) {
     return false;
   }
   const char code = rest[0];
-  out = isKenwoodFilter(sp) ? kenwoodFilterModeGroup(code) : yaesuFilterModeGroup(code);
+  // Elecraft numbers its modes as Kenwood.
+  out = isYaesuFilter(sp) ? yaesuFilterModeGroup(code) : kenwoodFilterModeGroup(code);
   return true;
 }
 
@@ -132,6 +151,12 @@ RxFilterRead asciiQueryRxFilterLevel(const RadioProfile& sp, RxFilterLevel level
   RxFilterScale scale;
   uint8_t code = 0;
   if (!rxFilterScaleFor(sp.settings.rxFilter, level, group, scale)) return RxFilterRead::NoReply;
+  if (isElecraftFilter(sp)) {
+    uint16_t hz = 0;
+    if (!queryElecraftWidth(hz, timeoutMs)) return RxFilterRead::NoReply;
+    valueOut = (int16_t)hz;
+    return RxFilterRead::Ok;
+  }
   if (isKenwoodWidth(sp, level)) return queryKenwoodWidth(scale, valueOut, timeoutMs);
   if (!queryCode(sp, level, group, code, timeoutMs)) return RxFilterRead::NoReply;
   if (!scale.has(code)) return RxFilterRead::Unknown;
@@ -149,6 +174,7 @@ bool asciiSetRxFilterLevel(const RadioProfile& sp, RxFilterLevel level, FilterMo
     if (value < 0 || !rxFilterScaleFor(sp.settings.rxFilter, level, group, scale)) return false;
     const uint8_t code = rxFilterScaleCodeOf(scale, (uint16_t)value);
     if (scale.valueOf(code) != (uint16_t)value) return false;
+    if (isElecraftFilter(sp)) return setElecraftWidth((uint16_t)value);
     const bool encoded = isKenwoodWidth(sp, level) ? kenwoodWidthEncode((uint16_t)value, cmd, sizeof(cmd))
                                                    : encodeCode(sp, level, group, code, cmd, sizeof(cmd));
     if (!encoded) return false;
@@ -173,4 +199,28 @@ bool asciiSetRxFilterSwitch(const RadioProfile& sp, RxFilterSwitch sw, bool on) 
   if (!asciiSendSimpleCommand(cmd)) return false;
   bool readBack = false;
   return asciiQueryRxFilterSwitch(sp, sw, readBack, kCatReplyTimeoutMs) && readBack == on;
+}
+
+// The roofing filter: RF01..5 set it, RF0 answers 6..9 and A for the same five (the FTDX10 and FTDX101
+// CAT manuals, Hamlib newcat).
+bool yaesuQueryRoofing(const RadioProfile& sp, uint16_t& hzOut, uint32_t timeoutMs) {
+  if (sp.protocol != PROTO_YAESU_FTDX_ASCII || !sp.settings.roofingHz[0]) return false;
+  AsciiReply line;
+  uint8_t number = 0;
+  if (!transactAsciiCommand("RF0;", line, "RF0", timeoutMs) || !yaesuRoofingDecode(line.c_str()[3], number)) {
+    return false;
+  }
+  hzOut = sp.settings.roofingHz[number - 1];
+  return hzOut != 0;
+}
+
+bool yaesuSetRoofing(const RadioProfile& sp, uint16_t hz) {
+  if (sp.protocol != PROTO_YAESU_FTDX_ASCII || !hz) return false;
+  for (uint8_t i = 0; i < 5; ++i) {
+    if (sp.settings.roofingHz[i] != hz) continue;
+    char cmd[8];
+    snprintf(cmd, sizeof(cmd), "RF0%u;", (unsigned)(i + 1));
+    return asciiSendAndVerify(sp, cmd, yaesuQueryRoofing, hz);
+  }
+  return false;
 }
