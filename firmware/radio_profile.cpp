@@ -258,8 +258,7 @@ void applyProfile(uint8_t slot, bool report) {
 }
 
 void speakCurrentProfile() {
-  speakProfileIdentityFromSlot(g_profileId, false);
-  speakValueOk();
+  speakProfileIdentityFromSlot(g_profileId, g_verboseSpeech);
 }
 
 static void saveConnectionAndReapply(uint8_t civAddr, uint32_t baud) {

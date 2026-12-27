@@ -20,7 +20,7 @@ void setTuningSpeechEnabled(bool enabled) {
 void speakVerboseState() {
   if (!g_speechEnabled) return;
   speakToken("verbose");
-  playSilenceMs(60);
+  playNameGap();
   speakToken(g_verboseSpeech ? "on" : "off");
 }
 
@@ -110,19 +110,47 @@ void queryBank9Volume() {
 
 void queryBank9Speed() {
   printKeypadAction("SPEED?");
-  printKeypadStatus("SPEED {}", speechSpeedName(g_speechSpeed));
+  printKeypadStatus("SPEED {}", g_speechSpeed);
   speakSpeechSpeed();
 }
 
-// Slow, normal, fast, slow again; said at the new speed.
+// 1 to 5, then 1 again; said at the new speed.
 void stepBank9Speed() {
   printKeypadAction("SPEED NEXT");
-  const SpeechSpeed next = (SpeechSpeed)(((uint8_t)g_speechSpeed + 1) % SPEECH_SPEED_COUNT);
+  const uint8_t next = g_speechSpeed < SPEECH_SPEED_MAX ? g_speechSpeed + 1 : SPEECH_SPEED_MIN;
   applySpeechSpeed(next);
-  saveSpeechSpeedToNvs((uint8_t)next);
-  printKeypadStatus("SPEED {}", speechSpeedName(next));
+  saveSpeechSpeedToNvs(next);
+  printKeypadStatus("SPEED {}", next);
   speakSpeechSpeed();
   speakValueOk();
+}
+
+void queryBank9Voice() {
+  printKeypadAction("TTSVOICE?");
+  printKeypadStatus("TTSVOICE {}", speechVoiceName(g_speechVoice));
+  speakSpeechVoice();
+}
+
+// One voice on or back, round the list; said in the new voice.
+static void stepVoice(int8_t dir) {
+  const uint8_t n = SPEECH_VOICE_COUNT;
+  const SpeechVoice next = (SpeechVoice)(((uint8_t)g_speechVoice + (dir > 0 ? 1 : n - 1)) % n);
+  applySpeechVoice(next);
+  saveSpeechVoiceToNvs((uint8_t)next);
+  printKeypadStatus("TTSVOICE {}", speechVoiceName(next));
+  speakSpeechVoice();
+  speakValueOk();
+}
+
+// Espeak, male, female, espeak again.
+void stepBank9Voice() {
+  printKeypadAction("TTSVOICE NEXT");
+  stepVoice(1);
+}
+
+void stepBank9VoiceFocus(int8_t dir, bool) {
+  printKeypadAction("TTSVOICE {}", dir > 0 ? "NEXT" : "PREV");
+  stepVoice(dir);
 }
 
 void resetBank9Profile() {

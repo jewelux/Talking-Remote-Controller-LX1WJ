@@ -10,7 +10,6 @@ The other docs, which this one does not repeat:
 - [QUICKSTART](../QUICKSTART.md): flashing and using the device
 - [builder-guide](../builder-guide.md): hardware, online updates, and the documentation rule
 - [hardware_wiring](hardware/v1-hamtrc/hardware_wiring.md): pins and cables
-- [voice_assets/piper/README](../firmware/voice_assets/piper/README.md): setting up voice generation
 
 Contents:
 
@@ -67,7 +66,7 @@ to completion, and that action talks to the radio synchronously.
 | CAT setting values | `cat_setting_codec.*` | How CAT radios encode setting values: CI-V levels, level scales in percent (`LevelScale`), RF gain and RF power, the Yaesu ASCII VOX delay steps, lock reply digits. No `Arduino.h` |
 | FT-8x7 fields | `ft8x7_codec.*`, `ft8x7_eeprom_map.*`, `ft8x7_model.h` | CAT frame fields, the EEPROM map per model, the FT-8x7 model from the `RadioModel`. No `Arduino.h`; `protocol_ft8x7_eeprom.*` reads the EEPROM with them |
 | Profiles | `radio_profile_types.h`, `radio_profile_table.*`, `radio_catalog.*`, `radio_profile.*` | What a radio is (connection, protocol, capabilities, command strings), the built-in radios, the active one, and switching between them. The types and the table have no `Arduino.h` |
-| Speech | `ui_speech.*`, `voice_pack*`, `audio_stretch.*` | Tokens, the audio queue, the clips in the voice pack partition, and the speech speed (time-stretch). `voice_pack_format.*` and `audio_stretch.*` have no `Arduino.h` |
+| Speech | `ui_speech.*`, `speech_text.*`, `tts_espeak.*` | Tokens, the audio queue, the text of each spoken word, the voice and the speech speed. The speech synthesizer is the [WrenTTS](https://github.com/HegrJan/WrenTTS) library. `speech_text.*` has no `Arduino.h` |
 | Settings | `radio_prefs.*` | NVS: profile, volume, tuning speech, CI-V address and baud per slot |
 
 **Five concepts to learn first:**
@@ -98,6 +97,8 @@ The CI settings in `.github/workflows/firmware.yml` are the reference:
 arduino-cli config init --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
 arduino-cli core install esp32:esp32@3.3.12
 arduino-cli lib install Keypad
+arduino-cli config set library.enable_unsafe_install true
+arduino-cli lib install --git-url https://github.com/HegrJan/WrenTTS.git#v0.1.0
 
 # arduino-cli needs the sketch folder to be named like the .ino, so stage a copy:
 INO=TalkingRemoteControllerLX1WJ_V3_5_8
@@ -116,20 +117,19 @@ arduino-cli compile \
 - **In the Arduino IDE**, use the settings in
   `docs/Arduino IDE Tools Settings.txt`.
 
-**The voice clips are not in the firmware.** They are a separate image, the
-voice pack, in the `voices` partition. Build and flash it once, and again
-whenever the clips change. Uploading the firmware leaves it alone, unless the
-Arduino IDE's "Erase all flash" is on:
+**The speech synthesizer is a library with a repository of its own,**
+[WrenTTS](https://github.com/HegrJan/WrenTTS). espeak-ng, which is part of it, turns
+the text into phonemes; the Male and Female voices speak them.
 
-```sh
-python firmware/voice_assets/build_voice_pack.py
-esptool --chip esp32s3 -p COM6 write-flash 0x810000 firmware/voice_assets/voices.bin
-```
-
-`esptool` comes with the ESP32 core (`packages/esp32/tools/esptool_py/`).
-Without the pack the device says "voice pack missing" at boot (the one clip
-built into the firmware, `voice_fallback.h`) and prints `VOICE PACK MISSING`;
-`STATUS?` shows the pack's state.
+- The voices are not in the firmware. Write `WrenTTS.bin` from the WrenTTS release
+  once to the `voices` partition:
+  `esptool --chip esp32s3 --port COM5 --baud 921600 write-flash 0x810000 WrenTTS.bin`.
+  Without it, all voices are espeak-ng's own.
+- CI takes the version, and the checksum of its voices, from `WRENTTS` and
+  `WRENTTS_VOICES_SHA256` in `firmware.yml`. Change both together, and the version
+  here and in the QUICKSTART.
+- To try a change of the library, pass your copy to `arduino-cli compile` with
+  `--library <folder>`; it goes before the installed one.
 
 ### Host tests (no hardware)
 
@@ -141,7 +141,7 @@ make -C tests/keypad               # build and run everything
 make -C tests/keypad FILTER=hold   # only tests whose name contains "hold"
 make -C tests/ft8x7                # FT-817/857/897 CAT fields and EEPROM map
 make -C tests/cat                  # CAT setting values (CI-V levels, Yaesu ASCII steps)
-make -C tests/audio                # voice pack layout, speech speed
+make -C tests/audio                # spoken texts, numbers in words
 make -C tests/audio SANITIZE=address  # with AddressSanitizer, as CI runs them
 ```
 
@@ -169,7 +169,7 @@ Useful commands:
 | `PROFILE?`, `SLOTS?` | Active profile details (protocol, model, link, capabilities), all slots |
 | `MODE LIST` | Modes the keypad mode select accepts on this profile |
 | `STATUS?` | A status summary of the radio and device |
-| `VOICE <name>`, `LISTVOICES`, `TEST` | Play one clip, list all clips, play every clip |
+| `VOICE <name>`, `LISTVOICES`, `TEST` | Speak one word, list all words, speak every word |
 | `BANK <n>` | Switch the keypad bank from the console |
 
 Any console command can be typed exactly as a key sends it, so keypad
@@ -457,7 +457,7 @@ void toggleBank8Preamp() {
   bool on = false;
   if (answer.failed(preampToggle(on))) return;  // "not available" / "timeout" / "error"
   printKeypadStatus("PREAMP {}", on ? "ON" : "OFF");
-  speakTokenState("preamp", on);                // needs a "preamp" clip, see 4.7
+  speakTokenState("preamp", on);                // needs a "preamp" text, see 4.7
 }
 ```
 
@@ -833,45 +833,25 @@ through this checklist:
 
 ### 4.7 Add a spoken word
 
-Clips are looked up by **name** at run time. There is no enum.
+Words are looked up by **name** at run time. There is no enum.
 
-1. Add the phrase to `firmware/voice_assets/piper/voice_phrases.txt`:
+1. Add the token and its text to `kSpeechTexts[]` in `speech_text.cpp`:
 
-   ```
-   preamp | | pre amp
-   ```
-
-   The format is `phrase | symbol | say`. The symbol defaults to the phrase
-   without spaces, and `say` fixes pronunciation.
-
-2. Generate the clip and rebuild the voice pack. The Piper setup is in its
-   README.
-
-   ```powershell
-   cd firmware\voice_assets\piper
-   .\.venv\Scripts\python generate_voices.py --only preamp --pack
+   ```cpp
+   {"preamp", "pre amp"},
    ```
 
-   This writes `voice_clips/voice_preamp.wav` and builds
-   `voice_assets/voices.bin` from all clips. Flash the pack (section 2), not
-   the firmware: the clip name is the file name without `voice_`.
+   The token is what the code and the console use; the text is what
+   espeak-ng reads, spelled so that its English says it right.
 
-3. Words spoken as a sequence of existing clips, such as `"pa"` (p, a), go in
-   `kVoiceAliases[]` in `ui_speech.cpp` instead; they need no new clip.
+2. Speak it: `speakToken("preamp")` or `speakTokenState("preamp", on)`.
+   Check it by ear with `VOICE preamp`. CI runs
+   `python firmware/tools/check_speech_tokens.py`, which fails on a token
+   written out in the code that has no text, and lists the texts nothing
+   speaks by name. A token missing from the table is read out as written.
 
-4. Speak it: `speakToken("preamp")` or `speakTokenState("preamp", on)`.
-   Check it by ear with `VOICE preamp`. An unknown token plays the error
-   sound, so a typo is audible. CI runs
-   `python firmware/voice_assets/check_voice_tokens.py`, which fails on a
-   token written out in the code that has no clip or alias, and lists the
-   clips and aliases nothing speaks by name.
-
-5. Commit the phrase, the `.wav` and the code that speaks it together.
-   `voices.bin` is built, not committed; CI builds it for each release.
-
-Keep to the speech style in
-`firmware/voice_assets_required_current_software.txt`: digits one by one,
-abbreviations spelled out, a function word then on/off.
+Keep to the speech style: digits one by one, abbreviations spelled out, a
+function word then on/off.
 
 ---
 
@@ -1017,7 +997,7 @@ pattern):
 | Talk to the radio in a new way | `protocol_ops_*` + `radio_protocol.*` |
 | Add a capability flag | `radio_profile_types.h`, `radio_profile_table.cpp`, `radio_profile.cpp` |
 | Support a new radio | `kProfiles` in `radio_profile_table.cpp` |
-| Add a spoken word | `voice_phrases.txt` → `generate_voices.py --pack` → flash `voices.bin` |
+| Add a spoken word | `kSpeechTexts[]` in `speech_text.cpp` |
 | Change pins or timing constants | `config_pins.h`, `radio_types.h` |
 
 ### `FeatureStatus` → feedback

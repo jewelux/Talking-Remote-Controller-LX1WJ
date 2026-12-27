@@ -143,7 +143,7 @@ static void ft847TripFmGuard() {
   Serial.println("[F847] background poll stopped until a query finds another mode. FM is not supported.");
   if (g_speechEnabled) {
     speakToken("fm");
-    playSilenceMs(60);
+    playNameGap();
     speakNotAvailable();
   }
 }

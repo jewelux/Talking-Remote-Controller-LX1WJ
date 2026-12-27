@@ -7,7 +7,6 @@
 #include "radio_utils.h"
 #include "ui_keypad.h"
 #include "ui_speech.h"
-#include "voice_pack.h"
 
 // Lists what mode select accepts: the mode digits the current profile can set.
 void printModeList() {
@@ -43,9 +42,8 @@ void printStatusSummary() {
   Serial.print("  volume: ");
   Serial.println((int)g_volumeLevel);
   Serial.print("  speed: ");
-  Serial.println(speechSpeedName(g_speechSpeed));
-  Serial.print("  voice pack: ");
-  voicePackPrintStatus();
+  Serial.println((int)g_speechSpeed);
+  Serial.println("  speech engine: WrenTTS");
   if (live.freqValid) {
     Serial.print("  last freq: ");
     Serial.print(hzToMHzString3(live.freqHz));

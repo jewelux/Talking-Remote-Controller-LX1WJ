@@ -6,10 +6,10 @@ namespace {
 
 struct SpokenLabel {
   const char* label;  // trace label without '?'
-  const char* words;  // clip tokens
+  const char* words;  // tokens of speech_text.cpp
 };
 
-// check_voice_tokens.py checks that every word here has a clip.
+// check_speech_tokens.py checks that every word here is in that table.
 constexpr SpokenLabel kSpokenLabels[] = {
   {"A/B", "vfo a b"},
   {"A=B", "a equals b"},
@@ -18,8 +18,8 @@ constexpr SpokenLabel kSpokenLabels[] = {
   {"AMFMDIAL", "am fm dial"},
   {"ANOTCH", "auto notch"},
   {"ANT", "antenna"},
-  {"APF", "a p f"},
-  {"APFFREQ", "a p f"},
+  {"APF", "apf"},
+  {"APFFREQ", "apf"},
   {"ATT", "attenuator"},
   {"BAND", "band"},
   {"BAUD", "baud"},
@@ -29,12 +29,12 @@ constexpr SpokenLabel kSpokenLabels[] = {
   {"BSTACK1", "band stack one"},
   {"BSTACK2", "band stack two"},
   {"BSTACK3", "band stack three"},
-  {"CIVADDR", "c i"},
+  {"CIVADDR", "civaddress"},
   {"CONTOUR", "contour"},
   {"CONTOURFREQ", "contour frequency"},
   {"CTCSS", "ctcss"},
   {"CWAUTO", "cw auto"},
-  {"CWBFO", "cw b f o"},
+  {"CWBFO", "cw bfo"},
   {"CWDELAY", "cw delay"},
   {"CWPITCH", "cw pitch"},
   {"CWSPEED", "cw speed"},
@@ -83,7 +83,7 @@ constexpr SpokenLabel kSpokenLabels[] = {
   {"PTT", "ptt"},
   {"PTT OFF", "ptt off"},
   {"PTT ON", "ptt on"},
-  {"QSK", "q s k"},
+  {"QSK", "breakin delay"},
   {"RFGAIN", "r f gain"},
   {"RFPOWER", "power"},
   {"RIT", "rit"},
@@ -129,6 +129,7 @@ constexpr SpokenLabel kSpokenLabels[] = {
   {"VFOB", "vfo b"},
   {"VFOB FREQ", "vfo b frequency"},
   {"VFOB MODE", "vfo b mode"},
+  {"VOICE", "voice"},
   {"VOLUME", "volume"},
   {"VOX", "vox"},
   {"VOXDELAY", "voxdelay"},

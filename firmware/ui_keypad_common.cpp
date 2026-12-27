@@ -42,7 +42,7 @@ static void speakName(const char* label) {
   const String name = spokenLabel(label);
   if (!name.length()) return;
   speakToken(name);
-  playSilenceMs(60);
+  playNameGap();
 }
 
 static void speakFailureWord(KeypadFailure failure) {
@@ -221,19 +221,14 @@ void speakHexNibble(char c) {
     playDigit(c - '0');
     return;
   }
-  speakToken(String(c));  // A-F: the letter clip
+  speakToken(String(c));  // A-F: the letter
 }
 
 void speakCivAddressValue(uint8_t addr, bool ok) {
   if (!g_speechEnabled) return;
   char hex[3] = "";
   formatHexByte(addr, hex, sizeof(hex));
-  if (labelSpoken()) {
-    speakToken("c");
-    playSilenceMs(50);
-    speakToken("i");
-    playSilenceMs(80);
-  }
+  speakLabel("civaddress");
   speakHexNibble(hex[0]);
   playSilenceMs(50);
   speakHexNibble(hex[1]);
@@ -328,7 +323,7 @@ void speakVfoFrequency(char which, uint64_t hz) {
   if (!g_speechEnabled) return;
   if (labelMode() != LabelMode::Never) {
     speakVfoLabel(which);
-    playSilenceMs(60);
+    playNameGap();
   }
   speakLabel("frequency");
   speakDigitsAndPoint(hzToMHzString3(hz));

@@ -50,16 +50,16 @@ const char* rxFilterLevelName(RxFilterLevel level);
 // "OFF" (a cut); nullptr for the other levels.
 const char* rxFilterZeroWord(RxFilterLevel level);
 // "IFSHIFT -400 Hz", "WIDTH 2400 Hz", "WIDTH NORMAL", "HPF OFF", "HPFSLOPE 18 dB/oct";
-// "i f minus 4 0 0 hertz", "filterwidth normal", "lowcut off", "lowcut slope 1 8 d b".
+// "i f shift minus 400 hertz", "filterwidth normal", "lowcut off", "lowcut slope 18 decibels".
 String rxFilterLevelText(RxFilterLevel level, int16_t value);
 void speakRxFilterLevel(RxFilterLevel level, int16_t value);
 // "NAR", "CONTOUR", "APF".
 const char* rxFilterSwitchName(RxFilterSwitch sw);
-// "NAR ON"; "narrow on", "contour on", "a p f on".
+// "NAR ON"; "narrow on", "contour on", "audio peak filter on".
 String rxFilterSwitchText(RxFilterSwitch sw, bool on);
 void speakRxFilterSwitch(RxFilterSwitch sw, bool on);
-// "OFF", "WIDE", "MID", "NARROW": the console word; "APF MID"; said as "a p f 2" (1 narrow, 2 mid,
-// 3 wide, as the Icom notch).
+// "OFF", "WIDE", "MID", "NARROW": the console word; "APF MID"; said as "audio peak filter 2"
+// (1 narrow, 2 mid, 3 wide, as the Icom notch).
 const char* apfWidthName(ApfWidth width);
 String apfWidthText(ApfWidth width);
 void speakApfWidth(ApfWidth width);
@@ -68,7 +68,7 @@ void speakApfWidth(ApfWidth width);
 String autoNotchText(const AutoNotchState& state);
 void speakAutoNotch(const AutoNotchState& state);
 
-// "BEATCANCEL ON"; "b c on", the letters on the TS-2000's key.
+// "BEATCANCEL ON"; "beat cancel on".
 String autoBeatCancelText(bool on);
 void speakAutoBeatCancel(bool on);
 
@@ -146,7 +146,7 @@ void speakVoxState(bool on);
 // "VOXGAIN 50"; "vox gain 50".
 String voxGainText(uint8_t level);
 void speakVoxGain(uint8_t level);
-// "VOXDELAY 500 ms"; "vox delay 500 m s".
+// "VOXDELAY 500 ms"; "vox delay 500 milliseconds".
 String voxDelayText(uint16_t ms);
 void speakVoxDelay(uint16_t ms);
 

@@ -45,7 +45,7 @@ keeps its own focus. Bank 5 starts on the RIT offset, Bank 8 on the baud rate an
 
 - `A` short: the focus with its name
 - `A` long: its entry or selection
-- `A` double: back to the centre where there is one (RIT offset 0, normal speech speed, profile reset)
+- `A` double: back to the centre where there is one (RIT offset 0, default speech speed, profile reset)
 - `B` / `C` short: one step up / down. The first step names the setting, the next ones give only
   the value. Past the end you hear "maximum" or "minimum" and nothing changes
 - `B` / `C` long: a bigger step; the mode, the profile and the baud rate have none and say "not available"
@@ -89,13 +89,13 @@ The setting is kept after power off.
 
 ## Speech Speed
 
-The words can be spoken slow, normal or fast. The pauses between them follow, and the voice keeps
+The words can be spoken at five speeds: 1 is the slowest, 2 the voice's own pace, 3 the default and 5 the fastest. The pauses between them follow, and the voice keeps
 its pitch.
 
-- Bank 9, `8` short: says the speed, e.g. "speed normal"
-- Bank 9, `8` long: the next speed (slow, normal, fast, then slow again), said at the new speed
+- Bank 9, `8` short: says the speed, e.g. "speed three"
+- Bank 9, `8` long: the next speed (1 to 5, then 1 again), said at the new speed
 
-The setting is kept after power off. Console: `SPEED?` and `SPEED SLOW | NORMAL | FAST`.
+The setting is kept after power off. Console: `SPEED?` and `SPEED <1..5>`.
 
 ## Experimental Mode
 
@@ -233,8 +233,6 @@ Keep the first field test simple:
   profile lacks says "not available", for example the tuner keys on an FT-817 or keys hidden on
   FTDX10. With verbose on, the function's name comes first: "tuner not available", "split
   timeout", "frequency error".
-- "voice pack missing" at power on: the spoken words are a separate part of the firmware and are
-  not installed. Run the online update again; it installs both.
 
 ## More Help
 

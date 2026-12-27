@@ -30,7 +30,7 @@ bool handleTextQuery() {
 // TEXT ON prints the text as it comes.
 bool handleTextWatch(bool on) {
   return replyFeature(textWatchSet(on), "TEXT", on, [](bool now) { return now ? "TEXT ON" : "TEXT OFF"; },
-                      [](bool now) { speakTokenState("t e x t", now); });
+                      [](bool now) { speakTokenState("text", now); });
 }
 
 String ifCenterText(uint16_t hz) { return "IFCENTER " + String((int)hz) + " Hz"; }

@@ -191,6 +191,8 @@ constexpr FocusActions kFocusActions[] = {
     {Setting::Profile, queryBank9Profile, beginBank9ProfileSelect, resetBank9Profile, stepProfile},
     // A short list: A long steps to the next, as its key does.
     {Setting::SpeechSpeed, queryBank9Speed, stepBank9Speed, nullptr, nullptr},
+    // B and C go round the voices.
+    {Setting::SpeechVoice, queryBank9Voice, stepBank9Voice, nullptr, stepBank9VoiceFocus},
     {Setting::Agc, queryBank2Agc, beginBank2AgcSelect, nullptr, nudgeBank2Agc},
     {Setting::Baud, queryBank8Baud, beginBank8BaudSelect, nullptr, stepBank8Baud},
     {Setting::Ft8x7Menu, queryBank8Ft8x7Menu, beginBank8Ft8x7MenuEntry, nullptr, stepBank8Ft8x7Menu},

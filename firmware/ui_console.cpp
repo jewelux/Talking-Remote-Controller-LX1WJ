@@ -1088,13 +1088,15 @@ void printHelp(const String& topicArg) {
   helpLine("SAY <digits>");
   helpLine("SLOTS?");
   helpLine("SPEECH? | SPEECH OFF | ON");
-  helpLine("SPEED? | SPEED SLOW | NORMAL | FAST");
+  helpLine("SPEED? | SPEED <1..5>");
   helpLine("STATUS?");
   helpLine("SWT <nn> | SWH <nn>");
   helpLine("TEST");
+  helpLine("TTS?");
+  helpLine("TTSVOICE? | TTSVOICE ESPEAK | MALE | FEMALE");
   helpLine("TUNINGSPEECH? | TUNINGSPEECH OFF | ON | TOGGLE");
   helpLine("VERBOSE? | VERBOSE OFF | ON | TOGGLE");
-  helpLine("VOICE <name>");
+  helpLine("VOICE <text>");
   helpLine("VOLUME? | VOLUME <1..9> | VOLUME STEP <+-n>");
 
   if (otherRadio) {
@@ -1375,7 +1377,7 @@ static bool cmdVolumeQuery(const ConsoleInput&) {
 
 static bool cmdSpeedQuery(const ConsoleInput&) {
   Serial.print("SPEED ");
-  Serial.println(speechSpeedName(g_speechSpeed));
+  Serial.println((int)g_speechSpeed);
   speakSpeechSpeed();
   return true;
 }
@@ -1469,7 +1471,7 @@ static bool cmdBstackQueryArg(const ConsoleInput& in) {
   Serial.println((int)entry.filter);
   if (g_speechEnabled) {
     speakBandStackLabel((uint8_t)reg);
-    playSilenceMs(60);
+    playNameGap();
     speakDigitsAndPoint(hzToMHzString3(entry.freqHz));
     speakModeName(entry.mode);
   }
@@ -1503,7 +1505,7 @@ static bool cmdBstackArg(const ConsoleInput& in) {
   Serial.println((int)entry.filter);
   if (g_speechEnabled) {
     speakBandStackLabel((uint8_t)reg);
-    playSilenceMs(60);
+    playNameGap();
     speakDigitsAndPoint(hzToMHzString3(entry.freqHz));
     speakModeName(entry.mode);
   }
@@ -1637,17 +1639,42 @@ static bool cmdVerboseSet(const ConsoleInput& in) {
 
 static bool cmdSpeedArg(const ConsoleInput& in) {
   const String& upper = in.upper;
-  SpeechSpeed speed;
-  if (!parseSpeechSpeed(upper.substring(6), speed)) {
-    Serial.println("SPEED -> invalid (use SLOW, NORMAL or FAST)");
+  String arg = upper.substring(6);
+  arg.trim();
+  const int speed = arg.length() == 1 ? arg[0] - '0' : 0;
+  if (speed < SPEECH_SPEED_MIN || speed > SPEECH_SPEED_MAX) {
+    Serial.println("SPEED -> invalid (use 1..5)");
     speakError();
     return true;
   }
   applySpeechSpeed(speed);
   saveSpeechSpeedToNvs((uint8_t)speed);
   Serial.print("OK SPEED ");
-  Serial.println(speechSpeedName(speed));
+  Serial.println(speed);
   speakSpeechSpeed();
+  speakValueOk();
+  return true;
+}
+
+static bool cmdTtsVoiceQuery(const ConsoleInput&) {
+  Serial.print("TTSVOICE ");
+  Serial.println(speechVoiceName(g_speechVoice));
+  speakSpeechVoice();
+  return true;
+}
+
+static bool cmdTtsVoiceArg(const ConsoleInput& in) {
+  SpeechVoice voice;
+  if (!parseSpeechVoice(in.upper.substring(9), voice)) {
+    Serial.println("TTSVOICE -> invalid (use ESPEAK, MALE or FEMALE)");
+    speakError();
+    return true;
+  }
+  applySpeechVoice(voice);
+  saveSpeechVoiceToNvs((uint8_t)voice);
+  Serial.print("OK TTSVOICE ");
+  Serial.println(speechVoiceName(voice));
+  speakSpeechVoice();
   speakValueOk();
   return true;
 }
@@ -1694,6 +1721,11 @@ static bool cmdVolumeArg(const ConsoleInput& in) {
 static bool cmdVoiceArg(const ConsoleInput& in) {
   const String& line = in.line;
   playNamedVoice(line.substring(6));
+  return true;
+}
+
+static bool cmdTtsQuery(const ConsoleInput&) {
+  printTtsStatus();
   return true;
 }
 
@@ -1759,7 +1791,7 @@ static void reportFt8x7BdMeter(const char* command, const char* label, uint8_t Y
 
 static void speakFt8x7HighSwr() {
   speakToken("swr");
-  playSilenceMs(60);
+  playNameGap();
   speakToken("high");
 }
 
@@ -2688,7 +2720,7 @@ static bool cmdFt8x7DcsQuery(const ConsoleInput&) {
   Serial.println(live.dcsValid ? " (last set)" : " (profile default)");
   if (g_speechEnabled) {
     speakLabel("dcs");
-    speakDigitsAndPoint(label);
+    speakCode(label);
   }
   return true;
 }
@@ -2707,7 +2739,7 @@ static bool cmdFt8x7DcsArg(const ConsoleInput& in) {
   Serial.println(label);
   if (g_speechEnabled) {
     speakLabel("dcs");
-    speakDigitsAndPoint(label);
+    speakCode(label);
   }
   return true;
 }

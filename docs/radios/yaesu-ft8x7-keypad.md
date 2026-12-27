@@ -262,7 +262,7 @@ values when the menu is exited.
 | `7` short | `VOLUME?` | `VOLUME?` |
 | `7` long | volume entry | volume entry |
 | `8` short | `SPEED?` | `SPEED?` |
-| `8` long | next speed (slow, normal, fast) | next speed (slow, normal, fast) |
+| `8` long | next speed (1 to 5) | next speed (1 to 5) |
 
 `A`, `B` and `C` act on the profile until `6`-`9` move the focus to the speech speed or the volume;
 `1` brings it back to the profile.

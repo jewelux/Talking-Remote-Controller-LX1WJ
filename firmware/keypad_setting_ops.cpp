@@ -329,32 +329,61 @@ void speakVolume(int32_t value) {
 }
 
 FeatureStatus speedLimits(ValueSpec& spec) {
-  spec.min = (int32_t)SpeechSpeed::Slow;
-  spec.max = (int32_t)SpeechSpeed::Fast;
+  spec.min = SPEECH_SPEED_MIN;
+  spec.max = SPEECH_SPEED_MAX;
   spec.maxDigits = 1;
   spec.bigSteps = 1;
   return FeatureStatus::Ok;
 }
 
 FeatureStatus speedRead(int32_t& value) {
-  value = (int32_t)g_speechSpeed;
+  value = g_speechSpeed;
   return FeatureStatus::Ok;
 }
 
 FeatureStatus speedWrite(int32_t value, int32_t& readBack) {
-  applySpeechSpeed((SpeechSpeed)value);
-  saveSpeechSpeedToNvs((uint8_t)g_speechSpeed);
-  readBack = (int32_t)g_speechSpeed;
+  applySpeechSpeed((uint8_t)value);
+  saveSpeechSpeedToNvs(g_speechSpeed);
+  readBack = g_speechSpeed;
   return FeatureStatus::Ok;
 }
 
-String speedText(int32_t value) { return String("SPEED ") + speechSpeedName((SpeechSpeed)value); }
+String speedText(int32_t value) { return "SPEED " + String(value); }
 
 // Said at the new speed.
 void speakSpeed(int32_t value) {
   if (!g_speechEnabled) return;
   speakLabel("speed");
-  speakToken(speechSpeedName((SpeechSpeed)value));
+  playDigit(value);
+}
+
+FeatureStatus voiceLimits(ValueSpec& spec) {
+  spec.min = 0;
+  spec.max = SPEECH_VOICE_COUNT - 1;
+  spec.maxDigits = 1;
+  spec.bigSteps = 1;
+  return FeatureStatus::Ok;
+}
+
+FeatureStatus voiceRead(int32_t& value) {
+  value = (int32_t)g_speechVoice;
+  return FeatureStatus::Ok;
+}
+
+FeatureStatus voiceWrite(int32_t value, int32_t& readBack) {
+  applySpeechVoice((SpeechVoice)value);
+  saveSpeechVoiceToNvs((uint8_t)g_speechVoice);
+  readBack = (int32_t)g_speechVoice;
+  return FeatureStatus::Ok;
+}
+
+String voiceText(int32_t value) { return String("TTSVOICE ") + speechVoiceName((SpeechVoice)value); }
+
+// Said in the new voice.
+void speakVoice(int32_t value) {
+  if (!g_speechEnabled) return;
+  speakLabel("voice");
+  speakToken(speechVoiceName((SpeechVoice)value));
 }
 
 constexpr SettingOps kOps[] = {
@@ -369,7 +398,9 @@ constexpr SettingOps kOps[] = {
      ritOffsetText, speakRitOffset},
     {Setting::Volume, always, volumeLimits, volumeRead, volumeWrite, volumeText, speakVolume},
     {Setting::SpeechSpeed, always, speedLimits, speedRead, speedWrite, speedText, speakSpeed, nullptr,
-     (int32_t)SpeechSpeed::Normal},
+     SPEECH_SPEED_DEFAULT},
+    {Setting::SpeechVoice, always, voiceLimits, voiceRead, voiceWrite, voiceText, speakVoice, nullptr,
+     (int32_t)SPEECH_VOICE_DEFAULT},
 };
 
 }  // namespace
