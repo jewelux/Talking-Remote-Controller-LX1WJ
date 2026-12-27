@@ -76,11 +76,7 @@ void beginBank8CivAddressEntry() {
   }
   keypadBeginEntry(InputMode::CivAddrEntry);
   printKeypadStatus("CI ADDRESS PLEASE");
-  if (g_speechEnabled) {
-    speakToken("c");
-    playSilenceMs(50);
-    speakPrompt("i");
-  }
+  speakPrompt("civaddress");
 }
 
 void queryBank8Baud() {

@@ -110,17 +110,17 @@ void queryBank9Volume() {
 
 void queryBank9Speed() {
   printKeypadAction("SPEED?");
-  printKeypadStatus("SPEED {}", speechSpeedName(g_speechSpeed));
+  printKeypadStatus("SPEED {}", g_speechSpeed);
   speakSpeechSpeed();
 }
 
-// Slow, normal, fast, slow again; said at the new speed.
+// 1 to 5, then 1 again; said at the new speed.
 void stepBank9Speed() {
   printKeypadAction("SPEED NEXT");
-  const SpeechSpeed next = (SpeechSpeed)(((uint8_t)g_speechSpeed + 1) % SPEECH_SPEED_COUNT);
+  const uint8_t next = g_speechSpeed < SPEECH_SPEED_MAX ? g_speechSpeed + 1 : SPEECH_SPEED_MIN;
   applySpeechSpeed(next);
-  saveSpeechSpeedToNvs((uint8_t)next);
-  printKeypadStatus("SPEED {}", speechSpeedName(next));
+  saveSpeechSpeedToNvs(next);
+  printKeypadStatus("SPEED {}", next);
   speakSpeechSpeed();
   speakValueOk();
 }

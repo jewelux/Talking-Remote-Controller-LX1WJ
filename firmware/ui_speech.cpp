@@ -13,9 +13,11 @@
 static float g_speechVolume = 0.45f;
 uint8_t g_volumeLevel = 1;
 
-// The factor on the speaking rate for each SpeechSpeed.
-static constexpr float kSpeechSpeedFactors[SPEECH_SPEED_COUNT] = {0.8f, 1.0f, 1.3f};
-SpeechSpeed g_speechSpeed = SpeechSpeed::Normal;
+// The factor on the speaking rate for the speeds from SPEECH_SPEED_MIN up.
+static constexpr float kSpeechSpeedFactors[] = {0.8f, 1.0f, 1.3f, 1.6f, 2.0f};
+static_assert(sizeof(kSpeechSpeedFactors) / sizeof(kSpeechSpeedFactors[0]) == SPEECH_SPEED_MAX - SPEECH_SPEED_MIN + 1,
+              "a factor for every speed");
+uint8_t g_speechSpeed = SPEECH_SPEED_DEFAULT;
 // Read by the audio task at the start of each item.
 static volatile float g_speechSpeedFactor = 1.0f;
 static const byte KP_ROWS = 4;
@@ -653,13 +655,12 @@ void speakVolumeLevel(uint8_t lvl) {
   playDigit(lvl);
 }
 
-static const char* const kSpeechSpeedNames[SPEECH_SPEED_COUNT] = {"SLOW", "NORMAL", "FAST"};
 static_assert(SPEECH_VOICE_COUNT == TTS_VOICE_COUNT, "a name for every synthesizer voice");
 static const char* const kSpeechVoiceNames[SPEECH_VOICE_COUNT] = {"ESPEAK", "MALE", "FEMALE"};
-SpeechVoice g_speechVoice = SpeechVoice::Espeak;
+SpeechVoice g_speechVoice = SPEECH_VOICE_DEFAULT;
 
 void applySpeechVoice(SpeechVoice voice) {
-  if ((uint8_t)voice >= SPEECH_VOICE_COUNT) voice = SpeechVoice::Espeak;
+  if ((uint8_t)voice >= SPEECH_VOICE_COUNT) voice = SPEECH_VOICE_DEFAULT;
   g_speechVoice = voice;
   ttsSetVoice((uint8_t)voice);
 }
@@ -686,32 +687,16 @@ void speakSpeechVoice() {
   speakToken(speechVoiceName(g_speechVoice));
 }
 
-void applySpeechSpeed(SpeechSpeed speed) {
-  if ((uint8_t)speed >= SPEECH_SPEED_COUNT) speed = SpeechSpeed::Normal;
+void applySpeechSpeed(uint8_t speed) {
+  if (speed < SPEECH_SPEED_MIN || speed > SPEECH_SPEED_MAX) speed = SPEECH_SPEED_DEFAULT;
   g_speechSpeed = speed;
-  g_speechSpeedFactor = kSpeechSpeedFactors[(uint8_t)speed];
-}
-
-const char* speechSpeedName(SpeechSpeed speed) {
-  return (uint8_t)speed < SPEECH_SPEED_COUNT ? kSpeechSpeedNames[(uint8_t)speed] : "NORMAL";
-}
-
-bool parseSpeechSpeed(const String& word, SpeechSpeed& out) {
-  String w = word;
-  w.trim();
-  for (uint8_t i = 0; i < SPEECH_SPEED_COUNT; ++i) {
-    if (w.equalsIgnoreCase(kSpeechSpeedNames[i])) {
-      out = (SpeechSpeed)i;
-      return true;
-    }
-  }
-  return false;
+  g_speechSpeedFactor = kSpeechSpeedFactors[speed - SPEECH_SPEED_MIN];
 }
 
 void speakSpeechSpeed() {
   if (!g_speechEnabled) return;
   speakLabel("speed");
-  speakToken(speechSpeedName(g_speechSpeed));
+  playDigit(g_speechSpeed);
 }
 
 static void playDigitsFromCString(const char* s) {
@@ -736,7 +721,7 @@ void speakProfileIdentityFromSlot(uint8_t id, bool withOk) {
   playSilenceMs(80);
   playDigitsFromCString(sp->voiceDigits);
   if (withOk) {
-    playSilenceMs(60);
+    playSilenceMs(150);  // longer than JOIN_MAX_SILENCE_MS, so "ok" is a phrase of its own
     speakTextToken("ok");
   }
 }

@@ -302,7 +302,7 @@ The sidetone level is the Side Tone Level of the CW-KEY SET menu, `1A 05 0158` (
 | Profile / System | `TUNINGSPEECH?`, `TUNINGSPEECH TOGGLE` | Bank 9: `4` short / `4` long |
 | Profile / System | `VERBOSE?`, `VERBOSE TOGGLE` | Bank 9: `5` short / `5` long |
 | Profile / System | `VOLUME?`, volume entry | Bank 9: `7` short / `7` long |
-| Profile / System | `SPEED?`, next speed (slow, normal, fast) | Bank 9: `8` short / `8` long |
+| Profile / System | `SPEED?`, next speed (1 to 5) | Bank 9: `8` short / `8` long |
 
 ---
 

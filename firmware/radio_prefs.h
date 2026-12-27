@@ -10,7 +10,7 @@ bool loadVerboseFromNvs(bool fallback);
 void saveVerboseToNvs(bool v);
 uint8_t loadVolumeFromNvs(uint8_t fallback);
 void saveVolumeToNvs(uint8_t level);
-// The SpeechSpeed as its number; applySpeechSpeed() checks the range.
+// The speech speed, 1..5; applySpeechSpeed() checks the range.
 uint8_t loadSpeechSpeedFromNvs(uint8_t fallback);
 void saveSpeechSpeedToNvs(uint8_t speed);
 // The SpeechVoice as its number; applySpeechVoice() checks the range.

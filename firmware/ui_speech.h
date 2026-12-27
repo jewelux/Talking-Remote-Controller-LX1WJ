@@ -80,19 +80,21 @@ void applyVolumeLevel(uint8_t lvl);
 void speakVolumeLevel(uint8_t lvl);
 
 // How fast the words are spoken; the pauses between them scale along.
-enum class SpeechSpeed : uint8_t { Slow = 0, Normal = 1, Fast = 2 };
-static constexpr uint8_t SPEECH_SPEED_COUNT = 3;
-extern SpeechSpeed g_speechSpeed;
-void applySpeechSpeed(SpeechSpeed speed);
-// "SLOW", "NORMAL", "FAST": the console word, and the spoken one in lower case.
-const char* speechSpeedName(SpeechSpeed speed);
-bool parseSpeechSpeed(const String& word, SpeechSpeed& out);
-// "speed fast"; verbose off says only "fast".
+// 1 is the slowest, 2 the voice's own pace.
+static constexpr uint8_t SPEECH_SPEED_MIN = 1;
+static constexpr uint8_t SPEECH_SPEED_MAX = 5;
+static constexpr uint8_t SPEECH_SPEED_DEFAULT = 3;
+extern uint8_t g_speechSpeed;
+// Out of range is the default.
+void applySpeechSpeed(uint8_t speed);
+// "speed three"; verbose off says only "three".
 void speakSpeechSpeed();
 
 // The synthesizer's voice: espeak-ng's own, or a measured one from the voices partition.
 enum class SpeechVoice : uint8_t { Espeak = 0, Male = 1, Female = 2 };
 static constexpr uint8_t SPEECH_VOICE_COUNT = 3;
+// Without the voices partition espeak-ng's own female voice speaks instead (tts_espeak.cpp).
+static constexpr SpeechVoice SPEECH_VOICE_DEFAULT = SpeechVoice::Female;
 extern SpeechVoice g_speechVoice;
 void applySpeechVoice(SpeechVoice voice);
 // "ESPEAK", "MALE", "FEMALE": the console word, and the spoken one in lower case.

@@ -65,10 +65,11 @@ void saveVolumeToNvs(uint8_t level) {
   prefs.end();
 }
 
+// Stored from 0, as when the speeds were slow, normal and fast.
 uint8_t loadSpeechSpeedFromNvs(uint8_t fallback) {
   Preferences prefs;
   if (!prefs.begin("talkingrc", false)) return fallback;
-  uint8_t v = prefs.getUChar("speed", fallback);
+  uint8_t v = prefs.getUChar("speed", fallback - 1) + 1;
   prefs.end();
   return v;
 }
@@ -76,7 +77,7 @@ uint8_t loadSpeechSpeedFromNvs(uint8_t fallback) {
 void saveSpeechSpeedToNvs(uint8_t speed) {
   Preferences prefs;
   if (!prefs.begin("talkingrc", false)) return;
-  prefs.putUChar("speed", speed);
+  prefs.putUChar("speed", speed - 1);
   prefs.end();
 }
 

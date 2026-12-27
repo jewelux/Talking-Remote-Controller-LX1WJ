@@ -22,7 +22,7 @@ env:
   # The speech synthesizer: its library and, from the same release, its voices
   WRENTTS: v0.1.0
   WRENTTS_REPO: https://github.com/HegrJan/WrenTTS
-  WRENTTS_VOICES_SHA256: fe7a457a109c043c7193dc17fb76dea88037051e951fbcb786c0ac0f10c6a9d5
+  WRENTTS_VOICES_SHA256: c07d0456c89ae75d6516b4a337977c26cb99131d6c6787d79b4343ee91451aa3
 
 jobs:
   host-tests:

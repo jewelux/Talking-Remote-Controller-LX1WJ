@@ -228,12 +228,7 @@ void speakCivAddressValue(uint8_t addr, bool ok) {
   if (!g_speechEnabled) return;
   char hex[3] = "";
   formatHexByte(addr, hex, sizeof(hex));
-  if (labelSpoken()) {
-    speakToken("c");
-    playSilenceMs(50);
-    speakToken("i");
-    playNameGap();
-  }
+  speakLabel("civaddress");
   speakHexNibble(hex[0]);
   playSilenceMs(50);
   speakHexNibble(hex[1]);

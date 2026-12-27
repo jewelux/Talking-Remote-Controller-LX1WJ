@@ -17,7 +17,7 @@ bool handleXitQuery() {
   int32_t offset = 0;
   const bool known = queryRitOffsetHz(offset, kCatReplyTimeoutMs);
   Serial.println(String(on ? "XIT ON" : "XIT OFF") + (known ? " " + String(offset) + " Hz" : String()));
-  speakOffsetState("x i t", on, known ? offset : 0);
+  speakOffsetState("xit", on, known ? offset : 0);
   return true;
 }
 
@@ -26,19 +26,19 @@ bool handleXit(SwitchCommand command) {
   bool on = command == SwitchCommand::On;
   const FeatureStatus status = command == SwitchCommand::Toggle ? xitToggle(on) : xitSet(on);
   return replyFeature(status, "XIT", on, [](bool now) { return now ? "XIT ON" : "XIT OFF"; },
-                      [](bool now) { speakTokenState("x i t", now); });
+                      [](bool now) { speakTokenState("xit", now); });
 }
 
 bool handleComp() {
   bool tx = true;
   if (currentProfile().caps.getComp && queryRxTxStatus(tx) && !tx) {
-    reportMeterInReceive("COMP", "c o m p");
+    reportMeterInReceive("COMP", "compression");
     return true;
   }
   uint8_t db = 0;
   return replyFeature(compQuery(db), "COMP?", db, [](uint8_t value) { return "COMP " + String((int)value) + " dB"; },
                       [](uint8_t value) {
-                        speakLabel("c o m p");
+                        speakLabel("compression");
                         speakNumber(String((int)value));
                         playSilenceMs(60);
                         speakToken("db");
@@ -57,7 +57,7 @@ const char* txBandwidthText(TxBandwidth width) {
 // 1 narrow, 2 mid, 3 wide, as the APF width.
 void speakTxBandwidth(TxBandwidth width) {
   if (!g_speechEnabled) return;
-  speakLabel("tx b w");
+  speakLabel("tx bandwidth");
   playDigit(3 - (int)width);
 }
 

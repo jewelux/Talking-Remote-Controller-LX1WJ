@@ -1088,7 +1088,7 @@ void printHelp(const String& topicArg) {
   helpLine("SAY <digits>");
   helpLine("SLOTS?");
   helpLine("SPEECH? | SPEECH OFF | ON");
-  helpLine("SPEED? | SPEED SLOW | NORMAL | FAST");
+  helpLine("SPEED? | SPEED <1..5>");
   helpLine("STATUS?");
   helpLine("SWT <nn> | SWH <nn>");
   helpLine("TEST");
@@ -1377,7 +1377,7 @@ static bool cmdVolumeQuery(const ConsoleInput&) {
 
 static bool cmdSpeedQuery(const ConsoleInput&) {
   Serial.print("SPEED ");
-  Serial.println(speechSpeedName(g_speechSpeed));
+  Serial.println((int)g_speechSpeed);
   speakSpeechSpeed();
   return true;
 }
@@ -1639,16 +1639,18 @@ static bool cmdVerboseSet(const ConsoleInput& in) {
 
 static bool cmdSpeedArg(const ConsoleInput& in) {
   const String& upper = in.upper;
-  SpeechSpeed speed;
-  if (!parseSpeechSpeed(upper.substring(6), speed)) {
-    Serial.println("SPEED -> invalid (use SLOW, NORMAL or FAST)");
+  String arg = upper.substring(6);
+  arg.trim();
+  const int speed = arg.length() == 1 ? arg[0] - '0' : 0;
+  if (speed < SPEECH_SPEED_MIN || speed > SPEECH_SPEED_MAX) {
+    Serial.println("SPEED -> invalid (use 1..5)");
     speakError();
     return true;
   }
   applySpeechSpeed(speed);
   saveSpeechSpeedToNvs((uint8_t)speed);
   Serial.print("OK SPEED ");
-  Serial.println(speechSpeedName(speed));
+  Serial.println(speed);
   speakSpeechSpeed();
   speakValueOk();
   return true;

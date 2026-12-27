@@ -52,7 +52,7 @@ With no focus, `A`, `B` and `C` say "not available".
 |---|---|
 | `A` short | the focus, with its name (verbose off too) |
 | `A` long | its entry or pick; speech speed steps to the next |
-| `A` double | back to the centre: PBT 0, the filter width NORMAL, the APF offset 0, RIT offset 0, normal speech speed, profile reset. Only where there is one; elsewhere `A` answers at once |
+| `A` double | back to the centre: PBT 0, the filter width NORMAL, the APF offset 0, RIT offset 0, default speech speed, profile reset. Only where there is one; elsewhere `A` answers at once |
 | `B` / `C` short | one step up / down |
 | `B` / `C` long | a big step: RF power 5 steps, NR and NB level 25 % on Icom and 5 steps elsewhere, RF gain 25 %, PBT 50, low and high cut and the filter width 5 steps, the notch and contour frequency 250 Hz, the APF offset 50 Hz, the Bank 4 levels and the sidetone 25, VOX delay, CW speed, pitch, weight, delay and QSK time 5 steps, RIT offset 100 Hz, CTCSS tone and DCS code 5, the band one, volume 2, FT-8x7 menu item 10 and row 5; a list (filter, notch, AGC, preamp, attenuator, CW filter width, TX equalizer, Icom break-in, speech speed) one step; the mode, the profile and the baud rate not available |
 
@@ -432,9 +432,9 @@ The same on every radio.
 | `7` short | volume |
 | `7` long | volume entry |
 | `8` short | speech speed |
-| `8` long | next speech speed (slow, normal, fast) |
+| `8` long | next speech speed (1 to 5) |
 | `9` short | voice |
-| `9` long | next voice (espeak, male, female) |
+| `9` long | next voice (espeak, male, female; female is the default) |
 | `A` `B` `C` | focus: the profile, until `7`, `8` or `9` moves it to the volume, speech speed or voice; `1` brings it back |
 
 With the profile as the focus: `A` short profile, `A` long profile select, `A` double reset the

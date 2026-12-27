@@ -25,11 +25,16 @@ static const SpeechText kSpeechTexts[] = {
 
   // Letter abbreviations
   {"agc", LETTER_A " g c"}, {"alc", LETTER_A " l c"}, {"am", LETTER_A " m"}, {"cw", "c w"}, {"cwr", "c w r"},
-  {"db", "d b"}, {"dcs", "d c s"}, {"ctcss", "c t c s s"}, {"fm", "f m"}, {"wfm", "w f m"}, {"gt", "g t"},
-  {"id", "i d"}, {"if", "i f"}, {"lsb", "l s b"}, {"usb", "u s b"}, {"ms", "m s"}, {"pa", "p " LETTER_A},
-  {"pbt", "p b t"}, {"pbt1", "p b t one"}, {"pbt2", "p b t two"}, {"ps", "p s"}, {"ptt", "p t t"},
+  {"dcs", "d c s"}, {"ctcss", "c t c s s"}, {"fm", "f m"}, {"wfm", "w f m"}, {"gt", "g t"},
+  {"id", "i d"}, {"if", "i f"}, {"lsb", "l s b"}, {"usb", "u s b"}, {"pa", "p " LETTER_A},
+  {"ps", "p s"}, {"ptt", "p t t"},
   {"rtty", "r t t y"}, {"rttyr", "r t t y r"}, {"rtty_r", "r t t y r"}, {"rx", "r x"}, {"swr", "s w r"},
   {"tx", "t x"}, {"vfo", "v f o"}, {"vfoa", "v f o " LETTER_A}, {"vfob", "v f o b"},
+
+  // Abbreviations said in full
+  {"apf", "audio peak filter"}, {"bfo", "beat oscillator"}, {"civaddress", "c i five address"},
+  {"db", "decibels"}, {"ifshift", "i f shift"}, {"ms", "milliseconds"}, {"pbt", "passband tuning"},
+  {"pbt1", "passband tuning one"}, {"pbt2", "passband tuning two"}, {"xit", "zit"},
 
   // Core control words
   {"auto", "auto"}, {"band", "band"}, {"bank", "bank"}, {"baud", "baud"}, {"both", "both"},
@@ -48,16 +53,20 @@ static const SpeechText kSpeechTexts[] = {
   {"espeak", "espeak"}, {"male", "male"}, {"female", "female"},
 
   // Radio operating words
-  {"antenna", "antenna"}, {"attenuator", "attenuator"}, {"dial", "dial"}, {"digi", "didgy"},
-  {"front", "front"}, {"gain", "gain"}, {"micgain", "mike gain"}, {"monitor", "monitor"},
+  {"antenna", "antenna"}, {"attenuator", "attenuator"}, {"bandwidth", "bandwidth"},
+  {"beatcancel", "beat cancel"}, {"compression", "compression"}, {"control", "control"}, {"dial", "dial"},
+  {"digi", "didgy"}, {"fine", "fine"}, {"front", "front"}, {"gain", "gain"},
+  {"main", "main"}, {"micgain", "mike gain"}, {"monitor", "monitor"},
   {"packet", "packet"}, {"preamplifier", "preamplifier"}, {"processor", "processor"}, {"rear", "rear"},
-  {"repeater", "repeater"}, {"rit", "rit"}, {"s_meter", "s meter"}, {"split", "split"},
-  {"squelch", "squelch"}, {"tone", "tone"}, {"transceive", "transceive"}, {"transceiver", "transceiver"},
+  {"repeater", "repeater"}, {"rit", "rit"}, {"satellite", "satellite"}, {"s_meter", "s meter"}, {"split", "split"},
+  {"squelch", "squelch"}, {"sub", "sub"}, {"text", "text"}, {"tone", "tone"},
+  {"transceive", "transceive"}, {"transceiver", "transceiver"},
   {"tune", "tune"}, {"tuner", "tuner"}, {"vox", "vox"}, {"voxdelay", "vox delay"}, {"voxgain", "vox gain"},
 
   // CW menus
-  {"breakin", "break in"}, {"delay", "delay"}, {"full", "full"}, {"key", "key"}, {"keyer", "keyer"},
-  {"paddle", "paddle"}, {"pitch", "pitch"}, {"reverse", "reverse"}, {"sidetone", "side tone"},
+  {"breakin", "break in"}, {"delay", "delay"}, {"electronickeyer", "electronic keyer"},
+  {"full", "full"}, {"key", "key"}, {"keyer", "keyer"},
+  {"microphonekeys", "microphone keys"}, {"paddle", "paddle"}, {"pitch", "pitch"}, {"reverse", "reverse"}, {"sidetone", "side tone"},
   {"weight", "weight"},
 
   // Filter and DSP

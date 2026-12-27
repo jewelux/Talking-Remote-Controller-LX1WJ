@@ -130,7 +130,9 @@
 
 ### Speech and sounds
 
-- speech speed slow, normal or fast: Bank 9 `6`, console `SPEED`
+- five speech speeds, 1 to 5 (3 is the default): Bank 9 `8`, console `SPEED`
+- more abbreviations are said in full, for example "milliseconds", "decibels", "passband tuning",
+  "audio peak filter" and "beat cancel"; XIT is said as one word
 - no long pause between a number and its unit or "ok" ("power 50 watts")
 - verbose off says only the value: "50 watts" instead of "power 50 watts", "five" instead of
   "volume five ok". Units stay; the name and the "ok" after a change are left out. Bank 9 `5`
@@ -138,7 +140,7 @@
   `VERBOSE ON | OFF | TOGGLE`. Verbose is on by default and kept after power off
 - any key press stops what is being spoken, so answers no longer queue up behind earlier ones
 - the words are synthesized on the device instead of played from clips. Three voices: "espeak",
-  "male" and "female", on Bank 9 `9` or with the console command `TTSVOICE`
+  "male" and "female" (the default), on Bank 9 `9` or with the console command `TTSVOICE`
 - "timeout" when the radio does not answer, and "not available" for features the radio or profile
   cannot provide (e.g. keys hidden on FTDX10, an empty profile slot); both used to say "error" or
   nothing

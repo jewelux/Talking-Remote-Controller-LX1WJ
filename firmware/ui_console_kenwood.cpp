@@ -14,7 +14,7 @@ void speakReceiver(const char* label, bool sub) {
   playSilenceMs(120);
   speakToken(label);
   playSilenceMs(60);
-  speakCharacters(receiverName(sub));
+  speakToken(sub ? "sub" : "main");
 }
 
 bool handleFineTuning(SwitchCommand command) {
@@ -24,7 +24,7 @@ bool handleFineTuning(SwitchCommand command) {
   else if (command == SwitchCommand::Toggle) status = fineTuningToggle(on);
   else status = fineTuningSet(on);
   return replyFeature(status, "FINE", on, [](bool now) { return now ? "FINE ON" : "FINE OFF"; },
-                      [](bool now) { speakTokenState("f i n e", now); });
+                      [](bool now) { speakTokenState("fine", now); });
 }
 
 String satelliteText(const KenwoodSatellite& satellite) {
@@ -36,10 +36,10 @@ String satelliteText(const KenwoodSatellite& satellite) {
 
 void speakSatellite(const KenwoodSatellite& satellite) {
   if (!g_speechEnabled) return;
-  speakTokenState("s a t", satellite.on);
+  speakTokenState("satellite", satellite.on);
   if (!satellite.on) return;
   speakReceiver("tx", satellite.uplinkOnSub);
-  speakReceiver("c t r l", satellite.controlOnSub);
+  speakReceiver("control", satellite.controlOnSub);
 }
 
 String bandsText(const KenwoodBands& bands) {
@@ -48,7 +48,7 @@ String bandsText(const KenwoodBands& bands) {
 
 void speakBands(const KenwoodBands& bands) {
   if (!g_speechEnabled) return;
-  speakReceiver("c t r l", bands.controlOnSub);
+  speakReceiver("control", bands.controlOnSub);
   speakReceiver("tx", bands.txOnSub);
 }
 

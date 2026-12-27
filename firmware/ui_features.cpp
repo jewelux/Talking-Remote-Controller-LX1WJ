@@ -156,11 +156,11 @@ String rxFilterLevelText(RxFilterLevel level, int16_t value) {
 void speakRxFilterLevel(RxFilterLevel level, int16_t value) {
   if (!g_speechEnabled) return;
   switch (level) {
-    case RxFilterLevel::IfShift: speakLabel("if"); break;
+    case RxFilterLevel::IfShift: speakLabel("ifshift"); break;
     case RxFilterLevel::Width: speakLabel("filterwidth"); break;
     case RxFilterLevel::NotchFreq: speakLabel("notch frequency"); break;
     case RxFilterLevel::ContourFreq: speakLabel("contour frequency"); break;
-    case RxFilterLevel::ApfFreq: speakLabel("a p f"); break;
+    case RxFilterLevel::ApfFreq: speakLabel("apf"); break;
     case RxFilterLevel::LowCut: speakLabel("lowcut"); break;
     case RxFilterLevel::HighCut: speakLabel("highcut"); break;
     case RxFilterLevel::LowCutSlope: speakLabel("lowcut slope"); break;
@@ -197,7 +197,7 @@ void speakRxFilterSwitch(RxFilterSwitch sw, bool on) {
   switch (sw) {
     case RxFilterSwitch::Narrow: speakTokenState("narrow", on); break;
     case RxFilterSwitch::Contour: speakTokenState("contour", on); break;
-    case RxFilterSwitch::Apf: speakTokenState("a p f", on); break;
+    case RxFilterSwitch::Apf: speakTokenState("apf", on); break;
   }
 }
 
@@ -218,7 +218,7 @@ String apfWidthText(ApfWidth width) {
 // The widths as digits, as the Icom notch says them: 1 narrow, 2 mid, 3 wide.
 void speakApfWidth(ApfWidth width) {
   if (!g_speechEnabled) return;
-  speakLabel("a p f");
+  speakLabel("apf");
   switch (width) {
     case ApfWidth::Narrow: playDigit(1); break;
     case ApfWidth::Mid: playDigit(2); break;
@@ -298,7 +298,7 @@ String autoBeatCancelText(bool on) {
 }
 
 void speakAutoBeatCancel(bool on) {
-  speakTokenState("b c", on);
+  speakTokenState("beatcancel", on);
 }
 
 String panelLockText(bool on) {
@@ -772,9 +772,9 @@ String ft8x7SettingText(const Ft8x7SettingState& state) {
   return text + (state.on ? "ON" : "OFF");
 }
 
-// "c w speed 23", "c w pitch 700 hertz", "c w delay full", "c w delay 250 m s", "c w weight 3
-// point 0", "side tone 50", "q s k 10 m s", "key reverse", "c w auto on", "paddle m i c",
-// "c w b f o u s b". True when state is one of them.
+// "c w speed 23", "c w pitch 700 hertz", "c w delay full", "c w delay 250 milliseconds",
+// "c w weight 3 point 0", "side tone 50", "break in delay 10 milliseconds", "key reverse", "c w auto on",
+// "paddle microphone keys", "c w beat oscillator u s b". True when state is one of them.
 static bool speakFt8x7CwSetting(const Ft8x7SettingState& state) {
   switch (state.setting) {
     case Ft8x7Setting::CwSpeed:
@@ -806,7 +806,7 @@ static bool speakFt8x7CwSetting(const Ft8x7SettingState& state) {
       speakDigitsAndPoint(String(state.value));
       return true;
     case Ft8x7Setting::Qsk:
-      speakLabel("q s k");
+      speakLabel("breakin delay");
       speakNumber(String(state.value));
       playSilenceMs(60);
       speakToken("ms");
@@ -820,10 +820,10 @@ static bool speakFt8x7CwSetting(const Ft8x7SettingState& state) {
       return true;
     case Ft8x7Setting::Paddle:
       speakLabel("paddle");
-      speakToken(state.on ? "m i c" : "e l e");
+      speakToken(state.on ? "microphonekeys" : "electronickeyer");
       return true;
     case Ft8x7Setting::CwBfo:
-      speakLabel("cw b f o");
+      speakLabel("cw bfo");
       speakToken(state.cwBfo == Ft857CwBfo::Usb ? "usb" : state.cwBfo == Ft857CwBfo::Lsb ? "lsb" : "auto");
       return true;
     default: return false;

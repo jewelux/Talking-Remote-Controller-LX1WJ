@@ -106,7 +106,7 @@ struct SettingInfo {
   Setting id;
   SettingKind kind;
   // A double press of A brings it back to a centre or default (PBT centre,
-  // RIT offset 0, normal speech speed, the profile reset).
+  // RIT offset 0, default speech speed, the profile reset).
   bool hasCentre;
   // Its trace label, as the console command names it ("NRLEVEL"). Also the key
   // of its spoken name in kSpokenLabels (keypad_labels.cpp).
